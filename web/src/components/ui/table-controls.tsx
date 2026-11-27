@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight, Search } from "lucide-react"
 import { useState, type ReactNode } from "react"
 
+import { Icon } from "@/components/ingot/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -76,9 +76,10 @@ export function TableToolbar({
   return (
     <div className="mb-3 flex flex-wrap items-end gap-3">
       <div className="relative min-w-48 flex-1">
-        <Search
-          aria-hidden
-          className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+        <Icon
+          name="search"
+          size={16}
+          className="text-fu-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
         />
         <Input
           type="search"
@@ -161,7 +162,7 @@ export function TablePagination<T>({ pager }: { pager: PagedRows<T> }) {
             disabled={pager.page <= 1}
             onClick={() => pager.setPage(pager.page - 1)}
           >
-            <ChevronLeft />
+            <Icon name="chevron-left" size={16} />
           </Button>
           <span className="tabular-nums px-2">
             Page {pager.page} of {pager.pages}
@@ -173,7 +174,7 @@ export function TablePagination<T>({ pager }: { pager: PagedRows<T> }) {
             disabled={pager.page >= pager.pages}
             onClick={() => pager.setPage(pager.page + 1)}
           >
-            <ChevronRight />
+            <Icon name="chevron-right" size={16} />
           </Button>
         </div>
       </div>

@@ -1,8 +1,8 @@
 import { useNavigate } from "@tanstack/react-router"
-import { ChevronDown, ChevronRight, Download, RefreshCw } from "lucide-react"
 import { Fragment, useEffect, useId, useMemo, useState } from "react"
 
 import { ErrorState } from "@/components/ErrorState"
+import { Icon } from "@/components/ingot/icons"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -225,13 +225,13 @@ export function WafEvents() {
           />
         </div>
         <Button type="button" variant="outline" onClick={() => void events.refetch()} disabled={events.isFetching}>
-          <RefreshCw aria-hidden="true" />
+          <Icon name="refresh" aria-hidden="true" />
           Refresh
         </Button>
         {total > 0 && (
           <Button asChild variant="outline">
             <a href={api.wafEventsAbuseIPDBUrl(filters)} download>
-              <Download aria-hidden="true" />
+              <Icon name="download" aria-hidden="true" />
               Export to AbuseIPDB
             </a>
           </Button>
@@ -348,9 +348,9 @@ function EventRow({
             className="hover:bg-accent focus-visible:ring-ring/50 rounded p-1 outline-none focus-visible:ring-[3px]"
           >
             {expanded ? (
-              <ChevronDown className="size-4" aria-hidden="true" />
+              <Icon name="chevron-down" size={16} aria-hidden="true" />
             ) : (
-              <ChevronRight className="size-4" aria-hidden="true" />
+              <Icon name="chevron-right" size={16} aria-hidden="true" />
             )}
           </button>
         </td>
@@ -383,7 +383,7 @@ function EventRow({
               <p className="text-xs">
                 <span className="text-muted-foreground">Request id </span>
                 <span className="font-mono">{e.request_id || "—"}</span>
-                <span className="text-muted-foreground"> · response </span>
+                <span className="text-muted-foreground">, response </span>
                 {e.status}
               </p>
 

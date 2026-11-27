@@ -40,11 +40,11 @@ export function VersionControl() {
   return (
     <>
       <span>Server Panel</span>
-      <span aria-hidden>·</span>
+      <span aria-hidden className="bg-fu-line-strong h-3 w-px" />
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hover:text-foreground focus-visible:ring-ring rounded font-mono tabular-nums underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        className="hover:text-fu-ink focus-visible:ring-ring rounded-fu-xs font-mono tabular-nums underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
         aria-label={release ? `Panel version ${release.current}` : "Panel version"}
       >
         {release?.current ?? "version"}
@@ -54,7 +54,7 @@ export function VersionControl() {
           type="button"
           onClick={() => setOpen(true)}
           title={upgrading && phase ? upgradePhaseLabel(phase) : "A newer version is available"}
-          className="bg-primary/10 text-primary hover:bg-primary/15 focus-visible:ring-ring rounded-full px-2 py-0.5 font-medium focus-visible:ring-2 focus-visible:outline-none"
+          className="bg-fu-accent-soft text-fu-accent-text hover:brightness-95 focus-visible:ring-ring rounded-full px-2.5 py-0.5 font-medium focus-visible:ring-2 focus-visible:outline-none"
         >
           {badge}
         </button>

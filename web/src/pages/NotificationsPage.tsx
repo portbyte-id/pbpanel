@@ -103,15 +103,13 @@ function EventsTab() {
               <SeverityBadge severity={ev.severity} resolved={ev.resolved} />
               <span>{ev.subject}</span>
             </div>
-            <div className="text-muted-foreground text-xs">
-              {ev.kind} · {new Date(ev.at).toLocaleString()}
+            <div className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+              <span>{ev.kind}</span>
+              <span>{new Date(ev.at).toLocaleString()}</span>
               {ev.link && (
-                <>
-                  {" · "}
-                  <a href={ev.link} className="underline">
-                    open
-                  </a>
-                </>
+                <a href={ev.link} className="underline">
+                  open
+                </a>
               )}
             </div>
             {ev.body && <p className="text-muted-foreground mt-1 text-xs whitespace-pre-wrap">{ev.body}</p>}
@@ -123,14 +121,14 @@ function EventsTab() {
 }
 
 function SeverityBadge({ severity, resolved }: { severity: Severity; resolved: boolean }) {
-  if (resolved) return <span className="rounded bg-fu-positive-soft px-1.5 text-xs text-fu-positive-text">Resolved</span>
+  if (resolved) return <span className="rounded-fu-xs bg-fu-positive-soft px-1.5 text-xs text-fu-positive-text">Resolved</span>
   const cls =
     severity === "critical"
       ? "bg-fu-negative-soft text-fu-negative-text"
       : severity === "warning"
         ? "bg-fu-warning-soft text-fu-warning-text"
         : "bg-muted"
-  return <span className={`rounded px-1.5 text-xs ${cls}`}>{severity}</span>
+  return <span className={`rounded-fu-xs px-1.5 text-xs ${cls}`}>{severity}</span>
 }
 
 function ChannelsTab() {
@@ -169,10 +167,11 @@ function ChannelsTab() {
               <div className="font-medium">
                 {ch.name} <span className="text-muted-foreground text-xs">{TYPE_LABELS[ch.type]}</span>
               </div>
-              <div className="text-muted-foreground text-xs">
-                {ch.enabled ? "On" : "Off"} · from {ch.min_severity}
-                {ch.quiet_start && ch.quiet_end ? ` · quiet ${ch.quiet_start}–${ch.quiet_end}` : ""}
-                {ch.secret_unreadable && " · credentials unreadable, re-enter them"}
+              <div className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+                <span>{ch.enabled ? "On" : "Off"}</span>
+                <span>from {ch.min_severity}</span>
+                {ch.quiet_start && ch.quiet_end ? <span>quiet {ch.quiet_start}–{ch.quiet_end}</span> : null}
+                {ch.secret_unreadable && <span>credentials unreadable, re-enter them</span>}
               </div>
               {result[ch.id] && <div className="text-xs">{result[ch.id]}</div>}
             </div>
@@ -295,7 +294,7 @@ function ChannelForm({ initial, onDone }: { initial: Channel | null; onDone: () 
     <form
       aria-label={initial ? `Edit ${initial.name}` : "New channel"}
       onSubmit={submit}
-      className="bg-card border-border space-y-3 rounded-fu-xs border p-4 text-sm"
+      className="border-fu-line bg-fu-surface shadow-fu-card space-y-3 rounded-fu-lg border p-4 text-sm"
     >
       <Field label="Name">
         <input required value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />

@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react"
 import { ApplyError } from "@/components/ApplyError"
 import { ConfigFilePanel } from "@/components/ConfigFilePanel"
 import { BuildHistory, formatBuildTime } from "@/components/ImageBuilds"
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { JobsDrawer } from "@/components/JobsDrawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -224,6 +225,11 @@ export function BuildCard() {
           </p>
         ) : (
           <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <KpiCard label="Builds kept" value={String(data.builds.length)} icon="layers" />
+              <KpiCard label="Previous build" value={data.previous ? "Kept" : "None"} icon="refresh" />
+              <KpiCard label="Rebuild" value={data.busy ? "In progress" : "Idle"} icon="sparkle" tone={data.busy ? "accent" : "neutral"} />
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <Badge variant={data.present ? "secondary" : "destructive"}>
                 {data.present ? "present" : "missing"}

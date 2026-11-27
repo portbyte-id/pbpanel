@@ -3,6 +3,7 @@ import { useId, useState } from "react"
 
 import { ApplyError } from "@/components/ApplyError"
 import { ConfigFilePanel } from "@/components/ConfigFilePanel"
+import { Icon, type IconName } from "@/components/ingot/icons"
 import { ProxyRouteEditor, routesFromDrafts, type RouteDraft } from "@/components/CreateSiteDialog"
 import { SiteControls } from "@/components/SiteControls"
 import { SiteMetrics } from "@/components/SiteMetrics"
@@ -87,10 +88,15 @@ export function SiteDetailDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="h-[min(760px,90dvh)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[880px]">
-        <DialogHeader className="border-b px-4 py-3 pr-12">
+        <DialogHeader className="border-b border-fu-line px-4 py-3 pr-12">
           <DialogTitle className="flex flex-wrap items-center gap-2">
             <span>Site modification [{domain}]</span>
             {data && <Badge variant="secondary">{kindLabel(data.kind)}</Badge>}
+            {data?.php_version && <Badge variant="info">PHP {data.php_version}</Badge>}
+            {data && (data.proxy_routes ?? []).length > 0 && (
+              <Badge variant="info">{(data.proxy_routes ?? []).length} proxy route{(data.proxy_routes ?? []).length === 1 ? "" : "s"}</Badge>
+            )}
+            {data?.site_file_missing && <Badge variant="warning">Site file missing</Badge>}
           </DialogTitle>
           <DialogDescription>
             {data ? `Added ${new Date(data.created_at).toLocaleString()}` : "Loading the site…"}
@@ -116,6 +122,19 @@ export function siteSectionList(php: boolean): { id: SiteSection; label: string 
     { id: "logs", label: "Logs" },
     { id: "delete", label: "Reset or delete" },
   ]
+}
+
+const SECTION_ICONS: Record<SiteSection, IconName> = {
+  domains: "globe",
+  proxy: "arrow-up-right",
+  config: "code",
+  ssl: "lock",
+  waf: "shield",
+  php: "cpu",
+  rewrite: "sliders",
+  metrics: "chart-capsule",
+  logs: "file",
+  delete: "trash",
 }
 
 /** One section of a site's menu, for a site already loaded. */
@@ -211,7 +230,7 @@ export function SiteDetailBody({
     <div className="grid min-h-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:grid-rows-1">
       <nav
         aria-label="Site sections"
-        className="bg-muted/30 flex gap-1 overflow-x-auto border-b p-2 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0"
+        className="bg-fu-sunken flex gap-1 overflow-x-auto border-b border-fu-line p-2 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0"
       >
         {siteSectionList(data.php_version !== null).map((s) => (
           <button
@@ -220,17 +239,18 @@ export function SiteDetailBody({
             aria-current={section === s.id ? "page" : undefined}
             onClick={() => setSection(s.id)}
             className={cn(
-              "focus-visible:ring-ring rounded-fu-xs px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
+              "focus-visible:ring-ring flex items-center gap-2.5 rounded-fu-sm px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
               section === s.id
-                ? "bg-accent text-foreground font-medium"
-                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                ? "bg-fu-surface text-fu-ink font-medium shadow-fu-card"
+                : "text-fu-muted hover:bg-fu-hover hover:text-fu-ink",
             )}
           >
+            <Icon name={SECTION_ICONS[s.id]} size={16} />
             {s.label}
           </button>
         ))}
       </nav>
-      <div className="min-h-0 overflow-y-auto p-4">
+      <div className="bg-fu-surface min-h-0 overflow-y-auto p-4">
         <SiteSectionContent detail={data} section={section} onGone={onGone} wafPrefill={wafPrefill} />
       </div>
     </div>
@@ -242,8 +262,8 @@ function Overview({ detail }: { detail: SiteDetail }) {
   const routes = detail.proxy_routes ?? []
 
   return (
-    <div className="flex flex-col gap-8">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+    <div className="flex flex-col gap-6">
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-fu-lg border border-fu-line bg-fu-sunken p-4 text-sm">
         {detail.root && (
           <>
             <dt className="text-muted-foreground">Folder</dt>
@@ -390,7 +410,7 @@ function DangerZone({ detail, onGone }: { detail: SiteDetail; onGone: () => void
   }
 
   return (
-    <section aria-labelledby="danger-heading" className="flex flex-col gap-3">
+    <section aria-labelledby="danger-heading" className="flex flex-col gap-3 rounded-fu-lg border border-fu-negative-soft p-4">
       <h3 id="danger-heading" className="text-sm font-semibold">
         Reset or remove
       </h3>

@@ -6,5 +6,5 @@ export function TLSCell({ cert }: { cert: CertView | undefined }) {
   if (!cert) return <span className="text-muted-foreground">No HTTPS</span>
   if (cert.days_left < 0) return <Badge variant="destructive">Expired</Badge>
   if (cert.days_left <= 14) return <Badge variant="warning">Expires in {cert.days_left}d</Badge>
-  return <Badge variant="success">HTTPS · {cert.days_left}d</Badge>
+  return <Badge variant="success">HTTPS, {cert.days_left}d left</Badge>
 }

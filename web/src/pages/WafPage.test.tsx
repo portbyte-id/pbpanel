@@ -251,7 +251,7 @@ describe("WafPage", () => {
 
     const sitesTable = await screen.findByRole("table", { name: "Traffic per site" })
     const rowA = within(sitesTable).getByRole("row", { name: /a\.test/ })
-    expect(within(rowA).getByText(/Blocking · level 2/)).toBeInTheDocument()
+    expect(within(rowA).getByText(/Blocking, level 2/)).toBeInTheDocument()
     const rowB = within(sitesTable).getByRole("row", { name: /b\.test/ })
     expect(within(rowB).getByText("Off")).toBeInTheDocument()
     // The engine column: an overview row with no engine field is ModSecurity.
@@ -271,8 +271,8 @@ describe("WafPage", () => {
 
     const posture = await screen.findByRole("region", { name: "Protection" })
     expect(posture).toHaveTextContent("1 of 2 sites are not protected")
-    expect(posture).toHaveTextContent("Blocking · 1")
-    expect(posture).toHaveTextContent("Rate limit · 1")
+    expect(posture).toHaveTextContent("Blocking, 1")
+    expect(posture).toHaveTextContent("Rate limit, 1")
 
     const mix = screen.getByRole("region", { name: "Response mix" })
     expect(mix).toHaveTextContent("2xx success")

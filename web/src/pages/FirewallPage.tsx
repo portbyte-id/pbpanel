@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@/components/ui/skeleton"
-import { Pencil, Plus, Trash2, TriangleAlert } from "lucide-react"
+import { Icon } from "@/components/ingot/icons"
 import { useEffect, useId, useState } from "react"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
@@ -298,7 +298,7 @@ function DockerWarning({ ports }: { ports: FirewallState["dockerPorts"] }) {
       aria-label="Docker published ports"
       className="border-destructive/40 bg-destructive/5 flex gap-3 rounded-fu-sm border p-4"
     >
-      <TriangleAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon name="alert" className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium">Docker published ports follow these rules</p>
         <p className="text-muted-foreground text-xs">
@@ -351,7 +351,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
           Allow rules
         </h3>
         <Button size="sm" onClick={() => setAdding(true)}>
-          <Plus aria-hidden="true" />
+          <Icon name="plus" aria-hidden="true" />
           Add rule
         </Button>
       </div>
@@ -455,7 +455,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
                       aria-label={`Edit rule for port ${portLabel(rule)}`}
                       onClick={() => setEditing(rule)}
                     >
-                      <Pencil aria-hidden="true" />
+                      <Icon name="edit" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -463,7 +463,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
                       aria-label={`Delete rule for port ${portLabel(rule)}`}
                       onClick={() => setDeleting(rule)}
                     >
-                      <Trash2 aria-hidden="true" />
+                      <Icon name="trash" aria-hidden="true" />
                     </Button>
                   </div>
                 </td>

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { useState, type ReactNode } from "react"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { ExpiryBadge } from "@/components/SiteTLS"
 import { IssueCertForm, ProviderForm, UploadCertForm } from "@/components/TLSForms"
 import { Badge } from "@/components/ui/badge"
@@ -25,6 +26,7 @@ import {
   usePagedRows,
 } from "@/components/ui/table-controls"
 import { type CertView, type DNSProvider } from "@/lib/api"
+
 import { describeError } from "@/lib/errors"
 import { matchesQuery } from "@/lib/table"
 import {
@@ -96,6 +98,8 @@ function CertificatesCard() {
               {errorText(error, "The certificates could not be loaded.")}
             </p>
           ) : (
+            <div className="flex flex-col gap-4">
+            <CertSummary certs={data} siteDomains={siteDomains} />
             <CertificateTable
               certs={data}
               linkedDomains={siteDomains}
@@ -123,6 +127,7 @@ function CertificatesCard() {
                 ) : null
               }
             />
+            </div>
           )}
         </CardContent>
       </Card>
@@ -152,6 +157,31 @@ function CertificatesCard() {
           served with it.
         </p>
       </ConfirmDialog>
+    </div>
+  )
+}
+
+/** Totals over the stored certificates: how many, how many a site uses, and what needs attention. */
+function CertSummary({ certs, siteDomains }: { certs: CertView[]; siteDomains: ReadonlySet<string> }) {
+  const soon = certs.filter((c) => c.days_left >= 0 && c.days_left <= 14).length
+  const failed = certs.filter((c) => c.last_renewal_result === "failed").length
+  const linked = certs.filter((c) => siteDomains.has(c.domain)).length
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <KpiCard label="Stored" value={String(certs.length)} icon="lock" />
+      <KpiCard label="Linked to sites" value={`${linked} of ${certs.length}`} icon="globe" />
+      <KpiCard
+        label="Expiring within 14 days"
+        value={String(soon)}
+        icon="clock"
+        tone={soon > 0 ? "negative" : "neutral"}
+      />
+      <KpiCard
+        label="Failed renewals"
+        value={String(failed)}
+        icon="alert"
+        tone={failed > 0 ? "negative" : "positive"}
+      />
     </div>
   )
 }
@@ -589,7 +619,7 @@ export function ProviderList({
     return <p className="text-sm">No DNS provider is saved. DNS-01 needs one.</p>
   }
   return (
-    <ul className="divide-border divide-y rounded-fu-sm border" aria-label="Saved DNS providers">
+    <ul className="divide-border divide-y rounded-fu-lg border border-fu-line bg-fu-surface" aria-label="Saved DNS providers">
       {providers.map((p) => (
         <li key={p.name} className="flex flex-wrap items-center justify-between gap-3 px-3 py-1.5">
           <div className="flex flex-col">

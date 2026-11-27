@@ -1,5 +1,4 @@
-import { CircleAlert, CircleCheck, X } from "lucide-react"
-
+import { Icon } from "@/components/ingot/icons"
 import { dismissToast, useToasts } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
@@ -19,24 +18,27 @@ export function Toaster() {
         <div
           key={t.id}
           className={cn(
-            "bg-popover text-popover-foreground pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-fu-sm border px-3 py-2 text-sm shadow-md",
+            "bg-fu-raised text-fu-ink pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-fu-md border border-fu-line px-3.5 py-3 text-sm shadow-fu-overlay",
             "animate-in fade-in-0 slide-in-from-bottom-2 duration-200",
             t.kind === "error" && "border-destructive/50",
           )}
         >
-          {t.kind === "success" ? (
-            <CircleCheck className="text-success mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <CircleAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          )}
-          <p className="min-w-0 flex-1 break-words">{t.message}</p>
+          <span
+            className={cn(
+              "mt-px grid size-6 shrink-0 place-items-center rounded-fu-xs",
+              t.kind === "success" ? "bg-fu-positive-soft text-fu-positive-text" : "bg-fu-negative-soft text-fu-negative-text",
+            )}
+          >
+            <Icon name={t.kind === "success" ? "check" : "alert"} size={14} />
+          </span>
+          <p className="min-w-0 flex-1 pt-0.5 break-words">{t.message}</p>
           <button
             type="button"
             onClick={() => dismissToast(t.id)}
             aria-label="Dismiss"
-            className="text-muted-foreground hover:text-foreground -mt-0.5 -mr-1 grid size-6 shrink-0 place-items-center rounded pointer-coarse:size-10"
+            className="text-fu-muted hover:bg-fu-hover hover:text-fu-ink -mt-0.5 -mr-1 grid size-7 shrink-0 place-items-center rounded-fu-xs transition-colors pointer-coarse:size-10"
           >
-            <X className="size-3.5" aria-hidden="true" />
+            <Icon name="x" size={14} />
           </button>
         </div>
       ))}

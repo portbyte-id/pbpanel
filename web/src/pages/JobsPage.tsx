@@ -151,7 +151,7 @@ function JobTable({
                   <StateBadge state={job.state} />
                   {job.progress && <JobProgressBar progress={job.progress} className="mt-1 max-w-xs" />}
                   {job.error && (
-                    <p className="text-destructive mt-1 max-w-xs truncate text-xs" title={job.error}>
+                    <p className="mt-1 max-w-xs truncate text-xs text-fu-negative-text" title={job.error}>
                       {job.error}
                     </p>
                   )}

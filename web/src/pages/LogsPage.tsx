@@ -55,7 +55,7 @@ function LogFiles() {
       <SourceList sources={sources.data} selected={selected} onSelect={setSelected} />
       <div className="min-w-0">
         {selected === null ? (
-          <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm">
+          <p className="text-muted-foreground border-fu-line bg-fu-surface rounded-fu-lg border border-dashed p-6 text-sm">
             Choose a log on the left to read its end or search it.
           </p>
         ) : (
@@ -269,7 +269,7 @@ export function TailViewer({ source }: { source: LogSource }) {
         ref={view}
         tabIndex={0}
         aria-label={`Log of ${source.label}`}
-        className="bg-muted h-[35rem] overflow-auto rounded-fu-xs p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
+        className="bg-fu-sunken h-[35rem] overflow-auto rounded-fu-lg p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
       >
         {text !== ""
           ? text
@@ -485,7 +485,7 @@ export function SearchPanel({ source }: { source: LogSource }) {
 
       {matches.length > 0 && (
         <div className="flex flex-col gap-2">
-          <div className="border-border overflow-x-auto rounded-fu-xs border">
+          <div className="border-fu-line bg-fu-surface shadow-fu-card overflow-x-auto rounded-fu-lg border">
             <table className="w-full text-sm">
               <caption className="sr-only">Search matches</caption>
               <thead className="bg-muted text-muted-foreground text-left text-xs">

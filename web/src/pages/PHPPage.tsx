@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react"
 import { ApplyError } from "@/components/ApplyError"
 import { ConfigFilePanel } from "@/components/ConfigFilePanel"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { BuildHistory, ExtensionChips, ExtensionDialog } from "@/components/ImageBuilds"
 import { JobsDrawer } from "@/components/JobsDrawer"
 import { Badge } from "@/components/ui/badge"
@@ -104,6 +105,17 @@ export function PHPPage() {
           </ul>
         </div>
       )}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <KpiCard label="Installed" value={`${ready.length} of ${data.versions.length}`} icon="cpu" />
+        <KpiCard
+          label="Running"
+          value={String(ready.filter((v) => v.container.running).length)}
+          icon="activity"
+          tone={ready.some((v) => !v.container.running) ? "neutral" : "positive"}
+        />
+        <KpiCard label="Sites on PHP" value={String(ready.reduce((n, v) => n + v.sites.length, 0))} icon="globe" />
+      </div>
 
       <Card>
         <CardHeader>
@@ -242,7 +254,7 @@ function VersionRow({
       )}
 
       {v.state === "failed" && v.output && (
-        <pre className="bg-muted overflow-x-auto rounded-fu-xs p-2 font-mono text-xs whitespace-pre-wrap">
+        <pre className="bg-fu-sunken text-fu-body overflow-x-auto rounded-fu-xs p-2 font-mono text-xs whitespace-pre-wrap">
           {v.output.trimEnd()}
         </pre>
       )}

@@ -1,6 +1,5 @@
 import { useId, useState } from "react"
-import { Plus, Trash2 } from "lucide-react"
-
+import { Icon } from "@/components/ingot/icons"
 import { ApplyError } from "@/components/ApplyError"
 import { FolderPicker } from "@/components/FolderPicker"
 import { Button } from "@/components/ui/button"
@@ -91,7 +90,7 @@ export function ProxyRouteEditor({
   return (
     <div className="flex flex-col gap-3" data-testid="proxy-route-editor">
       {routes.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fu-muted text-sm">
           No routes yet. The whole site is served as above; add a route to send one subpath, such
           as <code translate="no">/api</code>, to an app or another server.
         </p>
@@ -100,7 +99,7 @@ export function ProxyRouteEditor({
           {routes.map((route, i) => {
             const rowInvalid = field === "proxy_routes" && route.path.trim() === ""
             return (
-              <li key={i} className="flex flex-col gap-2 rounded-fu-xs border p-3">
+              <li key={i} className="bg-fu-sunken border-fu-line flex flex-col gap-2 rounded-fu-sm border p-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <Label htmlFor={`${id}-path-${i}`}>Path</Label>
@@ -135,7 +134,7 @@ export function ProxyRouteEditor({
                     disabled={disabled}
                     aria-label={`Remove route ${route.path || i + 1}`}
                   >
-                    <Trash2 aria-hidden="true" />
+                    <Icon name="trash" size={16} />
                   </Button>
                 </div>
                 <label className="flex items-start gap-2 text-xs">
@@ -148,7 +147,7 @@ export function ProxyRouteEditor({
                   />
                   <span className="flex flex-col gap-0.5">
                     Strip the prefix
-                    <span className="text-muted-foreground">
+                    <span className="text-fu-muted">
                       On: <code translate="no">/api/users</code> reaches the app as <code translate="no">/users</code>. Off: it
                       arrives as <code translate="no">/api/users</code>.
                     </span>
@@ -161,7 +160,7 @@ export function ProxyRouteEditor({
       )}
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" onClick={add} disabled={disabled}>
-          <Plus aria-hidden="true" />
+          <Icon name="plus" size={14} />
           Add route
         </Button>
       </div>
@@ -305,7 +304,7 @@ export function CreateSiteForm({
             aria-invalid={field === "aliases"}
             aria-describedby={describedBy("aliases", "hint")}
           />
-          <p id={`${id}-aliases-hint`} className="text-muted-foreground text-xs">
+          <p id={`${id}-aliases-hint`} className="text-fu-muted text-xs">
             Optional. Separate several with spaces or commas.
           </p>
           {fieldError("aliases")}
@@ -327,7 +326,7 @@ export function CreateSiteForm({
             />
             <span className="flex flex-col gap-0.5">
               Serve files from a folder
-              <span className="text-muted-foreground text-xs">
+              <span className="text-fu-muted text-xs">
                 Off makes this a pure reverse proxy: every request goes to a route below.
               </span>
             </span>
@@ -357,7 +356,7 @@ export function CreateSiteForm({
               start={root.trim() || undefined}
               onPick={setRoot}
             />
-            <p id={`${id}-root-hint`} className="text-muted-foreground text-xs">
+            <p id={`${id}-root-hint`} className="text-fu-muted text-xs">
               Leave empty to use the folder shown. It is created with a placeholder page if it does
               not exist, and must be inside /www/services/sites or a folder allowed on the Settings
               page under Sites.
@@ -381,7 +380,7 @@ export function CreateSiteForm({
           />
           <span className="flex flex-col gap-0.5">
             Run PHP on this site
-            <span className="text-muted-foreground text-xs">
+            <span className="text-fu-muted text-xs">
               Scripts in the folder are run by PHP-FPM. The site may still proxy subpaths.
             </span>
           </span>
@@ -421,7 +420,7 @@ export function CreateSiteForm({
               />
               <span className="flex flex-col gap-0.5">
                 Start with a phpinfo() page
-                <span className="text-muted-foreground text-xs">
+                <span className="text-fu-muted text-xs">
                   It shows visitors the server's whole PHP setup. Use it to check the site works,
                   then delete index.php.
                 </span>
@@ -438,7 +437,7 @@ export function CreateSiteForm({
                 <option value="laravel">Laravel</option>
                 <option value="wordpress">WordPress</option>
               </Select>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-fu-muted text-xs">
                 Sends a request for a file that does not exist to index.php with the app's query
                 string. You can change it later on the site's URL Rewrite tab.
               </p>
@@ -454,7 +453,7 @@ export function CreateSiteForm({
           <h3 id={`${id}-proxy-heading`} className="text-sm font-semibold">
             Reverse proxy
           </h3>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-fu-muted text-xs">
             Send a subpath, such as <code translate="no">/api</code>, to an app or another server while the rest
             of the site is served normally.
           </p>

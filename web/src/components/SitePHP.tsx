@@ -12,7 +12,7 @@ import { usePHP, useSaveSitePool, useSitePool, useSwitchPHP } from "@/lib/querie
 /** The PHP tab of a site: which version it runs on, and its pool. */
 export function SitePHP({ detail }: { detail: SiteDetail }) {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <VersionSwitch detail={detail} />
       <PoolSection domain={detail.domain} />
     </div>
@@ -35,7 +35,7 @@ function VersionSwitch({ detail }: { detail: SiteDetail }) {
   const detached = feature !== undefined && !feature.attached
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3">
+    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3 rounded-fu-lg border border-fu-line bg-fu-surface p-4 shadow-fu-card">
       <h3 id={`${id}-heading`} className="text-sm font-semibold">
         PHP version
       </h3>
@@ -95,7 +95,7 @@ function PoolSection({ domain }: { domain: string }) {
   const save = useSaveSitePool(domain)
 
   return (
-    <section aria-labelledby="pool-heading" className="flex flex-col gap-3">
+    <section aria-labelledby="pool-heading" className="flex flex-col gap-3 rounded-fu-lg border border-fu-line bg-fu-surface p-4 shadow-fu-card">
       <h3 id="pool-heading" className="text-sm font-semibold">
         Worker pool
       </h3>
@@ -107,7 +107,7 @@ function PoolSection({ domain }: { domain: string }) {
         </p>
       ) : (
         <>
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 rounded-fu-sm bg-fu-sunken p-3 text-sm">
             <dt className="text-muted-foreground">Pool file</dt>
             <dd className="font-mono text-xs break-all">{data.file}</dd>
             <dt className="text-muted-foreground">Socket</dt>

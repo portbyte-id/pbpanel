@@ -1,6 +1,6 @@
 import { ErrorState } from "@/components/ErrorState"
 import { SkeletonRows } from "@/components/ui/skeleton"
-import { Plus } from "lucide-react"
+import { Icon } from "@/components/ingot/icons"
 import { useState } from "react"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
@@ -101,7 +101,7 @@ export function CronPage() {
           in its history. A run missed while the panel was down is not made up.
         </p>
         <Button onClick={() => setEditing("new")}>
-          <Plus aria-hidden /> Add job
+          <Icon name="plus" aria-hidden /> Add job
         </Button>
       </div>
 

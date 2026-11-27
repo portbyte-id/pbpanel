@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router"
-import { X } from "lucide-react"
 import { useId, useState } from "react"
 
 import { AppsecWarning } from "@/components/AppsecWarning"
+import { Icon } from "@/components/ingot/icons"
 import { ApplyError, ApplyWarnings } from "@/components/ApplyError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { ErrorState } from "@/components/ErrorState"
@@ -511,7 +511,7 @@ function WafForm({
             </p>
             {/* The sentence itself, not only the tab: a disabled Save with no
                 reason is the thing this form is meant not to do. */}
-            <ul className="flex list-disc flex-col gap-0.5 pl-4">
+            <ul className="flex list-none flex-col gap-0.5 pl-4">
               {problemList.map((p) => (
                 <li key={p}>{p}</li>
               ))}
@@ -1136,7 +1136,7 @@ function ListEditor({
                 onClick={() => onChange(items.filter((i) => i !== item))}
                 className="hover:bg-accent focus-visible:ring-ring/50 rounded p-1 outline-none focus-visible:ring-[3px]"
               >
-                <X className="size-3" aria-hidden="true" />
+                <Icon name="x" size={12} aria-hidden="true" />
               </button>
             </li>
           ))}

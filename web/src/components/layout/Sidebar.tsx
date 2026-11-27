@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
-import { PanelLeftClose, PanelLeftOpen, Server } from "lucide-react"
 import { useState } from "react"
 
+import { Icon } from "@/components/ingot/icons"
 import { futureSections, navGroups } from "@/components/layout/nav"
 import { cn } from "@/lib/utils"
 
@@ -16,9 +16,10 @@ function readCollapsed(): boolean {
 }
 
 /**
- * The sidebar: grouped links, collapsible to an icon rail. A page that does not
- * exist yet is a disabled button whose title names the milestone, so "why can't
- * I click this" is answered by the control itself.
+ * The rail: brand, grouped links and a collapse control. The active page sits on a
+ * raised white card; the rest of the rail is the page tone, so the eye lands on the
+ * current section first. A page that does not exist yet is a disabled control whose
+ * title names the milestone.
  */
 export function Sidebar({
   mobile = false,
@@ -46,29 +47,25 @@ export function Sidebar({
     <aside
       data-collapsed={collapsed}
       className={cn(
-        "border-sidebar-border bg-sidebar text-sidebar-foreground flex flex-col border-r",
-        mobile
-          ? "h-full w-full"
-          : "sticky top-0 hidden h-svh shrink-0 transition-[width] duration-150 md:flex",
-        !mobile && (collapsed ? "w-[4rem]" : "w-48"),
+        "flex flex-col bg-fu-page text-fu-body",
+        mobile ? "h-full w-full" : "sticky top-0 hidden h-svh shrink-0 transition-[width] duration-150 md:flex",
+        !mobile && (collapsed ? "w-[4.25rem]" : "w-60"),
       )}
     >
-      <div className={cn("flex h-11 shrink-0 items-center gap-2 px-3", collapsed && "justify-center px-0")}>
-        <span className="bg-primary text-primary-foreground grid size-6 shrink-0 place-items-center rounded-fu-xs">
-          <Server className="size-3.5" aria-hidden="true" />
+      <div className={cn("flex h-16 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-fu-sm text-white shadow-fu-button [background:var(--fu-accent-grad)]">
+          <Icon name="layers" size={16} />
         </span>
-        {!collapsed && <span className="truncate text-sm font-semibold tracking-tight">Server Panel</span>}
+        {!collapsed && <span className="truncate text-[15px] font-medium tracking-[-0.02em] text-fu-ink">Server Panel</span>}
       </div>
 
-      <nav className="flex flex-1 flex-col gap-3 overflow-y-auto px-2 py-2" aria-label="Sections">
+      <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-3" aria-label="Sections">
         {navGroups.map((group) => (
-          <div key={group.label} className="flex flex-col gap-px">
+          <div key={group.label} className="flex flex-col gap-0.5">
             {collapsed ? (
-              <div className="bg-sidebar-border mx-2 mb-1 h-px first:hidden" role="presentation" />
+              <div className="mx-2 mb-1 h-px bg-fu-line first:hidden" role="presentation" />
             ) : (
-              <p className="text-muted-foreground px-2 pb-1 text-xs font-medium tracking-wide uppercase">
-                {group.label}
-              </p>
+              <p className="px-2.5 pb-1.5 text-[11px] font-medium tracking-[0.05em] text-fu-faint uppercase">{group.label}</p>
             )}
             {group.items.map((item) => (
               <Link
@@ -79,12 +76,12 @@ export function Sidebar({
                 activeOptions={{ exact: false }}
                 onClick={onNavigate}
                 className={cn(
-                  "text-sidebar-foreground hover:bg-fu-hover hover:text-fu-ink flex h-8 items-center gap-2.5 rounded-fu-md border border-transparent px-2.5 text-[13px] font-medium tracking-[-0.01em] transition-colors pointer-coarse:h-11",
-                  "data-[status=active]:border-fu-line-strong data-[status=active]:bg-sidebar-accent data-[status=active]:text-fu-ink",
+                  "flex h-9 items-center gap-2.5 rounded-fu-md border border-transparent px-2.5 text-[13px] font-medium text-fu-muted transition-colors hover:bg-fu-hover hover:text-fu-body",
+                  "data-[status=active]:border-fu-line data-[status=active]:bg-fu-surface data-[status=active]:text-fu-ink data-[status=active]:shadow-fu-card",
                   collapsed && "justify-center px-0",
                 )}
               >
-                <item.icon className="size-4 shrink-0" aria-hidden="true" />
+                <Icon name={item.icon} size={17} className="shrink-0" />
                 {!collapsed && <span className="truncate">{item.label}</span>}
               </Link>
             ))}
@@ -92,7 +89,7 @@ export function Sidebar({
         ))}
 
         {futureSections.length > 0 && (
-          <div className="flex flex-col gap-px">
+          <div className="flex flex-col gap-0.5">
             {futureSections.map((section) => (
               <button
                 key={section.label}
@@ -101,33 +98,33 @@ export function Sidebar({
                 title={`${section.label}: not built yet (${section.milestone})`}
                 aria-label={`${section.label} — not built yet`}
                 className={cn(
-                  "text-muted-foreground/60 flex h-7 cursor-not-allowed items-center justify-between gap-2 rounded-fu-xs px-2 text-sm",
+                  "flex h-8 cursor-not-allowed items-center justify-between gap-2 rounded-fu-md px-2.5 text-[13px] text-fu-faint",
                   collapsed && "justify-center px-0",
                 )}
               >
-                <span className="flex items-center gap-2">
-                  <section.icon className="size-4" aria-hidden="true" />
+                <span className="flex items-center gap-2.5">
+                  <Icon name={section.icon} size={17} />
                   {!collapsed && section.label}
                 </span>
-                {!collapsed && <span className="text-xs tracking-wide uppercase opacity-70">{section.milestone}</span>}
+                {!collapsed && <span className="text-[11px] tracking-wide uppercase">{section.milestone}</span>}
               </button>
             ))}
           </div>
         )}
       </nav>
 
-      <div className={cn("border-sidebar-border border-t p-2", mobile && "hidden")}>
+      <div className={cn("p-3", mobile && "hidden")}>
         <button
           type="button"
           onClick={toggle}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-pressed={collapsed}
           className={cn(
-            "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground flex h-7 w-full items-center gap-2 rounded-fu-xs px-2 text-xs pointer-coarse:h-11",
+            "flex h-8 w-full items-center gap-2 rounded-fu-md px-2.5 text-xs text-fu-muted transition-colors hover:bg-fu-hover hover:text-fu-ink",
             collapsed && "justify-center px-0",
           )}
         >
-          {collapsed ? <PanelLeftOpen className="size-4" aria-hidden="true" /> : <PanelLeftClose className="size-4" aria-hidden="true" />}
+          <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={16} />
           {!collapsed && "Collapse"}
         </button>
       </div>

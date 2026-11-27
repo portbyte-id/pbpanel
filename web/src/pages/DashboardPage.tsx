@@ -1,12 +1,12 @@
 import { SkeletonRows } from "@/components/ui/skeleton"
 import { Link } from "@tanstack/react-router"
-import { ArrowRight, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 
+import { Icon, type IconName } from "@/components/ingot/icons"
+import { PillMeter } from "@/components/ingot/pill-meter"
 import { ApplyError } from "@/components/ApplyError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { OpenAlertsCard } from "@/components/OpenAlerts"
-import { Panel } from "@/components/Panel"
 import { ServiceTrend } from "@/components/ServiceTrend"
 import { Sparkline } from "@/components/Sparkline"
 import { Button } from "@/components/ui/button"
@@ -51,26 +51,33 @@ function errorText(error: unknown, fallback: string): string {
 
 /** Warning from 75%, a problem from 90%: the point where an operator should look. */
 function levelText(percent: number): string {
-  if (percent >= 90) return "text-destructive"
-  if (percent >= 75) return "text-warning"
+  if (percent >= 90) return "text-fu-negative-text"
+  if (percent >= 75) return "text-fu-warning-text"
   return ""
+}
+
+/** The same thresholds as levelText, as the tone of a pill meter. */
+function levelTone(percent: number): "accent" | "warning" | "negative" {
+  if (percent >= 90) return "negative"
+  if (percent >= 75) return "warning"
+  return "accent"
 }
 
 type LiveSysinfo = ReturnType<typeof useSysinfoLive>
 
-/** Health at a glance: one status line, the machine's numbers, the services, what needs attention. */
+/** Control room: a status band, the machine's KPIs and resources, then what needs attention and the services. */
 export function DashboardPage() {
-  // One stream for the whole page: the status line and the tiles read the same samples.
+  // One stream for the whole page: the status band and the tiles read the same samples.
   const live = useSysinfoLive()
   const health = useDashboardAlerts()
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-6">
       <HealthBar alerts={health.alerts} unchecked={health.unchecked} checking={health.checking} live={live} />
       <MetricsSection live={live} />
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <ServicesSection limit={8} />
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-6">
           <AlertsPanel alerts={health.alerts} unchecked={health.unchecked} checking={health.checking} />
           <OpenAlertsCard />
           {live.latest && <DisksPanel disks={live.latest.disks} />}
@@ -80,12 +87,52 @@ export function DashboardPage() {
   )
 }
 
-/* --- Health bar --------------------------------------------------------- */
+/* --- Section card ------------------------------------------------------- */
+
+/** A bordered card with a header row, the unit of grouping on this page. */
+function Section({
+  title,
+  note,
+  action,
+  children,
+}: {
+  title: string
+  note?: ReactNode
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex min-w-0 flex-col overflow-hidden rounded-fu-lg border border-fu-line bg-fu-surface shadow-fu-card"
+    >
+      <header className="flex min-h-14 items-center justify-between gap-3 border-b border-fu-line px-5 py-3">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="text-[15px] font-semibold text-fu-ink">{title}</h2>
+          {note && <p className="truncate text-xs text-fu-muted">{note}</p>}
+        </div>
+        {action}
+      </header>
+      <div className="min-h-0 flex-1">{children}</div>
+    </section>
+  )
+}
+
+/* --- Status band -------------------------------------------------------- */
 
 function streamNote(status: SysinfoStreamStatus, seconds: number): string {
   if (status === "live") return "Live."
   if (status === "polling") return `Live stream unavailable. Refreshing every ${seconds} seconds.`
   return "Connecting…"
+}
+
+type BandTone = "ok" | "warn" | "error" | "idle"
+
+const BAND: Record<BandTone, { box: string; glyph: IconName; glyphClass: string }> = {
+  ok: { box: "bg-fu-positive-soft", glyph: "check", glyphClass: "text-fu-positive-text" },
+  warn: { box: "bg-fu-warning-soft", glyph: "alert", glyphClass: "text-fu-warning-text" },
+  error: { box: "bg-fu-negative-soft", glyph: "alert", glyphClass: "text-fu-negative-text" },
+  idle: { box: "bg-fu-surface", glyph: "refresh", glyphClass: "text-fu-muted" },
 }
 
 function HealthBar({
@@ -103,29 +150,42 @@ function HealthBar({
   const errors = alerts.filter((a) => a.severity === "error").length
   const warnings = alerts.length - errors
 
-  let dot = "bg-success"
+  let tone: BandTone = "ok"
   let text = "All systems normal"
   if (errors > 0) {
-    dot = "bg-destructive"
+    tone = "error"
     text = `${errors} ${errors === 1 ? "problem" : "problems"}${warnings > 0 ? `, ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : ""}`
   } else if (warnings > 0) {
-    dot = "bg-warning"
+    tone = "warn"
     text = `${warnings} ${warnings === 1 ? "warning" : "warnings"}`
   } else if (unchecked.length > 0) {
-    dot = "bg-warning"
+    tone = "warn"
     text = `${unchecked.length} ${unchecked.length === 1 ? "check" : "checks"} could not run`
   } else if (checking) {
-    dot = "bg-muted-foreground/50"
+    tone = "idle"
     text = "Checking…"
   }
+  const band = BAND[tone]
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <p role="status" className="flex items-center gap-2 text-sm font-medium">
-        <span className={cn("size-2 rounded-full", dot)} aria-hidden="true" />
-        {text}
-      </p>
-      <p className="text-muted-foreground text-xs" aria-live="polite">
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-fu-lg border border-fu-line p-5 shadow-fu-card",
+        band.box,
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-4">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-fu-md bg-fu-surface shadow-fu-card">
+          <Icon name={band.glyph} size={24} className={band.glyphClass} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-xs font-medium text-fu-muted">Server status</p>
+          <p role="status" className="text-xl leading-7 font-semibold tracking-tight text-fu-ink">
+            {text}
+          </p>
+        </div>
+      </div>
+      <p className="text-xs text-fu-muted" aria-live="polite">
         {streamNote(live.status, live.intervalSeconds)}
       </p>
     </div>
@@ -135,7 +195,7 @@ function HealthBar({
 /* --- Alerts ------------------------------------------------------------- */
 
 function AlertLinkView({ link }: { link: AlertLink }) {
-  const cls = "text-primary shrink-0 text-xs font-medium underline-offset-2 hover:underline"
+  const cls = "shrink-0 text-xs font-medium text-fu-accent-text underline-offset-2 hover:underline"
   switch (link.kind) {
     case "tls":
       return (
@@ -181,14 +241,11 @@ export function AlertsPanel({
   checking: boolean
 }) {
   return (
-    <Panel
-      title="Needs attention"
-      note={alerts.length > 0 ? `${alerts.length}` : undefined}
-    >
+    <Section title="Needs attention" note={alerts.length > 0 ? `${alerts.length}` : undefined}>
       {alerts.length === 0 ? (
-        <p className="text-muted-foreground flex items-center gap-2 px-3 py-3 text-sm" role="status">
+        <p className="flex items-center gap-3 px-5 py-5 text-sm text-fu-muted" role="status">
           {!checking && unchecked.length === 0 && (
-            <CircleCheck className="text-success size-4 shrink-0" aria-hidden="true" />
+            <Icon name="check" size={18} className="shrink-0 text-fu-positive-text" />
           )}
           {checking
             ? "Checking certificates, sites, firewall and cron…"
@@ -197,29 +254,32 @@ export function AlertsPanel({
               : "Nothing needs attention."}
         </p>
       ) : (
-        <ul className="divide-border divide-y">
+        <ul className="divide-y divide-fu-line">
           {alerts.map((a) => (
             <li
               key={a.id}
               data-severity={a.severity}
               className={cn(
-                "flex items-start justify-between gap-3 px-3 py-2",
-                a.severity === "error" && "bg-destructive/5",
+                "flex items-start justify-between gap-3 px-5 py-4",
+                a.severity === "error" && "bg-fu-negative-soft/50",
               )}
             >
-              <div className="flex min-w-0 gap-2">
-                {a.severity === "error" ? (
-                  <CircleAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                ) : (
-                  <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                )}
-                <div className="flex min-w-0 flex-col">
-                  <p className="text-sm font-medium">
+              <div className="flex min-w-0 gap-3">
+                <Icon
+                  name="alert"
+                  size={18}
+                  className={cn(
+                    "mt-0.5 shrink-0",
+                    a.severity === "error" ? "text-fu-negative-text" : "text-fu-warning-text",
+                  )}
+                />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <p className="text-sm font-medium text-fu-ink">
                     <span className="sr-only">{a.severity === "error" ? "Problem: " : "Warning: "}</span>
                     {a.title}
                   </p>
-                  {a.detail && <p className="text-muted-foreground text-xs break-words">{a.detail}</p>}
-                  <p className="text-muted-foreground text-xs">{a.source}</p>
+                  {a.detail && <p className="text-xs break-words text-fu-muted">{a.detail}</p>}
+                  <p className="text-xs text-fu-faint">{a.source}</p>
                 </div>
               </div>
               {a.link && <AlertLinkView link={a.link} />}
@@ -229,19 +289,19 @@ export function AlertsPanel({
       )}
 
       {unchecked.length > 0 && (
-        <p role="alert" className="text-destructive border-border border-t px-3 py-2 text-xs">
+        <p role="alert" className="border-t border-fu-line px-5 py-3 text-xs text-fu-negative-text">
           Could not read: {unchecked.join(", ")}. Alerts from these are missing.
         </p>
       )}
-      <p className="text-muted-foreground border-border border-t px-3 py-2 text-xs leading-4">
+      <p className="border-t border-fu-line px-5 py-3 text-xs leading-5 text-fu-muted">
         Failed background jobs are not listed here; the Jobs page shows them. Failed cron runs and
         failed actions in the audit log are.
       </p>
-    </Panel>
+    </Section>
   )
 }
 
-/** The alert sources, read once so the status line and the list agree. */
+/** The alert sources, read once so the status band and the list agree. */
 function useDashboardAlerts() {
   const certs = useTLSCerts()
   const firewall = useFirewall()
@@ -283,6 +343,7 @@ interface Series {
 
 function Tile({
   label,
+  icon,
   value,
   valueClass,
   note,
@@ -291,6 +352,7 @@ function Tile({
   sparkLabel,
 }: {
   label: string
+  icon?: IconName
   value: ReactNode
   valueClass?: string
   note?: ReactNode
@@ -303,22 +365,34 @@ function Tile({
   const detail = series && series.values.length >= 2 ? series : undefined
 
   return (
-    <section aria-label={label} className="bg-card relative flex min-w-0 flex-col gap-0.5 p-3">
-      <h3 className="text-muted-foreground text-xs font-medium">{label}</h3>
-      <p
-        className={cn("text-xl leading-6 font-semibold tabular-nums", valueClass)}
-        data-testid={`tile-${label}`}
-      >
-        {value}
-      </p>
-      {note && (
-        <p className="text-muted-foreground truncate text-xs" title={noteTitle}>
-          {note}
+    <section
+      aria-label={label}
+      className="relative flex min-w-0 flex-col gap-3 rounded-fu-lg border border-fu-line bg-fu-surface p-4 shadow-fu-card"
+    >
+      <div className="flex items-center gap-2 text-[13px] font-medium text-fu-body">
+        {icon && (
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-fu-xs bg-fu-hover text-fu-muted">
+            <Icon name={icon} size={15} />
+          </span>
+        )}
+        <h3 className="truncate">{label}</h3>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p
+          className={cn("text-2xl leading-8 font-medium tracking-[-0.02em] tabular-nums", valueClass || "text-fu-ink")}
+          data-testid={`tile-${label}`}
+        >
+          {value}
         </p>
-      )}
+        {note && (
+          <p className="truncate text-xs text-fu-muted" title={noteTitle}>
+            {note}
+          </p>
+        )}
+      </div>
       {series && sparkLabel && (
         <Sparkline
-          className="text-primary mt-1.5 h-6 w-full"
+          className="mt-auto h-8 w-full text-fu-accent"
           values={series.values}
           ceiling={series.ceiling}
           label={sparkLabel}
@@ -331,7 +405,7 @@ function Tile({
             type="button"
             onClick={() => setOpen(true)}
             aria-label={`${label} details`}
-            className="hover:bg-accent/40 focus-visible:ring-ring/50 absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-2"
+            className="absolute inset-0 rounded-fu-lg outline-none hover:bg-fu-hover/40 focus-visible:ring-2 focus-visible:ring-ring/50"
           />
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent>
@@ -341,7 +415,7 @@ function Tile({
               </DialogHeader>
               <Sparkline
                 area
-                className="text-primary bg-muted/40 h-44 w-full rounded-fu-xs"
+                className="h-44 w-full rounded-fu-sm bg-fu-sunken text-fu-accent"
                 values={detail.values}
                 ceiling={detail.ceiling}
                 label={`${label} detail chart`}
@@ -368,9 +442,9 @@ function SeriesStats({ series }: { series: Series }) {
   return (
     <dl className="grid grid-cols-4 gap-2">
       {stats.map(([name, v]) => (
-        <div key={name} className="bg-muted/50 rounded-fu-xs px-2 py-1.5 text-center">
-          <dt className="text-muted-foreground text-xs">{name}</dt>
-          <dd className="text-sm font-semibold tabular-nums">{format(v)}</dd>
+        <div key={name} className="rounded-fu-xs bg-fu-sunken px-2 py-2 text-center">
+          <dt className="text-xs text-fu-muted">{name}</dt>
+          <dd className="text-sm font-semibold text-fu-ink tabular-nums">{format(v)}</dd>
         </div>
       ))}
     </dl>
@@ -394,16 +468,16 @@ function fullestDisk(disks: Snapshot["disks"]): Snapshot["disks"][number] | unde
 /** The disk rows. Free space is what runs out, so the bar is use and the text is what is left. */
 export function DisksPanel({ disks }: { disks: Snapshot["disks"] }) {
   return (
-    <Panel title="Disks" note={disks.length > 0 ? `${disks.length}` : undefined}>
+    <Section title="Disks" note={disks.length > 0 ? `${disks.length}` : undefined}>
       {disks.length === 0 ? (
-        <p className="text-muted-foreground px-3 py-3 text-sm">No mounted disks were reported.</p>
+        <p className="px-5 py-5 text-sm text-fu-muted">No mounted disks were reported.</p>
       ) : (
-        <ul className="divide-border divide-y">
+        <ul className="divide-y divide-fu-line">
           {disks.map((d) => (
-            <li key={d.mount} className="flex flex-col gap-1.5 px-3 py-2">
+            <li key={d.mount} className="flex flex-col gap-2.5 px-5 py-4">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono text-xs break-all">{d.mount}</span>
-                <span className={cn("text-sm font-medium tabular-nums", levelText(d.used_percent))}>
+                <span className="font-mono text-xs break-all text-fu-ink">{d.mount}</span>
+                <span className={cn("text-sm font-medium tabular-nums", levelText(d.used_percent) || "text-fu-ink")}>
                   {formatPercent(d.used_percent)}
                 </span>
               </div>
@@ -414,24 +488,43 @@ export function DisksPanel({ disks }: { disks: Snapshot["disks"] }) {
                 aria-valuemax={100}
                 aria-valuenow={Math.round(d.used_percent)}
                 aria-valuetext={`${formatPercent(d.used_percent)} used`}
-                className="bg-muted h-1.5 overflow-hidden rounded-full"
+                className="h-2 overflow-hidden rounded-full bg-fu-hover"
               >
                 <div
                   className={cn(
-                    "h-full",
-                    d.used_percent >= 90 ? "bg-destructive" : d.used_percent >= 75 ? "bg-warning" : "bg-primary",
+                    "h-full rounded-full",
+                    d.used_percent >= 90 ? "bg-fu-negative" : d.used_percent >= 75 ? "bg-fu-warning" : "bg-fu-accent",
                   )}
                   style={{ width: `${Math.min(Math.max(d.used_percent, 0), 100)}%` }}
                 />
               </div>
-              <p className="text-muted-foreground text-xs">
-                {formatBytes(d.free_bytes)} free of {formatBytes(d.total_bytes)} · {d.fstype} on {d.device}
+              <p className="text-xs text-fu-muted">
+                {formatBytes(d.free_bytes)} free of {formatBytes(d.total_bytes)}, {d.fstype} on {d.device}
               </p>
             </li>
           ))}
         </ul>
       )}
-    </Panel>
+    </Section>
+  )
+}
+
+/** CPU, memory and swap as pill meters: the capacity panel of the control room. */
+export function ResourcesPanel({ latest }: { latest: Snapshot }) {
+  const mem = latest.memory
+  const memPct = ratioPercent(mem.used_bytes, mem.total_bytes)
+  const swapPct = ratioPercent(mem.swap_used_bytes, mem.swap_total_bytes)
+  const cpu = Math.round(latest.cpu_percent)
+  return (
+    <Section title="Resources" note={latest.rates ? undefined : "Measuring…"}>
+      <div className="flex flex-col gap-6 px-5 py-5">
+        <PillMeter label="CPU" value={cpu} unit="%" tone={levelTone(latest.cpu_percent)} />
+        <PillMeter label="Memory" value={Math.round(memPct)} unit="%" tone={levelTone(memPct)} />
+        {mem.swap_total_bytes > 0 && (
+          <PillMeter label="Swap" value={Math.round(swapPct)} unit="%" tone={levelTone(swapPct)} />
+        )}
+      </div>
+    </Section>
   )
 }
 
@@ -447,7 +540,7 @@ export function MetricTiles({
 }) {
   if (latest === null) {
     return (
-      <p className="text-muted-foreground text-sm" role="status">
+      <p className="text-sm text-fu-muted" role="status">
         Waiting for the first sample.
       </p>
     )
@@ -465,10 +558,11 @@ export function MetricTiles({
   const n = history.length
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-fu-sm border sm:grid-cols-3 xl:grid-cols-7">
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Tile
           label="CPU"
+          icon="cpu"
           value={measuring ? "Measuring…" : formatPercent(latest.cpu_percent)}
           valueClass={measuring ? undefined : levelText(latest.cpu_percent)}
           note={`${cores} ${cores === 1 ? "core" : "cores"}`}
@@ -478,8 +572,9 @@ export function MetricTiles({
 
         <Tile
           label="Load"
+          icon="activity"
           value={latest.load.one.toFixed(2)}
-          note={`5m ${latest.load.five.toFixed(2)} · 15m ${latest.load.fifteen.toFixed(2)}`}
+          note={`5m ${latest.load.five.toFixed(2)}, 15m ${latest.load.fifteen.toFixed(2)}`}
           noteTitle={`${latest.load.running} of ${latest.load.total} running`}
           series={{ values: history.map((s) => s.load.one), format: (v) => v.toFixed(2) }}
           sparkLabel={`One-minute load over the last ${n} samples`}
@@ -487,6 +582,7 @@ export function MetricTiles({
 
         <Tile
           label="Memory"
+          icon="database"
           value={formatPercent(memPct)}
           valueClass={levelText(memPct)}
           note={`${formatBytes(mem.used_bytes)} of ${formatBytes(mem.total_bytes)}`}
@@ -501,8 +597,9 @@ export function MetricTiles({
 
         <Tile
           label="Swap"
+          icon="layers"
           value={mem.swap_total_bytes === 0 ? "No swap" : formatPercent(swapPct)}
-          valueClass={mem.swap_total_bytes === 0 ? "text-muted-foreground" : levelText(swapPct)}
+          valueClass={mem.swap_total_bytes === 0 ? "text-fu-muted" : levelText(swapPct)}
           note={
             mem.swap_total_bytes === 0
               ? "None configured"
@@ -512,12 +609,13 @@ export function MetricTiles({
 
         <Tile
           label="Network"
+          icon="globe"
           value={measuring ? "Measuring…" : `↓ ${formatRate(rx)}`}
           note={
             measuring ? undefined : (
               <>
                 ↑ {formatRate(tx)}
-                {nics.length > 0 && <> · {nics.map((nic) => nic.iface).join(", ")}</>}
+                {nics.length > 0 && <>, {nics.map((nic) => nic.iface).join(", ")}</>}
               </>
             )
           }
@@ -532,9 +630,10 @@ export function MetricTiles({
 
         <Tile
           label="Disk"
+          icon="folder"
           value={fullest ? formatPercent(fullest.used_percent) : "–"}
-          valueClass={fullest ? levelText(fullest.used_percent) : "text-muted-foreground"}
-          note={fullest ? `${fullest.mount} · ${formatBytes(fullest.free_bytes)} free` : "No mounted disks"}
+          valueClass={fullest ? levelText(fullest.used_percent) : "text-fu-faint"}
+          note={fullest ? `${fullest.mount}, ${formatBytes(fullest.free_bytes)} free` : "No mounted disks"}
           noteTitle={latest.disks.map((d) => `${d.mount}: ${formatPercent(d.used_percent)} used`).join("\n") || undefined}
           series={{
             values: history.map((s) => fullestDisk(s.disks)?.used_percent ?? 0),
@@ -544,7 +643,7 @@ export function MetricTiles({
           sparkLabel={`Fullest disk use over the last ${n} samples`}
         />
 
-        <Tile label="Uptime" value={formatUptime(latest.uptime_seconds)} note="Since the last boot" />
+        <Tile label="Uptime" icon="clock" value={formatUptime(latest.uptime_seconds)} note="Since the last boot" />
       </div>
 
       {showDisks && <DisksPanel disks={latest.disks} />}
@@ -560,12 +659,17 @@ function MetricsSection({ live }: { live: LiveSysinfo }) {
   }
   if (error && latest === null) {
     return (
-      <p role="alert" className="text-destructive text-sm">
+      <p role="alert" className="text-sm text-fu-negative-text">
         {errorText(error, "The metrics could not be loaded.")}
       </p>
     )
   }
-  return <MetricTiles latest={latest} history={history} showDisks={false} />
+  return (
+    <div className="flex flex-col gap-6">
+      <MetricTiles latest={latest} history={history} showDisks={false} />
+      {latest && <ResourcesPanel latest={latest} />}
+    </div>
+  )
 }
 
 /* --- Services ----------------------------------------------------------- */
@@ -578,10 +682,10 @@ const KIND_LABEL: Record<ServiceRow["kind"], string> = {
   app: "App",
 }
 
-function stateDot(state: ServiceRow["state"]): string {
-  if (state === "failed") return "bg-destructive"
-  if (state === "running") return "bg-success"
-  return "bg-muted-foreground/50"
+function stateIcon(state: ServiceRow["state"]): { name: IconName; className: string } {
+  if (state === "failed") return { name: "alert", className: "text-fu-negative-text" }
+  if (state === "running") return { name: "check", className: "text-fu-positive-text" }
+  return { name: "clock", className: "text-fu-faint" }
 }
 
 /** Failed first, then anything not running, then running; by name within each. */
@@ -635,36 +739,37 @@ export function ServiceGrid({
 }) {
   const byName = new Map((trends?.services ?? []).map((s) => [s.name, s]))
   if (services.length === 0) {
-    return <p className="text-muted-foreground px-3 py-3 text-sm">No services are reported.</p>
+    return <p className="px-5 py-5 text-sm text-fu-muted">No services are reported.</p>
   }
   return (
-    <ul className="divide-border divide-y">
+    <ul className="divide-y divide-fu-line">
       {services.map((row) => {
         const actions = ACTION_ORDER.filter((a) => row.actions.includes(a))
+        const state = stateIcon(row.state)
         return (
           <li
             key={row.name}
             data-testid="service-card"
             data-service={row.name}
             className={cn(
-              "hover:bg-accent/30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-1.5",
+              "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-fu-hover/50",
               trends === undefined
                 ? "md:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)_7rem_13.75rem]"
                 : "md:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)_7rem_6rem_13.75rem]",
             )}
           >
             <div className="min-w-0">
-              <p className="text-sm leading-5 font-medium break-all">{row.name}</p>
-              <p className="text-muted-foreground text-xs leading-4">{KIND_LABEL[row.kind] ?? row.kind}</p>
+              <p className="text-sm leading-5 font-medium break-all text-fu-ink">{row.name}</p>
+              <p className="text-xs leading-4 text-fu-muted">{KIND_LABEL[row.kind] ?? row.kind}</p>
             </div>
             <p
-              className="text-muted-foreground order-last col-span-2 min-w-0 truncate text-xs md:order-none md:col-span-1"
+              className="order-last col-span-2 min-w-0 truncate text-xs text-fu-muted md:order-none md:col-span-1"
               title={row.detail || undefined}
             >
               {row.detail}
             </p>
-            <span className="flex items-center gap-1.5 justify-self-end text-xs md:justify-self-start">
-              <span className={cn("size-1.5 rounded-full", stateDot(row.state))} aria-hidden="true" />
+            <span className="flex items-center gap-1.5 justify-self-end text-xs text-fu-body md:justify-self-start">
+              <Icon name={state.name} size={15} className={state.className} />
               {row.state}
             </span>
             {trends !== undefined && (
@@ -674,7 +779,7 @@ export function ServiceGrid({
             )}
             <div
               className={cn(
-                "col-start-2 row-start-1 flex justify-end gap-1",
+                "col-start-2 row-start-1 flex justify-end gap-1.5",
                 trends === undefined ? "md:col-start-4" : "md:col-start-5",
               )}
             >
@@ -683,7 +788,7 @@ export function ServiceGrid({
                   key={a}
                   size="sm"
                   variant="outline"
-                  className="h-6 px-2"
+                  className="h-7 px-2.5"
                   disabled={busyName === row.name}
                   aria-label={`${ACTION_LABEL[a]} ${row.name}`}
                   onClick={() => onAct(row, a)}
@@ -743,28 +848,28 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
   ]
 
   return (
-    <Panel
+    <Section
       title="Services"
       note={services.data ? `${running} of ${all.length} running` : undefined}
       action={
         limit && all.length > limit ? (
-          <Link to="/services" className="text-primary flex items-center gap-1 text-xs font-medium hover:underline">
+          <Link to="/services" className="flex items-center gap-1 text-xs font-medium text-fu-accent-text hover:underline">
             View all {all.length}
-            <ArrowRight className="size-3" aria-hidden="true" />
+            <Icon name="chevron-right" size={14} />
           </Link>
         ) : undefined
       }
     >
       {filters && (
-        <div className="border-border flex flex-wrap items-center gap-2 border-b px-3 py-2">
+        <div className="flex flex-wrap items-center gap-3 border-b border-fu-line px-5 py-3">
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by name or detail…"
             aria-label="Filter services"
-            className="h-7 max-w-64"
+            className="h-8 max-w-64"
           />
-          <div role="group" aria-label="State" className="bg-muted flex gap-0.5 rounded-fu-xs p-0.5">
+          <div role="group" aria-label="State" className="flex gap-0.5 rounded-fu-sm bg-fu-sunken p-0.5">
             {filterButtons.map((f) => (
               <button
                 key={f.id}
@@ -772,8 +877,10 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
                 aria-pressed={filter === f.id}
                 onClick={() => setFilter(f.id)}
                 className={cn(
-                  "h-6 rounded px-2 text-xs font-medium",
-                  filter === f.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  "h-7 rounded-fu-xs px-2.5 text-xs font-medium",
+                  filter === f.id
+                    ? "bg-fu-surface text-fu-ink shadow-fu-card"
+                    : "text-fu-muted hover:text-fu-ink",
                 )}
               >
                 {f.label}
@@ -784,9 +891,9 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
       )}
 
       {services.isPending ? (
-        <div className="px-3 py-3"><SkeletonRows label="Loading services…" /></div>
+        <div className="px-5 py-4"><SkeletonRows label="Loading services…" /></div>
       ) : services.error ? (
-        <p role="alert" className="text-destructive px-3 py-3 text-sm">
+        <p role="alert" className="px-5 py-4 text-sm text-fu-negative-text">
           {errorText(services.error, "The services could not be loaded.")}
         </p>
       ) : (
@@ -799,7 +906,7 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
       )}
 
       {confirming === null && control.error && (
-        <div className="px-3 pb-3">
+        <div className="px-5 pb-4">
           <ApplyError error={control.error} fallback="The action failed." />
         </div>
       )}
@@ -822,6 +929,6 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
       >
         {confirming && confirmCopy(confirming.row, confirming.action)}
       </ConfirmDialog>
-    </Panel>
+    </Section>
   )
 }

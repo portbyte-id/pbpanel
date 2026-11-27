@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { ErrorState } from "@/components/ErrorState"
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -53,7 +54,7 @@ const TD = "px-3 py-1.5"
 
 function EmptyNote({ title, children }: { title: string; children: string }) {
   return (
-    <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-6">
+    <div className="border-fu-line bg-fu-surface flex flex-col gap-2 rounded-fu-lg border border-dashed p-6">
       <p className="text-sm font-medium">{title}</p>
       <p className="text-muted-foreground text-sm">{children}</p>
     </div>
@@ -82,17 +83,14 @@ export function DockerPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <dl
-        className="border-border grid grid-cols-2 gap-x-6 gap-y-2 rounded-fu-xs border p-3 text-sm sm:grid-cols-3 lg:grid-cols-6"
-        aria-label="Docker engine"
-      >
-        <Fact label="Engine" value={d.serverVersion} />
-        <Fact label="Running" value={`${d.running} of ${d.containers}`} />
-        <Fact label="Images" value={String(d.images)} />
-        <Fact label="CPUs" value={String(d.cpus)} />
-        <Fact label="Memory" value={formatBytes(d.memTotal)} />
-        <Fact label="Storage" value={d.storageDriver} title={d.rootDir} />
-      </dl>
+      <section aria-label="Docker engine" className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <KpiCard label="Engine" icon="server" value={d.serverVersion} />
+        <KpiCard label="Running" icon="activity" value={`${d.running} of ${d.containers}`} />
+        <KpiCard label="Images" icon="image" value={String(d.images)} />
+        <KpiCard label="CPUs" icon="cpu" value={String(d.cpus)} />
+        <KpiCard label="Memory" icon="database" value={formatBytes(d.memTotal)} />
+        <KpiCard label="Storage" icon="box" value={d.storageDriver} />
+      </section>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
@@ -114,15 +112,6 @@ export function DockerPage() {
           <VolumesTab />
         </TabsContent>
       </Tabs>
-    </div>
-  )
-}
-
-function Fact({ label, value, title }: { label: string; value: string; title?: string }) {
-  return (
-    <div title={title}>
-      <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className="font-medium">{value}</dd>
     </div>
   )
 }
@@ -176,7 +165,7 @@ function ContainersTab() {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-fu-xs border">
+      <div className="border-fu-line bg-fu-surface shadow-fu-card overflow-x-auto rounded-fu-lg border">
         <table className="w-full text-sm">
           <caption className="sr-only">Containers</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -393,7 +382,7 @@ function ProcessPane({ id }: { id: string | null }) {
           No rows match the filters.
         </p>
       ) : (
-    <div className="border-border overflow-x-auto rounded-fu-xs border">
+    <div className="border-fu-line bg-fu-surface shadow-fu-card overflow-x-auto rounded-fu-lg border">
       <table className="w-full text-xs">
         <caption className="sr-only">Processes in the container</caption>
         <thead className="bg-muted text-muted-foreground text-left">
@@ -463,7 +452,7 @@ function MonitorTab({ active }: { active: boolean }) {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-fu-xs border">
+      <div className="border-fu-line bg-fu-surface shadow-fu-card overflow-x-auto rounded-fu-lg border">
         <table className="w-full text-sm">
           <caption className="sr-only">Resource use of running containers</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -553,7 +542,7 @@ function ImagesTab() {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-fu-xs border">
+      <div className="border-fu-line bg-fu-surface shadow-fu-card overflow-x-auto rounded-fu-lg border">
         <table className="w-full text-sm">
           <caption className="sr-only">Images</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -676,7 +665,7 @@ function VolumesTab() {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-fu-xs border">
+      <div className="border-fu-line bg-fu-surface shadow-fu-card overflow-x-auto rounded-fu-lg border">
         <table className="w-full text-sm">
           <caption className="sr-only">Volumes</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">

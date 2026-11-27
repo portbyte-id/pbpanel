@@ -1,19 +1,4 @@
-import {
-  Archive,
-  ArrowDownAZ,
-  ArrowUp,
-  ArrowUpAZ,
-  File as FileIcon,
-  FilePlus,
-  Folder,
-  FolderPlus,
-  Link2,
-  MoreHorizontal,
-  Pencil,
-  RefreshCw,
-  Trash2,
-  Upload,
-} from "lucide-react"
+import { Icon } from "@/components/ingot/icons"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { ConfirmDialog, ExtractDialog, NameDialog, type PromptKind } from "@/components/fm/FMDialogs"
@@ -275,9 +260,9 @@ export function FilesPage() {
             )}
           >
             {t === "files" ? (
-              <Folder className="size-3.5" aria-hidden="true" />
+              <Icon name="folder" className="size-3.5" aria-hidden="true" />
             ) : (
-              <Trash2 className="size-3.5" aria-hidden="true" />
+              <Icon name="trash" className="size-3.5" aria-hidden="true" />
             )}
             {t === "files" ? "Files" : "Trash"}
           </button>
@@ -298,7 +283,7 @@ export function FilesPage() {
               disabled={path === "/"}
               onClick={() => setPath(path.slice(0, path.lastIndexOf("/")) || "/")}
             >
-              <ArrowUp aria-hidden="true" />
+              <Icon name="arrow-left" aria-hidden="true" />
             </Button>
             <div className="border-input bg-card flex h-7 min-w-0 flex-1 items-center overflow-x-auto rounded-fu-xs border px-2.5 pointer-coarse:h-10 [&_nav]:flex-nowrap [&_nav]:whitespace-nowrap">
               <FMBreadcrumbs path={path} onNavigate={setPath} />
@@ -310,7 +295,7 @@ export function FilesPage() {
               disabled={pending}
               onClick={reload}
             >
-              <RefreshCw className={cn(pending && "animate-spin")} aria-hidden="true" />
+              <Icon name="refresh" className={cn(pending && "animate-spin")} aria-hidden="true" />
             </Button>
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-muted-foreground flex items-center gap-1.5 text-sm">
@@ -339,9 +324,9 @@ export function FilesPage() {
                 onClick={() => setDesc((d) => !d)}
               >
                 {desc ? (
-                  <ArrowUpAZ aria-hidden="true" />
+                  <Icon name="sliders" aria-hidden="true" />
                 ) : (
-                  <ArrowDownAZ aria-hidden="true" />
+                  <Icon name="sliders" aria-hidden="true" />
                 )}
                 {desc ? "Descending" : "Ascending"}
               </Button>
@@ -350,11 +335,11 @@ export function FilesPage() {
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setPrompt("mkdir")}>
-              <FolderPlus aria-hidden="true" />
+              <Icon name="folder" aria-hidden="true" />
               New folder
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPrompt("create")}>
-              <FilePlus aria-hidden="true" />
+              <Icon name="file" aria-hidden="true" />
               New file
             </Button>
             <Button
@@ -363,7 +348,7 @@ export function FilesPage() {
               disabled={listing === null}
               onClick={() => fileInput.current?.click()}
             >
-              <Upload aria-hidden="true" />
+              <Icon name="download" aria-hidden="true" />
               Upload here
             </Button>
             <span className="bg-border mx-1 hidden h-5 w-px sm:block" role="presentation" />
@@ -373,12 +358,12 @@ export function FilesPage() {
               disabled={selection.entries.length === 0}
               onClick={() => void archiveEntries(selection.entries)}
             >
-              <Archive aria-hidden="true" />
+              <Icon name="box" aria-hidden="true" />
               Archive selected
             </Button>
             {selection.entries.length === 1 && (
               <Button size="sm" variant="outline" onClick={() => setPrompt("rename")}>
-                <Pencil aria-hidden="true" />
+                <Icon name="edit" aria-hidden="true" />
                 Rename
               </Button>
             )}
@@ -388,7 +373,7 @@ export function FilesPage() {
               disabled={selection.entries.length === 0}
               onClick={() => askDelete(selection.entries)}
             >
-              <Trash2 aria-hidden="true" />
+              <Icon name="trash" aria-hidden="true" />
               Delete
             </Button>
             {selection.entries.length > 0 && (
@@ -778,11 +763,11 @@ function FileRow({
           onClick={onOpen}
         >
           {entry.kind === "symlink" ? (
-            <Link2 className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            <Icon name="external" className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
           ) : dirLike ? (
-            <Folder className="size-4 shrink-0 fill-fu-warning/30 text-fu-warning" aria-hidden="true" />
+            <Icon name="folder" className="size-4 shrink-0 fill-fu-warning/30 text-fu-warning" aria-hidden="true" />
           ) : (
-            <FileIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            <Icon name="file" className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
           )}
           <span>{entry.name}</span>
           {entry.kind === "symlink" && (
@@ -815,7 +800,7 @@ function FileRow({
               onMenu(r.right, r.bottom + 4)
             }}
           >
-            <MoreHorizontal aria-hidden="true" />
+            <Icon name="more-horizontal" aria-hidden="true" />
           </Button>
         </div>
       </td>

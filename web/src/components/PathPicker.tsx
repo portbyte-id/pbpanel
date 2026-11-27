@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowUp, File as FileIcon, Folder } from "lucide-react"
 
+import { Icon } from "@/components/ingot/icons"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -146,7 +146,7 @@ function PathBrowser({
           onClick={() => setPath(parentOf(path))}
           aria-label="Up one folder"
         >
-          <ArrowUp aria-hidden="true" />
+          <Icon name="arrow-up" size={14} />
         </Button>
         <code translate="no" className="min-w-0 flex-1 truncate text-xs" title={path}>
           {path}
@@ -154,12 +154,12 @@ function PathBrowser({
       </div>
 
       <ul
-        className="border-input max-h-64 min-h-32 overflow-y-auto rounded-fu-xs border p-1"
+        className="border-fu-line-strong bg-fu-sunken max-h-64 min-h-32 overflow-y-auto rounded-fu-sm border p-1"
         aria-busy={entries === null}
       >
-        {entries === null && <li className="text-muted-foreground px-2 py-1.5 text-sm">Loading…</li>}
+        {entries === null && <li className="text-fu-muted px-2 py-1.5 text-sm">Loading…</li>}
         {entries !== null && shown.length === 0 && !error && (
-          <li className="text-muted-foreground px-2 py-1.5 text-sm">
+          <li className="text-fu-muted px-2 py-1.5 text-sm">
             {mode === "file" ? "No folders and no matching files here." : "No sub-folders here."}
           </li>
         )}
@@ -172,11 +172,13 @@ function PathBrowser({
                 aria-pressed={dir ? undefined : picked === e.path}
                 onClick={() => (dir ? setPath(e.path) : setPicked(e.path))}
                 className={cn(
-                  "hover:bg-accent flex min-h-9 w-full items-center gap-2 rounded px-2 text-left text-sm",
-                  !dir && picked === e.path && "bg-accent",
+                  "hover:bg-fu-hover flex min-h-9 w-full items-center gap-2 rounded-fu-xs px-2 text-left text-sm",
+                  !dir && picked === e.path && "bg-fu-accent-soft text-fu-accent-text",
                 )}
               >
-                <span aria-hidden>{dir ? <Folder className="size-3.5" /> : <FileIcon className="size-3.5" />}</span>
+                <span aria-hidden className="text-fu-muted grid place-items-center">
+                  <Icon name={dir ? "folder" : "file"} size={14} />
+                </span>
                 <span className="truncate">{e.name}</span>
               </button>
             </li>
@@ -184,7 +186,7 @@ function PathBrowser({
         })}
       </ul>
       {error && (
-        <p role="status" className="text-muted-foreground text-xs">
+        <p role="status" className="text-fu-muted text-xs">
           {error}
         </p>
       )}
@@ -252,7 +254,7 @@ export function PathPicker({
           </DialogDescription>
         </DialogHeader>
         {roots === null ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">Loading the folders…</p>
+          <p className="text-fu-muted py-6 text-center text-sm">Loading the folders…</p>
         ) : (
           <PathBrowser
             start={start}
