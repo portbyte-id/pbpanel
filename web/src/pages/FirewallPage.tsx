@@ -296,7 +296,7 @@ function DockerWarning({ ports }: { ports: FirewallState["dockerPorts"] }) {
   return (
     <section
       aria-label="Docker published ports"
-      className="border-destructive/40 bg-destructive/5 flex gap-3 rounded-lg border p-4"
+      className="border-destructive/40 bg-destructive/5 flex gap-3 rounded-fu-sm border p-4"
     >
       <TriangleAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="flex flex-col gap-1">
@@ -389,7 +389,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
         />
       </TableToolbar>
 
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-fu-sm border">
         <table className="w-full text-sm">
           <caption className="sr-only">Firewall allow rules</caption>
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -593,7 +593,7 @@ function BlocklistSection() {
             searchLabel="Search blocked addresses"
             placeholder="Search address or comment…"
           />
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-fu-sm border">
             <table className="w-full text-sm">
               <caption className="sr-only">Blocked addresses</caption>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -729,7 +729,7 @@ function AllowlistSection() {
             searchLabel="Search allowed addresses"
             placeholder="Search address or comment…"
           />
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-fu-sm border">
             <table className="w-full text-sm">
               <caption className="sr-only">Allowed addresses</caption>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">

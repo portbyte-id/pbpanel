@@ -207,7 +207,7 @@ export function UploadQueuePanel({
   if (tasks.length === 0) return null
 
   return (
-    <section aria-label="Uploads" className={cn("rounded-lg border p-3", className)}>
+    <section aria-label="Uploads" className={cn("rounded-fu-sm border p-3", className)}>
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Uploads</h2>
         <Button size="sm" variant="ghost" onClick={() => uploadQueue.clearFinished()}>

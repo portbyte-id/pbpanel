@@ -49,7 +49,7 @@ function MethodFields({
         ).map(([value, title, hint]) => (
           <label
             key={value}
-            className="border-input has-checked:border-primary has-checked:bg-accent flex cursor-pointer items-start gap-3 rounded-md border p-3"
+            className="border-input has-checked:border-primary has-checked:bg-accent flex cursor-pointer items-start gap-3 rounded-fu-xs border p-3"
           >
             <input
               type="radio"
@@ -326,7 +326,7 @@ export function UploadCertForm({
 export function TLSWarnings({ warnings }: { warnings: TLSWarning[] }) {
   if (warnings.length === 0) return null
   return (
-    <div role="status" className={calloutVariants({ tone: "warning", className: "rounded-md p-3" })}>
+    <div role="status" className={calloutVariants({ tone: "warning", className: "rounded-fu-xs p-3" })}>
       <p className="text-sm font-medium">
         The certificate was saved, with{" "}
         {warnings.length === 1 ? "one warning" : `${warnings.length} warnings`}:

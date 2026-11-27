@@ -125,7 +125,7 @@ export function WafEvents() {
           {summary.data.top_rules.length > 0 && (
             <ul aria-label="Most frequent rules" className="flex flex-wrap gap-2">
               {summary.data.top_rules.slice(0, 6).map((r) => (
-                <li key={r.rule_id} className="bg-card flex items-center gap-2 rounded-md border px-2 py-1 text-xs">
+                <li key={r.rule_id} className="bg-card flex items-center gap-2 rounded-fu-xs border px-2 py-1 text-xs">
                   <span className="font-mono font-medium">{r.rule_id}</span>
                   <span className="text-muted-foreground max-w-[16rem] truncate" title={r.message}>
                     {r.message}
@@ -247,12 +247,12 @@ export function WafEvents() {
           onRetry={() => void events.refetch()}
         />
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm" role="status">
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm" role="status">
           No WAF events match. Events appear here when a site's ModSecurity mode is Detection only or Blocking.
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-fu-sm border">
             <table className="w-full text-sm">
               <caption className="sr-only">WAF audit events, newest first</caption>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -411,7 +411,7 @@ function EventRow({
 
               <ul aria-label="Matched rules" className="flex flex-col gap-2">
                 {e.matches.map((m, i) => (
-                  <li key={`${m.rule_id}:${i}`} className="bg-card flex flex-col gap-1 rounded-md border p-2 text-xs">
+                  <li key={`${m.rule_id}:${i}`} className="bg-card flex flex-col gap-1 rounded-fu-xs border p-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       {openAppsec ? (
                         <span className="font-medium">{m.message}</span>

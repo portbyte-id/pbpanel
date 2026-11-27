@@ -19,7 +19,7 @@ export function ErrorState({
   const detail = error instanceof ApiError ? error.detail : null
   const output = error instanceof ApiError ? error.output?.trim() : null
   return (
-    <div role="alert" className="border-destructive/40 flex flex-col items-start gap-2 rounded-lg border p-4">
+    <div role="alert" className="border-destructive/40 flex flex-col items-start gap-2 rounded-fu-sm border p-4">
       <p className="text-destructive text-sm font-medium">{fallback}</p>
       {detail && <p className="text-muted-foreground text-sm break-words">{detail}</p>}
       {output && (

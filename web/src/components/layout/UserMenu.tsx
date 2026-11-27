@@ -48,7 +48,7 @@ export function UserMenu({ username }: { username: string }) {
         type="button"
         onClick={() => setAccountOpen(true)}
         aria-label={`Account: ${username}`}
-        className="border-input bg-card hover:bg-accent flex h-7 items-center gap-1.5 rounded-md border pr-2.5 pl-1.5 text-xs font-medium"
+        className="border-input bg-card hover:bg-accent flex h-7 items-center gap-1.5 rounded-fu-xs border pr-2.5 pl-1.5 text-xs font-medium"
       >
         <span className="bg-primary/10 text-primary grid size-4.5 place-items-center rounded-full">
           <UserRound className="size-3" aria-hidden="true" />
@@ -65,7 +65,7 @@ export function UserMenu({ username }: { username: string }) {
 
           <div className="flex flex-col gap-1.5">
             <p className="text-muted-foreground text-xs font-medium">Appearance</p>
-            <div role="radiogroup" aria-label="Theme" className="bg-muted grid grid-cols-3 gap-0.5 rounded-md p-0.5">
+            <div role="radiogroup" aria-label="Theme" className="bg-muted grid grid-cols-3 gap-0.5 rounded-fu-xs p-0.5">
               {THEMES.map(({ mode, label, icon: Icon }) => (
                 <button
                   key={mode}

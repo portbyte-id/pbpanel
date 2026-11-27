@@ -416,7 +416,7 @@ function SitesTable({
       {matching.length === 0 ? (
         <p className="text-muted-foreground text-sm">No site matches the filters.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">Traffic per site</caption>
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -557,7 +557,7 @@ function TopTable({
           {matching.length === 0 ? (
             <p className="text-muted-foreground text-sm">No rows match the filters.</p>
           ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">{title}</caption>
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -702,11 +702,11 @@ export function RequestFeed({ site }: { site: string }) {
           onRetry={() => void query.refetch()}
         />
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm" role="status">
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm" role="status">
           {query.isPending ? "Loading requests…" : "No requests match yet. New ones appear here as they arrive."}
         </p>
       ) : (
-        <div className="max-h-[32rem] overflow-auto rounded-lg border">
+        <div className="max-h-[32rem] overflow-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">Most recent requests, newest first</caption>
             <thead className="bg-muted text-muted-foreground sticky top-0 text-left text-xs">

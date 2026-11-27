@@ -21,7 +21,7 @@ export function RangePicker({
 }) {
   const name = useId()
   return (
-    <div role="radiogroup" aria-label={label} className="bg-muted flex gap-0.5 rounded-md p-0.5">
+    <div role="radiogroup" aria-label={label} className="bg-muted flex gap-0.5 rounded-fu-xs p-0.5">
       {RANGES.map((r) => (
         <label
           key={r}

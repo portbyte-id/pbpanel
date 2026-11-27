@@ -54,7 +54,7 @@ export function Sidebar({
       )}
     >
       <div className={cn("flex h-11 shrink-0 items-center gap-2 px-3", collapsed && "justify-center px-0")}>
-        <span className="bg-primary text-primary-foreground grid size-6 shrink-0 place-items-center rounded-md">
+        <span className="bg-primary text-primary-foreground grid size-6 shrink-0 place-items-center rounded-fu-xs">
           <Server className="size-3.5" aria-hidden="true" />
         </span>
         {!collapsed && <span className="truncate text-sm font-semibold tracking-tight">Server Panel</span>}
@@ -79,8 +79,8 @@ export function Sidebar({
                 activeOptions={{ exact: false }}
                 onClick={onNavigate}
                 className={cn(
-                  "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground flex h-7 items-center gap-2 rounded-md px-2 text-sm pointer-coarse:h-11",
-                  "data-[status=active]:bg-sidebar-accent data-[status=active]:text-foreground data-[status=active]:font-medium",
+                  "text-sidebar-foreground hover:bg-fu-hover hover:text-fu-ink flex h-8 items-center gap-2.5 rounded-fu-md border border-transparent px-2.5 text-[13px] font-medium tracking-[-0.01em] transition-colors pointer-coarse:h-11",
+                  "data-[status=active]:border-fu-line-strong data-[status=active]:bg-sidebar-accent data-[status=active]:text-fu-ink",
                   collapsed && "justify-center px-0",
                 )}
               >
@@ -101,7 +101,7 @@ export function Sidebar({
                 title={`${section.label}: not built yet (${section.milestone})`}
                 aria-label={`${section.label} — not built yet`}
                 className={cn(
-                  "text-muted-foreground/60 flex h-7 cursor-not-allowed items-center justify-between gap-2 rounded-md px-2 text-sm",
+                  "text-muted-foreground/60 flex h-7 cursor-not-allowed items-center justify-between gap-2 rounded-fu-xs px-2 text-sm",
                   collapsed && "justify-center px-0",
                 )}
               >
@@ -123,7 +123,7 @@ export function Sidebar({
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-pressed={collapsed}
           className={cn(
-            "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground flex h-7 w-full items-center gap-2 rounded-md px-2 text-xs pointer-coarse:h-11",
+            "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground flex h-7 w-full items-center gap-2 rounded-fu-xs px-2 text-xs pointer-coarse:h-11",
             collapsed && "justify-center px-0",
           )}
         >

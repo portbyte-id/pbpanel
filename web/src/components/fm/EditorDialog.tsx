@@ -478,7 +478,7 @@ export function EditorDialog({
               aria-label="Font size"
               value={prefs.fontSize}
               onChange={(e) => update({ fontSize: Number(e.target.value) })}
-              className="border-input bg-card text-foreground h-7 rounded-md border px-1.5 text-xs"
+              className="border-input bg-card text-foreground h-7 rounded-fu-xs border px-1.5 text-xs"
             >
               {FONT_SIZES.map((size) => (
                 <option key={size} value={size}>
@@ -802,7 +802,7 @@ export function EditorDialog({
               <select
                 value={prefs.tabSize}
                 onChange={(e) => update({ tabSize: Number(e.target.value) })}
-                className="border-input bg-card h-8 rounded-md border px-2"
+                className="border-input bg-card h-8 rounded-fu-xs border px-2"
               >
                 {TAB_SIZES.map((size) => (
                   <option key={size} value={size}>

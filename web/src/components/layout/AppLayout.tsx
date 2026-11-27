@@ -44,7 +44,7 @@ export function AppLayout() {
     <div className="bg-background flex h-svh overflow-hidden">
       <a
         href="#main"
-        className="bg-primary text-primary-foreground sr-only z-[70] rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="bg-primary text-primary-foreground sr-only z-[70] rounded-fu-xs px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
@@ -57,7 +57,7 @@ export function AppLayout() {
               type="button"
               onClick={() => setNavOpen(true)}
               aria-label="Open navigation"
-              className="text-muted-foreground hover:bg-accent hover:text-foreground -ml-1.5 grid size-8 shrink-0 place-items-center rounded-md md:hidden pointer-coarse:size-10"
+              className="text-muted-foreground hover:bg-accent hover:text-foreground -ml-1.5 grid size-8 shrink-0 place-items-center rounded-fu-xs md:hidden pointer-coarse:size-10"
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
@@ -69,7 +69,7 @@ export function AppLayout() {
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Go to page"
-              className="border-input bg-card text-muted-foreground hover:text-foreground flex h-7 items-center gap-2 rounded-md border pr-1.5 pl-2 text-xs pointer-coarse:h-10 pointer-coarse:pr-2"
+              className="border-input bg-card text-muted-foreground hover:text-foreground flex h-7 items-center gap-2 rounded-fu-xs border pr-1.5 pl-2 text-xs pointer-coarse:h-10 pointer-coarse:pr-2"
             >
               <Search className="size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Go to…</span>

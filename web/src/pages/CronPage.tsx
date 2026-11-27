@@ -117,7 +117,7 @@ export function CronPage() {
       )}
 
       {list.length === 0 ? (
-        <div className="border-border flex flex-col gap-2 rounded-md border border-dashed p-6">
+        <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-6">
           <p className="text-sm font-medium">No cron jobs yet</p>
           <p className="text-muted-foreground text-sm">
             Add a job to run a program or script on a schedule. Its output and exit status are kept
@@ -142,7 +142,7 @@ export function CronPage() {
               No rows match the filters.
             </p>
           ) : (
-        <div className="border-border overflow-x-auto rounded-md border">
+        <div className="border-border overflow-x-auto rounded-fu-xs border">
           <table className="w-full text-sm">
             <caption className="sr-only">Cron jobs</caption>
             <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -360,7 +360,7 @@ export function RunHistory({ job }: { job: CronJob }) {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border min-h-0 overflow-auto rounded-md border">
+      <div className="border-border min-h-0 overflow-auto rounded-fu-xs border">
         <table className="w-full text-sm">
           <caption className="sr-only">Runs of {job.name}</caption>
           <thead className="bg-muted text-muted-foreground sticky top-0 text-left text-xs">
@@ -445,7 +445,7 @@ function RunOutput({ jobId, runId, row }:{ jobId: number; runId: number; row: Cr
       <pre
         tabIndex={0}
         aria-label={`Output of run ${run.id}`}
-        className="bg-muted max-h-72 overflow-auto rounded-md p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
+        className="bg-muted max-h-72 overflow-auto rounded-fu-xs p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
       >
         {run.output_tail !== "" ? run.output_tail : run.status === "running" ? "No output yet." : "No output."}
       </pre>

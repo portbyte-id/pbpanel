@@ -53,7 +53,7 @@ const TD = "px-3 py-1.5"
 
 function EmptyNote({ title, children }: { title: string; children: string }) {
   return (
-    <div className="border-border flex flex-col gap-2 rounded-md border border-dashed p-6">
+    <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-6">
       <p className="text-sm font-medium">{title}</p>
       <p className="text-muted-foreground text-sm">{children}</p>
     </div>
@@ -83,7 +83,7 @@ export function DockerPage() {
   return (
     <div className="flex flex-col gap-4">
       <dl
-        className="border-border grid grid-cols-2 gap-x-6 gap-y-2 rounded-md border p-3 text-sm sm:grid-cols-3 lg:grid-cols-6"
+        className="border-border grid grid-cols-2 gap-x-6 gap-y-2 rounded-fu-xs border p-3 text-sm sm:grid-cols-3 lg:grid-cols-6"
         aria-label="Docker engine"
       >
         <Fact label="Engine" value={d.serverVersion} />
@@ -176,7 +176,7 @@ function ContainersTab() {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-md border">
+      <div className="border-border overflow-x-auto rounded-fu-xs border">
         <table className="w-full text-sm">
           <caption className="sr-only">Containers</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -366,7 +366,7 @@ function LogsPane({ id }: { id: string | null }) {
       <pre
         tabIndex={0}
         aria-label="Container logs"
-        className="bg-muted max-h-96 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap"
+        className="bg-muted max-h-96 overflow-auto rounded-fu-xs p-3 font-mono text-xs whitespace-pre-wrap"
       >
         {logs.data.logs || "The container has written nothing."}
       </pre>
@@ -393,7 +393,7 @@ function ProcessPane({ id }: { id: string | null }) {
           No rows match the filters.
         </p>
       ) : (
-    <div className="border-border overflow-x-auto rounded-md border">
+    <div className="border-border overflow-x-auto rounded-fu-xs border">
       <table className="w-full text-xs">
         <caption className="sr-only">Processes in the container</caption>
         <thead className="bg-muted text-muted-foreground text-left">
@@ -463,7 +463,7 @@ function MonitorTab({ active }: { active: boolean }) {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-md border">
+      <div className="border-border overflow-x-auto rounded-fu-xs border">
         <table className="w-full text-sm">
           <caption className="sr-only">Resource use of running containers</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -553,7 +553,7 @@ function ImagesTab() {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-md border">
+      <div className="border-border overflow-x-auto rounded-fu-xs border">
         <table className="w-full text-sm">
           <caption className="sr-only">Images</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -676,7 +676,7 @@ function VolumesTab() {
           No rows match the filters.
         </p>
       ) : (
-      <div className="border-border overflow-x-auto rounded-md border">
+      <div className="border-border overflow-x-auto rounded-fu-xs border">
         <table className="w-full text-sm">
           <caption className="sr-only">Volumes</caption>
           <thead className="bg-muted text-muted-foreground text-left text-xs">

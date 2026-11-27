@@ -91,7 +91,7 @@ export function PHPPage() {
   return (
     <div className="flex flex-col gap-4">
       {failedSteps.length > 0 && (
-        <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-md border p-3">
+        <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-fu-xs border p-3">
           <p className="text-destructive text-sm font-medium">
             The panel could not bring PHP up when it started.
           </p>
@@ -242,7 +242,7 @@ function VersionRow({
       )}
 
       {v.state === "failed" && v.output && (
-        <pre className="bg-muted overflow-x-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">
+        <pre className="bg-muted overflow-x-auto rounded-fu-xs p-2 font-mono text-xs whitespace-pre-wrap">
           {v.output.trimEnd()}
         </pre>
       )}

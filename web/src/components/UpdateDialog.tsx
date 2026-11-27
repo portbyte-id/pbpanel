@@ -180,7 +180,7 @@ function UpgradeProgress({ status, reconnecting }: { status: UpgradeStatus; reco
   const barValue = complete ? 100 : failed ? 0 : percent
 
   return (
-    <section aria-label="Upgrade progress" className="space-y-3 rounded-lg border p-4">
+    <section aria-label="Upgrade progress" className="space-y-3 rounded-fu-sm border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="font-medium">{upgradePhaseLabel(status.phase)}</span>
         {status.tag && status.tag !== "latest" && (
@@ -237,7 +237,7 @@ function UpgradeProgress({ status, reconnecting }: { status: UpgradeStatus; reco
       {status.log.length > 0 && (
         <details className="text-xs">
           <summary className="text-muted-foreground cursor-pointer">Output</summary>
-          <pre className="bg-muted mt-2 max-h-48 overflow-auto rounded-md p-3 font-mono leading-snug whitespace-pre-wrap">
+          <pre className="bg-muted mt-2 max-h-48 overflow-auto rounded-fu-xs p-3 font-mono leading-snug whitespace-pre-wrap">
             {status.log.slice(-80).join("\n")}
           </pre>
         </details>

@@ -189,12 +189,12 @@ export function AppsTable({
               )}
               {mine.length === 0 ? (
                 app.proxy_url !== "" && (
-                  <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm">
+                  <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm">
                     No domain points at this app yet.
                   </p>
                 )
               ) : (
-                <ul className="divide-border border-border divide-y rounded-md border">
+                <ul className="divide-border border-border divide-y rounded-fu-xs border">
                   {mine.map((s) => (
                     <li key={s.domain}>
                       <button
@@ -305,7 +305,7 @@ export function AppsTable({
       )}
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm">{empty}</p>
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm">{empty}</p>
       ) : (
         <div className="flex flex-col">
           <TableToolbar search={filter} onSearchChange={setFilter} searchLabel="Filter apps" placeholder="Filter apps…">
@@ -324,7 +324,7 @@ export function AppsTable({
               No rows match the filters.
             </p>
           ) : (
-        <div className="border-border overflow-x-auto rounded-md border">
+        <div className="border-border overflow-x-auto rounded-fu-xs border">
           <table className="w-full text-sm">
             <caption className="sr-only">Apps of this type and the domains in front of them</caption>
             <thead className="bg-muted text-muted-foreground text-left text-xs">

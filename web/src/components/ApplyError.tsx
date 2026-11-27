@@ -14,7 +14,7 @@ export function ApplyError({ error, fallback }: { error: unknown; fallback: stri
   const output = error instanceof ApiError ? error.output : null
 
   return (
-    <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-md border p-3">
+    <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-fu-xs border p-3">
       <p className="text-destructive text-sm font-medium">{detail}</p>
       {output && (
         <pre

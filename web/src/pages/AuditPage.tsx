@@ -111,7 +111,7 @@ export function AuditPage() {
           No rows match the filters.
         </p>
       ) : (
-      <div className={`overflow-x-auto rounded-lg border ${isPlaceholderData ? "opacity-60" : ""}`}>
+      <div className={`overflow-x-auto rounded-fu-sm border ${isPlaceholderData ? "opacity-60" : ""}`}>
         <table className="w-full text-sm">
           <caption className="sr-only">Audit trail, newest first</caption>
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">

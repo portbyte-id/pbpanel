@@ -41,7 +41,7 @@ export function shellAllowed(settings: SettingsResponse | undefined): boolean | 
 
 const textarea =
   "border-input bg-transparent shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 " +
-  "aria-invalid:border-destructive min-h-20 w-full rounded-md border px-3 py-2 font-mono text-sm " +
+  "aria-invalid:border-destructive min-h-20 w-full rounded-fu-xs border px-3 py-2 font-mono text-sm " +
   "outline-none focus-visible:ring-[3px]"
 
 /** Why a shell job is refused, and where the switch is. Shown beside the option and after a 403. */

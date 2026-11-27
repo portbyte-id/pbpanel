@@ -34,9 +34,9 @@ const TYPE_LABELS: Record<ChannelType, string> = {
   discord: "Discord",
 }
 
-const INPUT = "border-input bg-card w-full rounded-md border px-2 py-1 text-sm"
-const BUTTON = "border-input rounded-md border px-2 py-1 text-xs"
-const PRIMARY = "bg-primary text-primary-foreground rounded-md px-3 py-1 text-sm disabled:opacity-50"
+const INPUT = "border-input bg-card w-full rounded-fu-xs border px-2 py-1 text-sm"
+const BUTTON = "border-input rounded-fu-xs border px-2 py-1 text-xs"
+const PRIMARY = "bg-primary text-primary-foreground rounded-fu-xs px-3 py-1 text-sm disabled:opacity-50"
 
 /** The Notifications page: the events list, the channels and the delivery log. */
 export function NotificationsPage() {
@@ -91,7 +91,7 @@ function EventsTab() {
       </div>
       {events.isLoading && <p className="text-muted-foreground text-sm">Loading…</p>}
       {events.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-fu-negative-text">
           Could not load events.
         </p>
       )}
@@ -123,12 +123,12 @@ function EventsTab() {
 }
 
 function SeverityBadge({ severity, resolved }: { severity: Severity; resolved: boolean }) {
-  if (resolved) return <span className="rounded bg-green-100 px-1.5 text-xs text-green-800">Resolved</span>
+  if (resolved) return <span className="rounded bg-fu-positive-soft px-1.5 text-xs text-fu-positive-text">Resolved</span>
   const cls =
     severity === "critical"
-      ? "bg-red-100 text-red-800"
+      ? "bg-fu-negative-soft text-fu-negative-text"
       : severity === "warning"
-        ? "bg-amber-100 text-amber-800"
+        ? "bg-fu-warning-soft text-fu-warning-text"
         : "bg-muted"
   return <span className={`rounded px-1.5 text-xs ${cls}`}>{severity}</span>
 }
@@ -188,7 +188,7 @@ function ChannelsTab() {
                 onClick={() => {
                   if (window.confirm(`Delete channel ${ch.name}? Its delivery log goes too.`)) remove.mutate(ch.id)
                 }}
-                className={`${BUTTON} text-red-700`}
+                className={`${BUTTON} text-fu-negative-text`}
               >
                 Delete
               </button>
@@ -295,7 +295,7 @@ function ChannelForm({ initial, onDone }: { initial: Channel | null; onDone: () 
     <form
       aria-label={initial ? `Edit ${initial.name}` : "New channel"}
       onSubmit={submit}
-      className="bg-card border-border space-y-3 rounded-md border p-4 text-sm"
+      className="bg-card border-border space-y-3 rounded-fu-xs border p-4 text-sm"
     >
       <Field label="Name">
         <input required value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
@@ -372,7 +372,7 @@ function ChannelForm({ initial, onDone }: { initial: Channel | null; onDone: () 
         Enabled
       </label>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-fu-negative-text">
           {error}
         </p>
       )}
@@ -415,7 +415,7 @@ function DeliveriesTab() {
     <section aria-label="Delivery log" className="space-y-3">
       <label className="flex items-center gap-2 text-sm">
         State
-        <select value={state} onChange={(e) => setState(e.target.value as DeliveryState | "")} className="border-input bg-card rounded-md border px-2 py-1 text-sm">
+        <select value={state} onChange={(e) => setState(e.target.value as DeliveryState | "")} className="border-input bg-card rounded-fu-xs border px-2 py-1 text-sm">
           <option value="">All</option>
           {STATES.map((s) => (
             <option key={s} value={s}>

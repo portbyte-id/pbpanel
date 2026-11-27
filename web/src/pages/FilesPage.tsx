@@ -300,7 +300,7 @@ export function FilesPage() {
             >
               <ArrowUp aria-hidden="true" />
             </Button>
-            <div className="border-input bg-card flex h-7 min-w-0 flex-1 items-center overflow-x-auto rounded-md border px-2.5 pointer-coarse:h-10 [&_nav]:flex-nowrap [&_nav]:whitespace-nowrap">
+            <div className="border-input bg-card flex h-7 min-w-0 flex-1 items-center overflow-x-auto rounded-fu-xs border px-2.5 pointer-coarse:h-10 [&_nav]:flex-nowrap [&_nav]:whitespace-nowrap">
               <FMBreadcrumbs path={path} onNavigate={setPath} />
             </div>
             <Button
@@ -422,7 +422,7 @@ export function FilesPage() {
             <div
               {...dragProps}
               className={cn(
-                "bg-card relative min-h-0 flex-1 overflow-auto rounded-lg border transition-colors",
+                "bg-card relative min-h-0 flex-1 overflow-auto rounded-fu-sm border transition-colors",
                 pending && "opacity-60",
                 dragging && "border-primary ring-primary/30 ring-2",
               )}
@@ -430,7 +430,7 @@ export function FilesPage() {
             >
               {dragging && (
                 <div className="bg-primary/5 pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                  <p className="bg-card border-primary text-foreground rounded-md border px-4 py-2 text-sm font-medium shadow-sm">
+                  <p className="bg-card border-primary text-foreground rounded-fu-xs border px-4 py-2 text-sm font-medium shadow-sm">
                     Drop files to upload to {listing.path}
                   </p>
                 </div>
@@ -715,7 +715,7 @@ function EntryMenu({
       role="menu"
       aria-label={`Actions for ${state.entry.name}`}
       style={{ left, top }}
-      className="bg-popover text-popover-foreground fixed z-50 w-48 rounded-md border p-1 shadow-lg"
+      className="bg-popover text-popover-foreground fixed z-50 w-48 rounded-fu-xs border p-1 shadow-lg"
     >
       {items.map((item) => (
         <div key={item.key}>
@@ -724,7 +724,7 @@ function EntryMenu({
             type="button"
             role="menuitem"
             className={cn(
-              "hover:bg-accent w-full rounded-sm px-2 py-1.5 text-left text-sm",
+              "hover:bg-accent w-full rounded-fu-xs px-2 py-1.5 text-left text-sm",
               item.danger && "text-destructive",
             )}
             onClick={() => onAction(item.key)}
@@ -780,7 +780,7 @@ function FileRow({
           {entry.kind === "symlink" ? (
             <Link2 className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
           ) : dirLike ? (
-            <Folder className="size-4 shrink-0 fill-amber-400/30 text-amber-500" aria-hidden="true" />
+            <Folder className="size-4 shrink-0 fill-fu-warning/30 text-fu-warning" aria-hidden="true" />
           ) : (
             <FileIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
           )}

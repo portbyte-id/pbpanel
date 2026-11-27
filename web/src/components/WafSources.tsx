@@ -50,7 +50,7 @@ export function SourcesPanel({ range }: { range: TrafficRange }) {
     <Panel
       title="Access/Block Map"
       aside={
-        <div role="group" aria-label="Map shows" className="bg-muted inline-flex rounded-md p-0.5">
+        <div role="group" aria-label="Map shows" className="bg-muted inline-flex rounded-fu-xs p-0.5">
           {(["requests", "blocked"] as const).map((m) => (
             <button
               key={m}
@@ -58,7 +58,7 @@ export function SourcesPanel({ range }: { range: TrafficRange }) {
               aria-pressed={metric === m}
               onClick={() => setMetric(m)}
               className={
-                "rounded-sm px-2.5 py-1 text-xs font-medium " +
+                "rounded-fu-xs px-2.5 py-1 text-xs font-medium " +
                 (metric === m ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")
               }
             >
@@ -84,7 +84,7 @@ export function SourcesPanel({ range }: { range: TrafficRange }) {
       )}
 
       {!geo.installed && (
-        <p className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+        <p className="bg-muted text-muted-foreground rounded-fu-xs p-3 text-sm">
           The map places each address on a country using the free DB-IP country database. Download it once; lookups
           then happen on this host, and no address is sent to a third party.
         </p>
@@ -92,7 +92,7 @@ export function SourcesPanel({ range }: { range: TrafficRange }) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="flex min-w-0 flex-col gap-2">
-          <Suspense fallback={<div className="bg-muted h-52 w-full animate-pulse rounded-md md:h-64" aria-hidden="true" />}>
+          <Suspense fallback={<div className="bg-muted h-52 w-full animate-pulse rounded-fu-xs md:h-64" aria-hidden="true" />}>
             <WorldMap
               countries={data.countries}
               metric={metric}
@@ -192,7 +192,7 @@ export function CountriesTable({ range }: { range: TrafficRange }) {
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">No country is known for this period.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm" aria-label="Requests by country">
             <caption className="sr-only">Requests by country, busiest first</caption>
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">

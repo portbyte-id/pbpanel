@@ -95,5 +95,5 @@ export function ConfigEditor({
     })
   }, [original])
 
-  return <div ref={host} className="border-input overflow-hidden rounded-md border" />
+  return <div ref={host} className="border-input overflow-hidden rounded-fu-xs border" />
 }

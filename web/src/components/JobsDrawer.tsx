@@ -95,7 +95,7 @@ export function JobsDrawer({
         )}
 
         <pre
-          className="bg-muted/40 max-h-[60vh] overflow-auto rounded-md border p-3 font-mono text-xs whitespace-pre-wrap"
+          className="bg-muted/40 max-h-[60vh] overflow-auto rounded-fu-xs border p-3 font-mono text-xs whitespace-pre-wrap"
           aria-live="polite"
           aria-label="Job output"
         >

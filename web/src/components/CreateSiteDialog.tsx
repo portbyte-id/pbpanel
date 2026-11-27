@@ -100,7 +100,7 @@ export function ProxyRouteEditor({
           {routes.map((route, i) => {
             const rowInvalid = field === "proxy_routes" && route.path.trim() === ""
             return (
-              <li key={i} className="flex flex-col gap-2 rounded-md border p-3">
+              <li key={i} className="flex flex-col gap-2 rounded-fu-xs border p-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <Label htmlFor={`${id}-path-${i}`}>Path</Label>

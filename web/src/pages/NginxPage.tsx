@@ -154,7 +154,7 @@ function StatusBody({ status }: { status: NginxServiceStatus }) {
       {!r.done ? (
         <p className="text-muted-foreground">The panel is still setting nginx up after its start.</p>
       ) : r.ok ? null : (
-        <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-md border p-3">
+        <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-fu-xs border p-3">
           <p className="text-destructive font-medium">
             The panel could not bring nginx up when it started.
           </p>

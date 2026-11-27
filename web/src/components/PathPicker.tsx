@@ -154,7 +154,7 @@ function PathBrowser({
       </div>
 
       <ul
-        className="border-input max-h-64 min-h-32 overflow-y-auto rounded-md border p-1"
+        className="border-input max-h-64 min-h-32 overflow-y-auto rounded-fu-xs border p-1"
         aria-busy={entries === null}
       >
         {entries === null && <li className="text-muted-foreground px-2 py-1.5 text-sm">Loading…</li>}

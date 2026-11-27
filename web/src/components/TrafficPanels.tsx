@@ -44,7 +44,7 @@ export function posture(sites: WafOverviewSite[]): Posture {
 
 export function Panel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="bg-card flex min-w-0 flex-col gap-3 rounded-lg border p-3">
+    <section aria-label={title} className="bg-card flex min-w-0 flex-col gap-3 rounded-fu-sm border p-3">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
         {aside && <div className="text-muted-foreground text-xs">{aside}</div>}
@@ -65,7 +65,7 @@ export function PostureBar({ overview, site }: { overview: WafOverview; site: st
 
   if (!overview.available) {
     return (
-      <div role="status" className="border-warning/50 bg-warning/10 flex items-start gap-3 rounded-lg border p-3 text-sm">
+      <div role="status" className="border-warning/50 bg-warning/10 flex items-start gap-3 rounded-fu-sm border p-3 text-sm">
         <ShieldOff className="text-warning mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <div>
           <p className="font-medium">The firewall engine is not available</p>
@@ -92,7 +92,7 @@ export function PostureBar({ overview, site }: { overview: WafOverview; site: st
     <section
       aria-label="Protection"
       className={
-        "flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border p-3 " +
+        "flex flex-wrap items-center gap-x-6 gap-y-2 rounded-fu-sm border p-3 " +
         (exposed ? "border-destructive/40 bg-destructive/5" : "bg-card")
       }
     >
@@ -159,7 +159,7 @@ export function ResponseMix({ totals }: { totals: TrafficTotals }) {
       <ul className="flex flex-col gap-1.5 text-sm">
         {rows.map((r) => (
           <li key={r.key} className="flex items-center gap-2">
-            <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
+            <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-fu-xs" style={{ background: r.color }} />
             <span className="flex-1">{r.label}</span>
             <span className="tabular-nums">{r.value.toLocaleString()}</span>
             <span className="text-muted-foreground w-12 text-right text-xs tabular-nums">{percent(r.value, totals.requests)}</span>
@@ -220,11 +220,11 @@ export function FirewallActivity({
       />
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-destructive inline-block size-2.5 rounded-sm" />
+          <span aria-hidden="true" className="bg-destructive inline-block size-2.5 rounded-fu-xs" />
           <span className="tabular-nums font-medium">{blocked.toLocaleString()}</span> blocked
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-warning inline-block size-2.5 rounded-sm" />
+          <span aria-hidden="true" className="bg-warning inline-block size-2.5 rounded-fu-xs" />
           <span className="tabular-nums font-medium">{detected.toLocaleString()}</span> detected only
         </span>
       </div>

@@ -220,7 +220,7 @@ export function SiteDetailBody({
             aria-current={section === s.id ? "page" : undefined}
             onClick={() => setSection(s.id)}
             className={cn(
-              "focus-visible:ring-ring rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
+              "focus-visible:ring-ring rounded-fu-xs px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
               section === s.id
                 ? "bg-accent text-foreground font-medium"
                 : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -572,7 +572,7 @@ function ConfigTab({
       tabIndex={active ? 0 : -1}
       onClick={onClick}
       className={cn(
-        "focus-visible:ring-ring rounded-md px-2.5 py-1.5 text-xs outline-none focus-visible:ring-2",
+        "focus-visible:ring-ring rounded-fu-xs px-2.5 py-1.5 text-xs outline-none focus-visible:ring-2",
         active
           ? "bg-accent text-foreground font-medium"
           : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",

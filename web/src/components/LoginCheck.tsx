@@ -93,7 +93,7 @@ export function LoginCheck({ onSolved }: { onSolved: (answer: LoginCheckAnswer |
   const busy = status === "loading" || status === "solving"
 
   return (
-    <div className="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3">
+    <div className="bg-muted/40 flex flex-col gap-2 rounded-fu-sm border p-3">
       <label className="flex cursor-pointer items-start gap-3">
         <input
           type="checkbox"

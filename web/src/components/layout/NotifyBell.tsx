@@ -54,14 +54,14 @@ export function NotifyBell() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-        className="border-input bg-card text-muted-foreground hover:text-foreground relative flex size-7 items-center justify-center rounded-md border pointer-coarse:size-10"
+        className="border-input bg-card text-muted-foreground hover:text-foreground relative flex size-7 items-center justify-center rounded-fu-xs border pointer-coarse:size-10"
       >
         <Bell className="size-3.5" aria-hidden="true" />
         {unread > 0 && (
           <span
             data-testid="notify-badge"
             className={`absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-[10px] leading-4 text-white ${
-              critical > 0 ? "bg-red-600" : "bg-amber-600"
+              critical > 0 ? "bg-fu-negative" : "bg-fu-warning"
             }`}
           >
             {unread > 99 ? "99+" : unread}
@@ -73,7 +73,7 @@ export function NotifyBell() {
         <div
           role="region"
           aria-label="Latest notifications"
-          className="bg-card border-border absolute right-0 z-50 mt-2 w-80 rounded-md border p-2 shadow-lg"
+          className="bg-card border-border absolute right-0 z-50 mt-2 w-80 rounded-fu-xs border p-2 shadow-lg"
         >
           <div className="mb-2 flex items-center justify-between">
             <span className="text-sm font-medium">Notifications</span>

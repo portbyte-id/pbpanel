@@ -27,7 +27,7 @@ export function HistoryFilter({
   onCustom: (next: CustomSpan) => void
 }) {
   return (
-    <div className="bg-card flex flex-wrap items-end gap-x-5 gap-y-3 rounded-xl border p-3 shadow-xs">
+    <div className="bg-card flex flex-wrap items-end gap-x-5 gap-y-3 rounded-fu-md border p-3 shadow-xs">
       <div className="flex flex-col gap-1">
         <span className="text-muted-foreground text-xs font-medium">Period</span>
         <RangePicker value={typeof span === "string" ? span : null} onChange={onPreset} />

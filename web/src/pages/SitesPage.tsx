@@ -137,7 +137,7 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
   ) : sites.error ? (
     <ErrorState error={sites.error} fallback="The sites could not be loaded." onRetry={() => void sites.refetch()} />
   ) : tabSites.length === 0 && tab === "web" ? (
-    <div className="rounded-lg border border-dashed p-8 text-center">
+    <div className="rounded-fu-sm border border-dashed p-8 text-center">
       <p className="text-sm font-medium">Add your first site</p>
       <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
         A site answers for one or more domains. It can serve files from a folder, run PHP, and
@@ -149,7 +149,7 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
       </Button>
     </div>
   ) : tabSites.length === 0 ? (
-    <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm">
+    <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm">
       Use <span className="font-medium">Add domain</span> on an app above to put a site in front of it.
     </p>
   ) : (
@@ -172,7 +172,7 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
         </p>
       ) : (
         <>
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-fu-sm border">
       <table className="w-full text-sm">
         <caption className="sr-only">Sites served by nginx</caption>
         <thead className="bg-muted/50 text-muted-foreground text-left text-xs">

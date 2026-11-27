@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
  * The tint is a background only: text stays `foreground`, so contrast does not
  * depend on the tone. Use it instead of hand-written `border-amber-*` classes.
  */
-const calloutVariants = cva("rounded-lg border p-4", {
+const calloutVariants = cva("rounded-fu-sm border p-4", {
   variants: {
     tone: {
       info: "border-info/40 bg-info/5",

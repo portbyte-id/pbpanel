@@ -181,7 +181,7 @@ function UnavailableState({ error }: { error: ApiError }) {
 
 function Tile({ label, value, tone }: { label: string; value: string; tone?: "destructive" }) {
   return (
-    <div className="bg-card flex flex-col gap-1 rounded-lg border p-3">
+    <div className="bg-card flex flex-col gap-1 rounded-fu-sm border p-3">
       <dt className="text-muted-foreground text-xs">{label}</dt>
       <dd className={"text-2xl font-semibold tabular-nums " + (tone === "destructive" ? "text-destructive" : "")}>
         {value}
@@ -246,7 +246,7 @@ function TopList({
             searchLabel={`Search ${title.toLowerCase()}`}
             placeholder={`Search ${firstHeading.toLowerCase()}`}
           />
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-fu-sm border">
             <table className="w-full text-sm">
               <caption className="sr-only">{title}</caption>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -310,7 +310,7 @@ function AttemptTable({
       </p>
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm" role="status">
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm" role="status">
           No attempts match. Widen the period or clear a filter.
         </p>
       ) : (
@@ -322,7 +322,7 @@ function AttemptTable({
             placeholder="Search IP, username, port or method…"
           />
           <div
-            className="focus-visible:ring-ring relative max-h-[36rem] overflow-auto rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-ring relative max-h-[36rem] overflow-auto rounded-fu-sm border focus-visible:ring-2 focus-visible:outline-none"
             tabIndex={0}
           >
             <table className="w-full text-sm">

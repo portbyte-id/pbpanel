@@ -74,7 +74,7 @@ function DataTable({
   const cell = (v: Point | undefined) => (isNum(v) ? format(v) : "–")
   return (
     <div className="mt-2">
-      <div className="max-h-64 overflow-auto rounded-md border">
+      <div className="max-h-64 overflow-auto rounded-fu-xs border">
         <table className="w-full text-xs">
           <caption className="sr-only">{`${title}, one row per ${stepLabel(step)}, newest first. A dash means no data.`}</caption>
           <thead className="bg-muted text-muted-foreground sticky top-0 text-left">
@@ -235,7 +235,7 @@ export function TimeSeriesChart({
         aria-label={label}
         tabIndex={hasData ? 0 : undefined}
         viewBox={`0 0 ${W} ${H}`}
-        className="focus-visible:ring-ring/50 h-auto w-full rounded-md outline-none focus-visible:ring-2"
+        className="focus-visible:ring-ring/50 h-auto w-full rounded-fu-xs outline-none focus-visible:ring-2"
         onKeyDown={onKeyDown}
         onPointerMove={onPointerMove}
         onPointerLeave={() => setCursor(null)}

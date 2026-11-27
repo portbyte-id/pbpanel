@@ -341,7 +341,7 @@ function Tile({
               </DialogHeader>
               <Sparkline
                 area
-                className="text-primary bg-muted/40 h-44 w-full rounded-md"
+                className="text-primary bg-muted/40 h-44 w-full rounded-fu-xs"
                 values={detail.values}
                 ceiling={detail.ceiling}
                 label={`${label} detail chart`}
@@ -368,7 +368,7 @@ function SeriesStats({ series }: { series: Series }) {
   return (
     <dl className="grid grid-cols-4 gap-2">
       {stats.map(([name, v]) => (
-        <div key={name} className="bg-muted/50 rounded-md px-2 py-1.5 text-center">
+        <div key={name} className="bg-muted/50 rounded-fu-xs px-2 py-1.5 text-center">
           <dt className="text-muted-foreground text-xs">{name}</dt>
           <dd className="text-sm font-semibold tabular-nums">{format(v)}</dd>
         </div>
@@ -466,7 +466,7 @@ export function MetricTiles({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-lg border sm:grid-cols-3 xl:grid-cols-7">
+      <div className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-fu-sm border sm:grid-cols-3 xl:grid-cols-7">
         <Tile
           label="CPU"
           value={measuring ? "Measuring…" : formatPercent(latest.cpu_percent)}
@@ -764,7 +764,7 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
             aria-label="Filter services"
             className="h-7 max-w-64"
           />
-          <div role="group" aria-label="State" className="bg-muted flex gap-0.5 rounded-md p-0.5">
+          <div role="group" aria-label="State" className="bg-muted flex gap-0.5 rounded-fu-xs p-0.5">
             {filterButtons.map((f) => (
               <button
                 key={f.id}

@@ -99,7 +99,7 @@ export function SiteControls({
         <h3 id={`${id}-features`} className="text-sm font-semibold">
           What the panel controls in this site's file
         </h3>
-        <ul className="divide-border divide-y rounded-lg border">
+        <ul className="divide-border divide-y rounded-fu-sm border">
           {detail.features.map((f) => (
             <li key={f.feature} className="flex flex-col gap-1 px-3 py-2" data-feature={f.feature}>
               <div className="flex items-center justify-between gap-3">

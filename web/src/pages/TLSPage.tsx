@@ -589,7 +589,7 @@ export function ProviderList({
     return <p className="text-sm">No DNS provider is saved. DNS-01 needs one.</p>
   }
   return (
-    <ul className="divide-border divide-y rounded-lg border" aria-label="Saved DNS providers">
+    <ul className="divide-border divide-y rounded-fu-sm border" aria-label="Saved DNS providers">
       {providers.map((p) => (
         <li key={p.name} className="flex flex-wrap items-center justify-between gap-3 px-3 py-1.5">
           <div className="flex flex-col">
