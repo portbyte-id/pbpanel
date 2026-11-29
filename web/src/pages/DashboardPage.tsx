@@ -657,12 +657,10 @@ function MetricsSection({ live }: { live: LiveSysinfo }) {
   if (isPending) {
     return <SkeletonRows label="Loading metrics…" />
   }
+  // The same failure is reported by the Services card and the status band; a second
+  // red line here repeated it, so the tiles simply stay out of the way.
   if (error && latest === null) {
-    return (
-      <p role="alert" className="text-sm text-fu-negative-text">
-        {errorText(error, "The metrics could not be loaded.")}
-      </p>
-    )
+    return null
   }
   return (
     <div className="flex flex-col gap-4">

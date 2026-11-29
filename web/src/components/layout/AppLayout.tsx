@@ -54,8 +54,8 @@ export function AppLayout() {
       </a>
       <Sidebar />
       <MobileNav open={navOpen} onOpenChange={setNavOpen} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3 md:pl-0">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-fu-xl border border-fu-line bg-fu-surface shadow-fu-card">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:p-3 md:pl-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-fu-surface md:rounded-fu-xl md:border md:border-fu-line md:shadow-fu-card">
           <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-fu-line px-4 sm:px-6 pointer-coarse:h-14">
             <div className="flex min-w-0 items-center gap-3">
               <button
