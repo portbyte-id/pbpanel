@@ -292,7 +292,7 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
   return (
     <div className="flex flex-col gap-4">
       <Tabs value={tab} onValueChange={selectTab}>
-        <TabsList aria-label="Sites and apps by type" className="overflow-x-auto">
+        <TabsList aria-label="Sites and apps by type" className="flex-wrap">
           {sitesTabs.map((t) => (
             <TabsTrigger key={t.value} value={t.value}>
               {t.label}

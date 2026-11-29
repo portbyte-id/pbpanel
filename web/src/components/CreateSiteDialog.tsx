@@ -14,7 +14,9 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import {
+  api,
   ApiError,
   type CreateSiteInput,
   type PanelApp,
@@ -22,8 +24,9 @@ import {
   type SiteRewrite,
 } from "@/lib/api"
 import { useApps, useCreateSite, usePHP } from "@/lib/queries"
+import { toast } from "@/lib/toast"
 
-/** Aliases are typed as one line or several; commas, spaces and newlines all separate. */
+/** Domains and aliases are typed as one line or several; commas, spaces and newlines all separate. */
 export function parseAliases(text: string): string[] {
   return text
     .split(/[\s,]+/)
@@ -40,6 +43,11 @@ export interface RouteDraft {
 
 export function newRouteDraft(target = ""): RouteDraft {
   return { path: "", target, strip_prefix: true }
+}
+
+/** The first route of a reverse-proxy site: "/" to an address the operator fills in. */
+export function proxyRootDraft(target = "http://"): RouteDraft {
+  return { path: "/", target, strip_prefix: true }
 }
 
 /**
@@ -69,6 +77,7 @@ export function ProxyRouteEditor({
   disabled = false,
   error = null,
   id: idProp,
+  newRoute = () => newRouteDraft(),
 }: {
   routes: RouteDraft[]
   onChange: (routes: RouteDraft[]) => void
@@ -76,6 +85,8 @@ export function ProxyRouteEditor({
   /** A server refusal for the whole list, or a field-level one. */
   error?: unknown
   id?: string
+  /** The row "Add route" appends. */
+  newRoute?: () => RouteDraft
 }) {
   const auto = useId()
   const id = idProp ?? auto
@@ -85,7 +96,7 @@ export function ProxyRouteEditor({
   const update = (index: number, patch: Partial<RouteDraft>) =>
     onChange(routes.map((r, i) => (i === index ? { ...r, ...patch } : r)))
   const remove = (index: number) => onChange(routes.filter((_, i) => i !== index))
-  const add = () => onChange([...routes, newRouteDraft()])
+  const add = () => onChange([...routes, newRoute()])
 
   return (
     <div className="flex flex-col gap-3" data-testid="proxy-route-editor">
@@ -179,20 +190,31 @@ function fieldErrorDetail(err: ApiError): string {
 }
 
 /**
+ * The kinds of site the form creates, chosen first. "web" is a folder of files,
+ * with PHP switched on or off; "proxy" is a site that only passes requests to
+ * routes. Both may take optional subpath routes.
+ */
+export type SiteFormType = "web" | "proxy"
+
+/** Options the form adds beside the site itself. */
+export interface CreateSiteOptions {
+  /** Request a certificate for every domain once the site exists. */
+  autoSSL: boolean
+}
+
+/**
  * The create form, without the dialog or the request around it, so its behaviour
  * is tested as a form.
  *
- * ONE site, one dialog. A site may serve static files, run PHP, and proxy
- * subpaths at once, so the PHP section and the reverse-proxy section are both
- * optional and both may be filled in. `kind` only decides what the list calls the
- * site and how nginx answers a request no route claims; it is derived here so the
- * operator never has to pick a "type" that limits them:
- *   - a site that runs PHP is `php`;
- *   - a site with no folder and only routes is `proxy`;
- *   - every other site serves files from its folder (`static`).
+ * The operator first picks the site type:
+ *   - "Static files & PHP": serves a folder; PHP may be switched on. Its optional
+ *     reverse-proxy section passes subpaths (such as /api) elsewhere.
+ *   - "Reverse proxy": no folder and no PHP. Every request goes to a route, and
+ *     the first route is "/" with "http://" ready to fill in.
  *
- * A `/` route next to PHP or a folder is refused by the server: both would claim
- * `location /`. The form offers "/" only for a pure proxy site.
+ * The domains are one text area, one per line: the first is the main domain and
+ * the rest are aliases. A `/` route next to a folder or PHP is refused by the
+ * server (both would claim `location /`), so the static/PHP type never adds one.
  */
 export function CreateSiteForm({
   onSubmit,
@@ -207,7 +229,7 @@ export function CreateSiteForm({
   apps?: PanelApp[]
   /** Starting values, for a site created from elsewhere (an app's "Proxy site"). */
   initial?: { target: string }
-  onSubmit: (input: CreateSiteInput) => void
+  onSubmit: (input: CreateSiteInput, options: CreateSiteOptions) => void
   onCancel: () => void
   pending: boolean
   error: unknown
@@ -215,26 +237,28 @@ export function CreateSiteForm({
   phpVersions?: string[]
 }) {
   const id = useId()
-  const [domain, setDomain] = useState("")
-  const [aliases, setAliases] = useState("")
+  const [type, setType] = useState<SiteFormType>(initial?.target ? "proxy" : "web")
+  const [domains, setDomains] = useState("")
+  const [autoSSL, setAutoSSL] = useState(false)
   const [root, setRoot] = useState("")
   const [picking, setPicking] = useState(false)
-  // A site serves files from a folder unless the operator says it is a pure
-  // proxy; enabling PHP turns the folder back on.
-  const [serveFiles, setServeFiles] = useState(true)
   const [phpOn, setPHPOn] = useState(false)
   // The newest installed version is the default.
   const [phpVersion, setPHPVersion] = useState(phpVersions[phpVersions.length - 1] ?? "")
   const [phpinfo, setPHPInfo] = useState(false)
   const [rewrite, setRewrite] = useState<SiteRewrite>("")
-  // A route seeded from an app's "Proxy site" link starts as a subpath, which is
-  // the safe shape: "/" would fight PHP or the folder.
+  // A reverse-proxy site starts with "/" to the app's address; a seeded route from an
+  // app's "Proxy site" link uses that address.
   const [routes, setRoutes] = useState<RouteDraft[]>(() =>
-    initial?.target ? [{ path: "/api", target: initial.target, strip_prefix: true }] : [],
+    initial?.target ? [proxyRootDraft(initial.target)] : [],
   )
 
-  const noPHPInstalled = phpOn && phpVersions.length === 0
-  const hasPHP = phpOn && phpVersions.length > 0
+  const isProxy = type === "proxy"
+  const hasPHP = !isProxy && phpOn && phpVersions.length > 0
+  const noPHPInstalled = !isProxy && phpOn && phpVersions.length === 0
+
+  const names = parseAliases(domains)
+  const draftRoutes = routesFromDrafts(routes)
 
   const field = error instanceof ApiError && error.code === "invalid_input" ? error.field : null
   const fieldError = (name: string) =>
@@ -248,27 +272,34 @@ export function CreateSiteForm({
       .filter(Boolean)
       .join(" ") || undefined
 
-  const sendsFiles = serveFiles || hasPHP
-  const draftRoutes = routesFromDrafts(routes)
-  // A pure proxy site: no folder, no PHP, at least one route. Only then may a
-  // route be "/", because nothing else claims that location.
-  const pureProxy = !sendsFiles && draftRoutes.length > 0
+  // Switching the type starts the routes afresh: a reverse proxy begins with "/",
+  // a static or PHP site begins with none.
+  const chooseType = (next: SiteFormType) => {
+    setType(next)
+    setRoutes(next === "proxy" ? [proxyRootDraft()] : [])
+  }
+
+  // In a reverse proxy, an app's button fills the untouched "/" row, otherwise it adds a row.
+  const addAppRoute = (target: string) => {
+    const untouched = routes.length === 1 && routes[0].path === "/" && routes[0].target === "http://"
+    setRoutes(untouched ? [{ ...routes[0], target }] : [...routes, newRouteDraft(target)])
+  }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const input: CreateSiteInput = {
-      domain: domain.trim(),
-      aliases: parseAliases(aliases),
-      kind: hasPHP ? "php" : pureProxy ? "proxy" : "static",
+      domain: names[0] ?? "",
+      aliases: names.slice(1),
+      kind: isProxy ? "proxy" : hasPHP ? "php" : "static",
     }
-    if (sendsFiles && root.trim() !== "") input.root = root.trim()
+    if (!isProxy && root.trim() !== "") input.root = root.trim()
     if (hasPHP) {
       input.php_version = phpVersion
       if (phpinfo) input.phpinfo = true
       if (rewrite !== "") input.rewrite = rewrite
     }
     if (draftRoutes.length > 0) input.proxy_routes = draftRoutes
-    onSubmit(input)
+    onSubmit(input, { autoSSL })
   }
 
   return (
@@ -277,62 +308,68 @@ export function CreateSiteForm({
         <legend className="sr-only">The site</legend>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-domain`}>Domain</Label>
-          <Input
-            id={`${id}-domain`}
-            value={domain}
-            onChange={(e) => setDomain(e.target.value)}
-            placeholder="example.com…"
-            autoComplete="off"
-            spellCheck={false}
-            required
-            aria-invalid={field === "domain"}
-            aria-describedby={describedBy("domain")}
-          />
-          {fieldError("domain")}
+          <Label htmlFor={`${id}-type`}>Site type</Label>
+          <Select
+            id={`${id}-type`}
+            value={type}
+            onChange={(e) => chooseType(e.target.value as SiteFormType)}
+            disabled={pending}
+          >
+            <option value="web">Static files &amp; PHP</option>
+            <option value="proxy">Reverse proxy</option>
+          </Select>
+          <p className="text-fu-muted text-xs">
+            {isProxy
+              ? "Every request goes to a route below. The site has no folder."
+              : "Serves a folder of files, and can run PHP and pass subpaths to apps."}
+          </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-aliases`}>Other domains</Label>
-          <Input
-            id={`${id}-aliases`}
-            value={aliases}
-            onChange={(e) => setAliases(e.target.value)}
-            placeholder="www.example.com…"
+          <Label htmlFor={`${id}-domains`}>Domains</Label>
+          <Textarea
+            id={`${id}-domains`}
+            value={domains}
+            onChange={(e) => setDomains(e.target.value)}
+            placeholder={"example.com\nwww.example.com"}
             autoComplete="off"
             spellCheck={false}
-            aria-invalid={field === "aliases"}
-            aria-describedby={describedBy("aliases", "hint")}
+            rows={3}
+            required
+            aria-invalid={field === "domain" || field === "aliases"}
+            aria-describedby={describedBy("domain", "domains-hint")}
           />
-          <p id={`${id}-aliases-hint`} className="text-fu-muted text-xs">
-            Optional. Separate several with spaces or commas.
+          <p id={`${id}-domains-hint`} className="text-fu-muted text-xs">
+            One per line. The first is the main domain; the rest answer as aliases.
           </p>
+          {fieldError("domain")}
           {fieldError("aliases")}
         </div>
+
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={autoSSL}
+            onChange={(e) => setAutoSSL(e.target.checked)}
+            disabled={pending}
+            className="mt-0.5"
+          />
+          <span className="flex flex-col gap-0.5">
+            Create an SSL certificate automatically
+            <span className="text-fu-muted text-xs">
+              Requests a Let&apos;s Encrypt certificate for every domain above once the site is
+              created. Each domain must already point at this server.
+            </span>
+          </span>
+        </label>
       </fieldset>
 
-      {/* Files: the folder the site serves, unless it is a pure proxy site. */}
-      <section aria-labelledby={`${id}-files-heading`} className="flex flex-col gap-3">
-        <h3 id={`${id}-files-heading`} className="text-sm font-semibold">
-          Files
-        </h3>
-        {!hasPHP && (
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={serveFiles}
-              onChange={(e) => setServeFiles(e.target.checked)}
-              className="mt-0.5"
-            />
-            <span className="flex flex-col gap-0.5">
-              Serve files from a folder
-              <span className="text-fu-muted text-xs">
-                Off makes this a pure reverse proxy: every request goes to a route below.
-              </span>
-            </span>
-          </label>
-        )}
-        {sendsFiles && (
+      {/* Files and PHP: only a static or PHP site serves a folder. */}
+      {!isProxy && (
+        <section aria-labelledby={`${id}-files-heading`} className="flex flex-col gap-3">
+          <h3 id={`${id}-files-heading`} className="text-sm font-semibold">
+            Files
+          </h3>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-root`}>Folder</Label>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -340,7 +377,7 @@ export function CreateSiteForm({
                 id={`${id}-root`}
                 value={root}
                 onChange={(e) => setRoot(e.target.value)}
-                placeholder={`/www/services/sites/${domain.trim() || "example.com"}`}
+                placeholder={`/www/services/sites/${names[0] ?? "example.com"}`}
                 autoComplete="off"
                 spellCheck={false}
                 aria-invalid={field === "root"}
@@ -363,99 +400,110 @@ export function CreateSiteForm({
             </p>
             {fieldError("root")}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      {/* PHP: any site with a folder may run it, whatever its kind. */}
-      <section aria-labelledby={`${id}-php-heading`} className="flex flex-col gap-3">
-        <h3 id={`${id}-php-heading`} className="text-sm font-semibold">
-          PHP
-        </h3>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={phpOn}
-            onChange={(e) => setPHPOn(e.target.checked)}
-            className="mt-0.5"
-          />
-          <span className="flex flex-col gap-0.5">
-            Run PHP on this site
-            <span className="text-fu-muted text-xs">
-              Scripts in the folder are run by PHP-FPM. The site may still proxy subpaths.
-            </span>
-          </span>
-        </label>
-
-        {noPHPInstalled && (
-          <p role="status" className="text-sm">
-            No PHP version is installed yet. Install one on the PHP page, then come back.
-          </p>
-        )}
-
-        {hasPHP && (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-php_version`}>PHP version</Label>
-              <Select
-                id={`${id}-php_version`}
-                value={phpVersion}
-                onChange={(e) => setPHPVersion(e.target.value)}
-                aria-invalid={field === "php_version"}
-                aria-describedby={describedBy("php_version")}
-              >
-                {phpVersions.map((v) => (
-                  <option key={v} value={v}>
-                    PHP {v}
-                  </option>
-                ))}
-              </Select>
-              {fieldError("php_version")}
-            </div>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={phpinfo}
-                onChange={(e) => setPHPInfo(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span className="flex flex-col gap-0.5">
-                Start with a phpinfo() page
-                <span className="text-fu-muted text-xs">
-                  It shows visitors the server's whole PHP setup. Use it to check the site works,
-                  then delete index.php.
-                </span>
+      {/* PHP: only a static or PHP site may run it. */}
+      {!isProxy && (
+        <section aria-labelledby={`${id}-php-heading`} className="flex flex-col gap-3">
+          <h3 id={`${id}-php-heading`} className="text-sm font-semibold">
+            PHP
+          </h3>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={phpOn}
+              onChange={(e) => setPHPOn(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span className="flex flex-col gap-0.5">
+              Run PHP on this site
+              <span className="text-fu-muted text-xs">
+                Scripts in the folder are run by PHP-FPM. The site may still proxy subpaths.
               </span>
-            </label>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-rewrite`}>URL rewrite</Label>
-              <Select
-                id={`${id}-rewrite`}
-                value={rewrite}
-                onChange={(e) => setRewrite(e.target.value as SiteRewrite)}
-              >
-                <option value="">None (generic front controller)</option>
-                <option value="laravel">Laravel</option>
-                <option value="wordpress">WordPress</option>
-              </Select>
-              <p className="text-fu-muted text-xs">
-                Sends a request for a file that does not exist to index.php with the app's query
-                string. You can change it later on the site's URL Rewrite tab.
-              </p>
-              {fieldError("rewrite")}
-            </div>
-          </div>
-        )}
-      </section>
+            </span>
+          </label>
 
-      {/* Reverse proxy: one optional section, one row per subpath. */}
+          {noPHPInstalled && (
+            <p role="status" className="text-sm">
+              No PHP version is installed yet. Install one on the PHP page, then come back.
+            </p>
+          )}
+
+          {hasPHP && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${id}-php_version`}>PHP version</Label>
+                <Select
+                  id={`${id}-php_version`}
+                  value={phpVersion}
+                  onChange={(e) => setPHPVersion(e.target.value)}
+                  aria-invalid={field === "php_version"}
+                  aria-describedby={describedBy("php_version")}
+                >
+                  {phpVersions.map((v) => (
+                    <option key={v} value={v}>
+                      PHP {v}
+                    </option>
+                  ))}
+                </Select>
+                {fieldError("php_version")}
+              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={phpinfo}
+                  onChange={(e) => setPHPInfo(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span className="flex flex-col gap-0.5">
+                  Start with a phpinfo() page
+                  <span className="text-fu-muted text-xs">
+                    It shows visitors the server&apos;s whole PHP setup. Use it to check the site works,
+                    then delete index.php.
+                  </span>
+                </span>
+              </label>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${id}-rewrite`}>URL rewrite</Label>
+                <Select
+                  id={`${id}-rewrite`}
+                  value={rewrite}
+                  onChange={(e) => setRewrite(e.target.value as SiteRewrite)}
+                >
+                  <option value="">None (generic front controller)</option>
+                  <option value="laravel">Laravel</option>
+                  <option value="wordpress">WordPress</option>
+                </Select>
+                <p className="text-fu-muted text-xs">
+                  Sends a request for a file that does not exist to index.php with the app&apos;s query
+                  string. You can change it later on the site&apos;s URL Rewrite tab.
+                </p>
+                {fieldError("rewrite")}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Reverse proxy: one row per subpath, or for a reverse-proxy site, one row for the whole site. */}
       <section aria-labelledby={`${id}-proxy-heading`} className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <h3 id={`${id}-proxy-heading`} className="text-sm font-semibold">
             Reverse proxy
           </h3>
           <p className="text-fu-muted text-xs">
-            Send a subpath, such as <code translate="no">/api</code>, to an app or another server while the rest
-            of the site is served normally.
+            {isProxy ? (
+              <>
+                Send requests to an app or another server. Start with <code translate="no">/</code> to
+                send the whole site, or add a route such as <code translate="no">/api</code>.
+              </>
+            ) : (
+              <>
+                Optional. Send a subpath, such as <code translate="no">/api</code>, to an app or another
+                server while the rest of the site is served normally.
+              </>
+            )}
           </p>
         </div>
         {apps.length > 0 && (
@@ -466,9 +514,10 @@ export function CreateSiteForm({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setRoutes([...routes, newRouteDraft(a.proxy_url)])}
+                onClick={() => addAppRoute(a.proxy_url)}
+                disabled={pending}
               >
-                {a.name} (port {a.port})
+                {a.name}
               </Button>
             ))}
           </div>
@@ -479,6 +528,7 @@ export function CreateSiteForm({
           error={error}
           disabled={pending}
           id={`${id}-routes`}
+          newRoute={() => (isProxy && routes.length === 0 ? proxyRootDraft() : newRouteDraft(isProxy ? "http://" : ""))}
         />
       </section>
 
@@ -488,7 +538,10 @@ export function CreateSiteForm({
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={pending || domain.trim() === "" || noPHPInstalled}>
+        <Button
+          type="submit"
+          disabled={pending || names.length === 0 || noPHPInstalled || (isProxy && draftRoutes.length === 0)}
+        >
           {pending ? "Creating…" : "Create site"}
         </Button>
       </DialogFooter>
@@ -517,15 +570,24 @@ export function CreateSiteDialog({
     onOpenChange(next)
   }
 
+  // The certificate is asked for once the site exists; a refusal does not undo the site.
+  const requestCert = (names: string[]) => {
+    const [domain] = names
+    api.issueSiteCert(domain, { method: "http01", names }).catch((err: unknown) => {
+      toast.error(
+        `The site was created, but its certificate could not be requested: ${err instanceof Error ? err.message : "unknown error"}`,
+      )
+    })
+  }
+
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add a site</DialogTitle>
           <DialogDescription>
-            One site can serve files, run PHP, and pass subpaths to apps — fill in the parts it
-            needs. The panel writes the nginx configuration and checks it before nginx reloads; if
-            nginx refuses it, nothing is changed.
+            Pick the type first, then fill in what the site needs. The panel writes the nginx
+            configuration and checks it before nginx reloads; if nginx refuses it, nothing is changed.
           </DialogDescription>
         </DialogHeader>
         {/* Remounted on open, so a closed dialog does not reopen with old text. */}
@@ -539,11 +601,12 @@ export function CreateSiteDialog({
             pending={create.isPending}
             error={create.error}
             onCancel={() => close(false)}
-            onSubmit={(input) =>
+            onSubmit={(input, options) =>
               create.mutate(input, {
-                onSuccess: (res) => {
+                onSuccess: () => {
                   close(false)
-                  onCreated(res.site.domain)
+                  if (options.autoSSL) requestCert([input.domain, ...input.aliases])
+                  onCreated(input.domain)
                 },
               })
             }
