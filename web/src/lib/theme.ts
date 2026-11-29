@@ -23,7 +23,7 @@ export function applyTheme(mode: ThemeMode = read()) {
   const dark = mode === "dark" || (mode === "system" && prefersDark())
   document.documentElement.classList.toggle("dark", dark)
   // Keep the browser chrome (mobile address bar) in step with --background.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#16100d" : "#f5f5f5")
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#15161a" : "#f5f5f5")
 }
 
 /** The chosen mode and a setter that persists it. "system" follows the OS live. */

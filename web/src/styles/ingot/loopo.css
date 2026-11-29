@@ -54,35 +54,38 @@
  */
 .dark {
   color-scheme: dark;
-  --fu-page: oklch(0.18 0.012 50);
-  --fu-surface: oklch(0.225 0.014 50);
-  --fu-raised: oklch(0.245 0.016 50);
-  --fu-sunken: oklch(0.2 0.013 50);
-  --fu-hover: oklch(0.275 0.016 50);
-  --fu-line: oklch(0.95 0.02 60 / 10%);
-  --fu-line-strong: oklch(0.95 0.02 60 / 15%);
-  --fu-ink: oklch(0.955 0.01 75);
-  --fu-body: oklch(0.88 0.015 70);
-  --fu-muted: oklch(0.72 0.025 65);
-  --fu-faint: oklch(0.64 0.02 65);
-  --fu-accent: oklch(0.75 0.165 52);
-  --fu-accent-soft: oklch(0.32 0.05 50);
-  --fu-accent-ink: oklch(0.2 0.03 45);
+  /* Cool graphite, not brown: hue 265 at almost no chroma, so the neutrals read as
+     neutral and the orange accent is the only warm colour. Elevation is a visible
+     lightness step: page < sunken < surface < raised. */
+  --fu-page: oklch(0.155 0.006 265);
+  --fu-surface: oklch(0.205 0.007 265);
+  --fu-raised: oklch(0.24 0.008 265);
+  --fu-sunken: oklch(0.175 0.006 265);
+  --fu-hover: oklch(0.265 0.009 265);
+  --fu-line: oklch(1 0 0 / 9%);
+  --fu-line-strong: oklch(1 0 0 / 16%);
+  --fu-ink: oklch(0.965 0.004 265);
+  --fu-body: oklch(0.88 0.006 265);
+  --fu-muted: oklch(0.75 0.008 265);
+  --fu-faint: oklch(0.68 0.008 265);
+  --fu-accent: oklch(0.74 0.16 52);
+  --fu-accent-soft: oklch(0.3 0.05 52);
+  --fu-accent-ink: oklch(0.18 0.02 52);
   --fu-on-solid: oklch(0.985 0 0);
-  --fu-accent-grad: linear-gradient(180deg, oklch(0.8 0.15 55) 0%, oklch(0.75 0.165 52) 100%);
-  --fu-series-2: oklch(0.76 0.12 245);
-  --fu-positive: oklch(0.74 0.14 152);
-  --fu-positive-soft: oklch(0.3 0.05 152);
-  --fu-negative: oklch(0.7 0.18 22);
-  --fu-negative-soft: oklch(0.3 0.06 22);
-  --fu-warning: oklch(0.8 0.14 78);
-  --fu-warning-soft: oklch(0.32 0.05 78);
-  --fu-positive-text: oklch(0.82 0.13 152);
-  --fu-negative-text: oklch(0.8 0.15 22);
-  --fu-warning-text: oklch(0.86 0.13 80);
-  --fu-accent-text: oklch(0.8 0.15 52);
-  --fu-primary-grad: linear-gradient(180deg, oklch(0.42 0.015 60) 0%, oklch(0.32 0.014 55) 100%);
-  --fu-shadow-card: 0 1px 3px rgb(0 0 0 / 0.35);
-  --fu-shadow-overlay: 0 16px 32px -12px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.3);
-  --fu-shadow-button: 0 9px 8px rgb(0 0 0 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --fu-accent-grad: linear-gradient(180deg, oklch(0.8 0.14 56) 0%, oklch(0.74 0.16 52) 100%);
+  --fu-series-2: oklch(0.76 0.12 250);
+  --fu-positive: oklch(0.76 0.14 155);
+  --fu-positive-soft: oklch(0.28 0.05 155);
+  --fu-negative: oklch(0.72 0.17 25);
+  --fu-negative-soft: oklch(0.29 0.06 25);
+  --fu-warning: oklch(0.82 0.14 82);
+  --fu-warning-soft: oklch(0.3 0.05 82);
+  --fu-positive-text: oklch(0.84 0.13 155);
+  --fu-negative-text: oklch(0.82 0.14 25);
+  --fu-warning-text: oklch(0.87 0.12 84);
+  --fu-accent-text: oklch(0.82 0.14 52);
+  --fu-primary-grad: linear-gradient(180deg, oklch(0.4 0.008 265) 0%, oklch(0.31 0.008 265) 100%);
+  --fu-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.02);
+  --fu-shadow-overlay: 0 20px 40px -14px rgb(0 0 0 / 0.6), 0 1px 2px rgb(0 0 0 / 0.35);
+  --fu-shadow-button: 0 6px 12px rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.07);
 }
