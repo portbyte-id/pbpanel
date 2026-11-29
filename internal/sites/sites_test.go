@@ -979,3 +979,44 @@ func TestDisabledSiteHasNoPHPOrProxyFeature(t *testing.T) {
 		t.Errorf("disabled features = %v, want no php or proxy", off)
 	}
 }
+
+func TestUpdateSetsTheDisabledPageAndRefusesABadOne(t *testing.T) {
+	r := newRig(t)
+	if _, err := r.m.Create(ctx, CreateInput{Domain: "a.test", Kind: KindStatic, Disabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	const siteFile = "/www/panel/nginx/sites/a.test.conf"
+
+	page := "<h1>Back on Monday</h1>"
+	if _, err := r.m.Update(ctx, "a.test", UpdateInput{DisabledPage: &page}); err != nil {
+		t.Fatal(err)
+	}
+	site, _ := r.fs.ReadFile(siteFile)
+	if !strings.Contains(string(site), "return 503 '"+page+"';") {
+		t.Errorf("site file does not serve the new page:\n%s", site)
+	}
+	if got, _ := r.m.Get(ctx, "a.test"); got.DisabledPage != page {
+		t.Errorf("stored page = %q, want %q", got.DisabledPage, page)
+	}
+
+	// A refused page leaves the site, its file and the stored text as they were.
+	bad := "it's gone"
+	_, err := r.m.Update(ctx, "a.test", UpdateInput{DisabledPage: &bad})
+	var ve *ValidationError
+	if !errors.As(err, &ve) || ve.Field != "disabled_page" {
+		t.Fatalf("err = %v, want a disabled_page validation error", err)
+	}
+	if got, _ := r.m.Get(ctx, "a.test"); got.DisabledPage != page {
+		t.Errorf("a refused page was stored: %q", got.DisabledPage)
+	}
+
+	// An empty string restores the built-in page.
+	empty := ""
+	if _, err := r.m.Update(ctx, "a.test", UpdateInput{DisabledPage: &empty}); err != nil {
+		t.Fatal(err)
+	}
+	site, _ = r.fs.ReadFile(siteFile)
+	if !strings.Contains(string(site), "return 503 '"+nginx.DisabledPage+"';") {
+		t.Error("an empty page did not restore the built-in page")
+	}
+}

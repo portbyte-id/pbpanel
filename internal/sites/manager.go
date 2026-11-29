@@ -70,8 +70,10 @@ type Site struct {
 	Rewrite Rewrite `json:"rewrite"`
 	// Disabled serves the "site is disabled" page at "/" instead of the site's
 	// content. Off by default; the site's files and routes are kept either way.
-	Disabled  bool      `json:"disabled"`
-	CreatedAt time.Time `json:"created_at"`
+	Disabled bool `json:"disabled"`
+	// DisabledPage is the page a disabled site serves; empty means the built-in one.
+	DisabledPage string    `json:"disabled_page"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 // boolInt is the 0/1 a SQLite flag column stores.
@@ -122,7 +124,7 @@ func ValidRewrite(r Rewrite) bool {
 }
 
 func (s Site) nginx() nginx.Site {
-	return nginx.Site{Domain: s.Domain, Aliases: s.Aliases, Kind: s.Kind, Root: s.Root, ProxyRoutes: s.ProxyRoutes, HasPHP: s.PHPVersion != nil, Disabled: s.Disabled}
+	return nginx.Site{Domain: s.Domain, Aliases: s.Aliases, Kind: s.Kind, Root: s.Root, ProxyRoutes: s.ProxyRoutes, HasPHP: s.PHPVersion != nil, Disabled: s.Disabled, DisabledPage: s.DisabledPage}
 }
 
 // TLSInfo is a site's certificate as the nginx config needs it.
@@ -265,6 +267,8 @@ type CreateInput struct {
 	Rewrite Rewrite
 	// Disabled starts the site with the "site is disabled" page.
 	Disabled bool
+	// DisabledPage is that page's HTML; empty means the built-in one.
+	DisabledPage string
 }
 
 // CreateResult is what Create did.
@@ -420,6 +424,10 @@ func (m *Manager) checkCreate(in CreateInput) (Site, error) {
 	}
 	site.Rewrite = in.Rewrite
 	site.Disabled = in.Disabled
+	if err := nginx.CheckDisabledPage(in.DisabledPage); err != nil {
+		return Site{}, invalid("disabled_page", "%v", err)
+	}
+	site.DisabledPage = in.DisabledPage
 
 	// Proxy routes: the new list, or the old single root target.
 	routes := in.ProxyRoutes
@@ -760,7 +768,7 @@ func (m *Manager) get(ctx context.Context, q queryer, domain string) (Site, erro
 // siteColumns reads a site row. `proxy_target` is still selected for a rollback
 // to a build that predates proxy routes: it is no longer the truth and nothing
 // writes it, but a downgraded daemon reads a proxy site the way it used to.
-const siteColumns = `SELECT s.domain, s.kind, s.root, s.proxy_target, s.php_version, s.created_at, COALESCE(p.name, ''), s.rewrite, s.disabled
+const siteColumns = `SELECT s.domain, s.kind, s.root, s.proxy_target, s.php_version, s.created_at, COALESCE(p.name, ''), s.rewrite, s.disabled, s.disabled_page
 	FROM sites s LEFT JOIN php_pools p ON p.domain = s.domain`
 
 type scanner interface{ Scan(dest ...any) error }
@@ -772,7 +780,7 @@ func scanSite(r scanner) (Site, error) {
 	var created string
 	var rewrite string
 	var disabled int
-	if err := r.Scan(&s.Domain, &s.Kind, &s.Root, &legacyTarget, &phpVer, &created, &s.PHPPool, &rewrite, &disabled); err != nil {
+	if err := r.Scan(&s.Domain, &s.Kind, &s.Root, &legacyTarget, &phpVer, &created, &s.PHPPool, &rewrite, &disabled, &s.DisabledPage); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Site{}, err
 		}
@@ -881,8 +889,8 @@ func (m *Manager) insert(ctx context.Context, s Site) error {
 			return fmt.Errorf("%w: %s", ErrConflict, name)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO sites (domain, kind, root, proxy_target, php_version, rewrite, disabled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			s.Domain, string(s.Kind), s.Root, "", s.PHPVersion, string(s.Rewrite), boolInt(s.Disabled), s.CreatedAt.Format(time.RFC3339Nano)); err != nil {
+			`INSERT INTO sites (domain, kind, root, proxy_target, php_version, rewrite, disabled, disabled_page, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			s.Domain, string(s.Kind), s.Root, "", s.PHPVersion, string(s.Rewrite), boolInt(s.Disabled), s.DisabledPage, s.CreatedAt.Format(time.RFC3339Nano)); err != nil {
 			return fmt.Errorf("sites: insert %s: %w", s.Domain, err)
 		}
 		if err := setProxyRoutes(ctx, tx, s.Domain, s.ProxyRoutes); err != nil {

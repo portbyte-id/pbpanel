@@ -46,10 +46,35 @@ type Site struct {
 	// HasPHP says the site runs PHP. The template writes the PHP locations for
 	// it whatever Kind says, so the two can never disagree.
 	HasPHP bool
-	// Disabled serves DisabledPage at "/" in place of the site's content. The
-	// root, PHP and proxy parts are then left out of the site file; the
+	// Disabled serves the disabled page at "/" in place of the site's content.
+	// The root, PHP and proxy parts are then left out of the site file; the
 	// certificate challenge location stays, so renewals keep working.
 	Disabled bool
+	// DisabledPage is the HTML that page serves. Empty means the built-in
+	// DisabledPage.
+	DisabledPage string
+}
+
+// MaxDisabledPage is the largest page a site may serve, in bytes.
+const MaxDisabledPage = 8 << 10
+
+// CheckDisabledPage reports why a page cannot go into a site file. The page sits
+// inside an nginx single-quoted string, so it may not hold a quote, a backslash
+// or a dollar sign (nginx would read them), nor a line break. Empty is fine: it
+// means the built-in page.
+func CheckDisabledPage(page string) error {
+	switch {
+	case len(page) > MaxDisabledPage:
+		return fmt.Errorf("at most %d bytes", MaxDisabledPage)
+	case strings.ContainsAny(page, "'\\$"):
+		return errors.New("it may not contain a single quote, a backslash or a dollar sign")
+	}
+	for _, r := range page {
+		if (r < 0x20 && r != '\t') || r == 0x7f {
+			return errors.New("it may not contain line breaks or control characters")
+		}
+	}
+	return nil
 }
 
 // DisabledPage is the answer of a disabled site: a 503 whose body is this page.
@@ -414,6 +439,13 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 	if err := checkSite(p, s); err != nil {
 		return nil, err
 	}
+	if err := CheckDisabledPage(s.DisabledPage); err != nil {
+		return nil, fmt.Errorf("nginx: disabled page: %w", err)
+	}
+	page := s.DisabledPage
+	if page == "" {
+		page = DisabledPage
+	}
 	blocks := strings.Join([]string{
 		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF),
 	}, "\n")
@@ -439,7 +471,7 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 		Index:      index,
 		ServesRoot: servesRoot, StaticLocation: staticLocation,
 		PHPSite: s.HasPHP && !s.Disabled, HasProxy: len(s.ProxyRoutes) > 0 && !s.Disabled,
-		Disabled: s.Disabled, DisabledPage: DisabledPage,
+		Disabled: s.Disabled, DisabledPage: page,
 	})
 }
 

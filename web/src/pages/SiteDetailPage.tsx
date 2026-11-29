@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import { ApiError, type SiteDetail, type SiteRewrite } from "@/lib/api"
 import type { LogSource } from "@/lib/logs"
 import { cn, tablistKeyDown } from "@/lib/utils"
@@ -258,24 +259,26 @@ export function SiteDetailBody({
 }
 
 /**
- * Turns the "site is disabled" page on or off. Off means the site serves its
- * content; on means every visitor gets the 503 page. The files and routes stay
- * as they are either way, so enabling the site brings it back unchanged.
+ * Turns the "site is disabled" page on or off, and edits its HTML. Off means the
+ * site serves its content; on means every visitor gets the page with a 503. The
+ * files and routes stay as they are either way, so enabling the site brings it
+ * back unchanged.
  */
 function DisabledPageControl({ detail }: { detail: SiteDetail }) {
   const id = useId()
   const update = useUpdateSite(detail.domain)
   const disabled = detail.disabled === true
+  const saved = detail.disabled_page ?? ""
+  const [page, setPage] = useState(saved)
+  const changed = page !== saved
   return (
-    <section aria-labelledby={`${id}-status`} className="flex flex-col gap-2">
+    <section aria-labelledby={`${id}-status`} className="flex flex-col gap-3">
       <h3 id={`${id}-status`} className="text-sm font-semibold">
         Site status
       </h3>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm">
-          {disabled
-            ? "Disabled. Visitors see a “site is disabled” page."
-            : "Enabled. Visitors reach the site."}
+          {disabled ? "Disabled. Visitors see the page below." : "Enabled. Visitors reach the site."}
         </p>
         <Button
           variant="outline"
@@ -285,7 +288,46 @@ function DisabledPageControl({ detail }: { detail: SiteDetail }) {
           {disabled ? "Enable site" : "Disable site"}
         </Button>
       </div>
-      <ApplyError error={update.error} fallback="The site could not be changed." />
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          // The page is one line in the site file: a line break becomes a space.
+          update.mutate({ disabled_page: page.replace(/\s*\n\s*/g, " ").trim() })
+        }}
+      >
+        <Label htmlFor={`${id}-page`}>Disabled page HTML</Label>
+        <Textarea
+          id={`${id}-page`}
+          value={page}
+          onChange={(e) => setPage(e.target.value)}
+          rows={4}
+          spellCheck={false}
+          placeholder="Leave empty to use the built-in page."
+          aria-describedby={`${id}-page-help`}
+        />
+        <p id={`${id}-page-help`} className="text-muted-foreground text-xs">
+          Served with a 503 at every address of the site while it is disabled. Line breaks become spaces.
+          No single quotes, backslashes or dollar signs.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="outline" disabled={update.isPending || !changed}>
+            Save page
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={update.isPending || saved === ""}
+            onClick={() => {
+              setPage("")
+              update.mutate({ disabled_page: "" })
+            }}
+          >
+            Use the built-in page
+          </Button>
+        </div>
+      </form>
+      <ApplyError error={update.error} fallback="The change could not be saved." />
     </section>
   )
 }
@@ -333,7 +375,7 @@ function Overview({ detail }: { detail: SiteDetail }) {
         <dd>{new Date(detail.created_at).toLocaleString()}</dd>
       </dl>
 
-      <DisabledPageControl detail={detail} />
+      <DisabledPageControl key={detail.disabled_page ?? ""} detail={detail} />
 
       {/* Keyed on the saved values so the inputs follow a save or a reload. */}
       <SiteControls

@@ -157,6 +157,8 @@ type UpdateInput struct {
 	Rewrite *Rewrite
 	// Disabled turns the "site is disabled" page on or off.
 	Disabled *bool
+	// DisabledPage replaces the page's HTML; an empty string restores the built-in page.
+	DisabledPage *string
 }
 
 // UpdateResult is what Update did.
@@ -170,7 +172,7 @@ type UpdateResult struct {
 // detached is refused with a DetachedError instead of being written into a file
 // nothing reads.
 func (m *Manager) Update(ctx context.Context, domain string, in UpdateInput) (UpdateResult, error) {
-	if in.Aliases == nil && in.ProxyRoutes == nil && in.ProxyTarget == nil && in.Rewrite == nil && in.Disabled == nil {
+	if in.Aliases == nil && in.ProxyRoutes == nil && in.ProxyTarget == nil && in.Rewrite == nil && in.Disabled == nil && in.DisabledPage == nil {
 		return UpdateResult{}, invalid("body", "nothing to change")
 	}
 	if in.ProxyRoutes != nil && in.ProxyTarget != nil {
@@ -270,6 +272,12 @@ func (m *Manager) Update(ctx context.Context, domain string, in UpdateInput) (Up
 	if in.Disabled != nil {
 		next.Disabled = *in.Disabled
 	}
+	if in.DisabledPage != nil {
+		if err := nginx.CheckDisabledPage(*in.DisabledPage); err != nil {
+			return UpdateResult{}, invalid("disabled_page", "%v", err)
+		}
+		next.DisabledPage = *in.DisabledPage
+	}
 
 	if err := m.store(ctx, next); err != nil {
 		return UpdateResult{}, err
@@ -278,7 +286,7 @@ func (m *Manager) Update(ctx context.Context, domain string, in UpdateInput) (Up
 	// A disabled site's file is rendered whole: the page replaces the parts a
 	// patch edits in place, so the file is rebuilt from the database, as Regenerate
 	// does. The same goes for leaving the disabled state.
-	if in.Disabled != nil || prev.Disabled {
+	if in.Disabled != nil || in.DisabledPage != nil || prev.Disabled {
 		all, err := m.allFiles(ctx, next)
 		if err != nil {
 			return UpdateResult{}, err
@@ -329,7 +337,7 @@ func (m *Manager) store(ctx context.Context, s Site) error {
 		} else if taken {
 			return fmt.Errorf("%w: %s", ErrConflict, name)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sites SET rewrite = ?, disabled = ? WHERE domain = ?`, string(s.Rewrite), boolInt(s.Disabled), s.Domain); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE sites SET rewrite = ?, disabled = ?, disabled_page = ? WHERE domain = ?`, string(s.Rewrite), boolInt(s.Disabled), s.DisabledPage, s.Domain); err != nil {
 			return fmt.Errorf("sites: update %s: %w", s.Domain, err)
 		}
 		if err := setProxyRoutes(ctx, tx, s.Domain, s.ProxyRoutes); err != nil {

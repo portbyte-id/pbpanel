@@ -163,6 +163,8 @@ export interface Site {
   rewrite?: SiteRewrite
   /** The "site is disabled" page answers "/" instead of the site. Off by default. */
   disabled?: boolean
+  /** The disabled page's HTML. Empty means the built-in page. */
+  disabled_page?: string
   created_at: string
 }
 
@@ -556,6 +558,8 @@ export interface UpdateSiteInput {
   rewrite?: SiteRewrite
   /** Turns the "site is disabled" page on or off. */
   disabled?: boolean
+  /** Replaces the disabled page's HTML. Empty restores the built-in page. */
+  disabled_page?: string
 }
 
 /** A change that went live. Warnings did not stop it. */

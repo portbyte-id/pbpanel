@@ -707,3 +707,46 @@ func TestEnabledSiteFileIsUnchangedByTheDisabledFlag(t *testing.T) {
 		t.Error("an enabled static site lost its location")
 	}
 }
+
+// The page text is the site's own when set, the built-in page when empty, and
+// anything nginx would misread is refused before a file is written.
+func TestDisabledPageTextIsPerSite(t *testing.T) {
+	custom := Site{Domain: "a.test", Kind: KindStatic, Root: "/www/services/sites/a.test", Disabled: true, DisabledPage: "<h1>Back soon</h1>"}
+	b, err := testPaths.RenderSiteFile(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "return 503 '<h1>Back soon</h1>';") {
+		t.Errorf("custom page not served:\n%s", b)
+	}
+	custom.DisabledPage = ""
+	b, err = testPaths.RenderSiteFile(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "return 503 '"+DisabledPage+"';") {
+		t.Error("an empty page text does not fall back to the built-in page")
+	}
+}
+
+func TestCheckDisabledPageRefusesWhatNginxWouldMisread(t *testing.T) {
+	ok := []string{"", "<p>Closed</p>", "<p class=\"x\">a	b</p>"}
+	for _, p := range ok {
+		if err := CheckDisabledPage(p); err != nil {
+			t.Errorf("CheckDisabledPage(%q) = %v, want nil", p, err)
+		}
+	}
+	bad := map[string]string{
+		"single quote": "it's closed",
+		"backslash":    "a\\b",
+		"dollar":       "cost $5",
+		"newline":      "line\nbreak",
+		"carriage":     "x\ry",
+		"too long":     strings.Repeat("a", MaxDisabledPage+1),
+	}
+	for name, p := range bad {
+		if err := CheckDisabledPage(p); err == nil {
+			t.Errorf("%s: CheckDisabledPage accepted %q", name, p)
+		}
+	}
+}
