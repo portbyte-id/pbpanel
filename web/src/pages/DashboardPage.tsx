@@ -343,7 +343,6 @@ interface Series {
 
 function Tile({
   label,
-  icon,
   value,
   valueClass,
   note,
@@ -352,7 +351,6 @@ function Tile({
   sparkLabel,
 }: {
   label: string
-  icon?: IconName
   value: ReactNode
   valueClass?: string
   note?: ReactNode
@@ -367,37 +365,26 @@ function Tile({
   return (
     <section
       aria-label={label}
-      className="relative flex min-w-0 flex-col gap-2.5 rounded-fu-lg border border-fu-line bg-fu-surface p-3 shadow-fu-card"
+      className="relative flex min-w-0 flex-col gap-1 rounded-fu-md border border-fu-line bg-fu-surface p-3 shadow-fu-card"
     >
-      <div className="flex items-center gap-2 text-[13px] font-medium text-fu-body">
-        {icon && (
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-fu-xs bg-fu-hover text-fu-muted">
-            <Icon name={icon} size={15} />
-          </span>
-        )}
-        <h3 className="truncate">{label}</h3>
-      </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <p
-          className={cn("text-2xl leading-7 font-medium tracking-[-0.02em] tabular-nums", valueClass || "text-fu-ink")}
-          data-testid={`tile-${label}`}
-        >
-          {value}
+      <h3 className="truncate text-xs font-medium text-fu-muted">{label}</h3>
+      <p
+        className={cn("text-xl leading-6 font-semibold tracking-[-0.01em] tabular-nums", valueClass || "text-fu-ink")}
+        data-testid={`tile-${label}`}
+      >
+        {value}
+      </p>
+      {note && (
+        <p className="truncate text-xs text-fu-muted" title={noteTitle}>
+          {note}
         </p>
-        {note && (
-          <p className="truncate text-xs text-fu-muted" title={noteTitle}>
-            {note}
-          </p>
+      )}
+      {/* Every tile reserves the sparkline row, so tiles without a trend still line up. */}
+      <div className="mt-auto h-6">
+        {series && sparkLabel && (
+          <Sparkline className="h-full w-full text-fu-accent" values={series.values} ceiling={series.ceiling} label={sparkLabel} />
         )}
       </div>
-      {series && sparkLabel && (
-        <Sparkline
-          className="mt-auto h-8 w-full text-fu-accent"
-          values={series.values}
-          ceiling={series.ceiling}
-          label={sparkLabel}
-        />
-      )}
 
       {detail && (
         <>
@@ -559,10 +546,9 @@ export function MetricTiles({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-7">
         <Tile
           label="CPU"
-          icon="cpu"
           value={measuring ? "Measuring…" : formatPercent(latest.cpu_percent)}
           valueClass={measuring ? undefined : levelText(latest.cpu_percent)}
           note={`${cores} ${cores === 1 ? "core" : "cores"}`}
@@ -572,7 +558,6 @@ export function MetricTiles({
 
         <Tile
           label="Load"
-          icon="activity"
           value={latest.load.one.toFixed(2)}
           note={`5m ${latest.load.five.toFixed(2)}, 15m ${latest.load.fifteen.toFixed(2)}`}
           noteTitle={`${latest.load.running} of ${latest.load.total} running`}
@@ -582,7 +567,6 @@ export function MetricTiles({
 
         <Tile
           label="Memory"
-          icon="database"
           value={formatPercent(memPct)}
           valueClass={levelText(memPct)}
           note={`${formatBytes(mem.used_bytes)} of ${formatBytes(mem.total_bytes)}`}
@@ -597,7 +581,6 @@ export function MetricTiles({
 
         <Tile
           label="Swap"
-          icon="layers"
           value={mem.swap_total_bytes === 0 ? "No swap" : formatPercent(swapPct)}
           valueClass={mem.swap_total_bytes === 0 ? "text-fu-muted" : levelText(swapPct)}
           note={
@@ -609,7 +592,6 @@ export function MetricTiles({
 
         <Tile
           label="Network"
-          icon="globe"
           value={measuring ? "Measuring…" : `↓ ${formatRate(rx)}`}
           note={
             measuring ? undefined : (
@@ -630,7 +612,6 @@ export function MetricTiles({
 
         <Tile
           label="Disk"
-          icon="folder"
           value={fullest ? formatPercent(fullest.used_percent) : "–"}
           valueClass={fullest ? levelText(fullest.used_percent) : "text-fu-faint"}
           note={fullest ? `${fullest.mount}, ${formatBytes(fullest.free_bytes)} free` : "No mounted disks"}
@@ -643,7 +624,7 @@ export function MetricTiles({
           sparkLabel={`Fullest disk use over the last ${n} samples`}
         />
 
-        <Tile label="Uptime" icon="clock" value={formatUptime(latest.uptime_seconds)} note="Since the last boot" />
+        <Tile label="Uptime" value={formatUptime(latest.uptime_seconds)} note="Since the last boot" />
       </div>
 
       {showDisks && <DisksPanel disks={latest.disks} />}
