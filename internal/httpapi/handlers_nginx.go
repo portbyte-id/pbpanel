@@ -269,6 +269,7 @@ type createSiteRequest struct {
 	PHPVersion  string           `json:"php_version"`
 	PHPInfo     bool             `json:"phpinfo"`
 	Rewrite     string           `json:"rewrite"`
+	Disabled    bool             `json:"disabled"`
 }
 
 type siteResponse struct {
@@ -286,7 +287,7 @@ func (s *server) handleCreateSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 		Domain: req.Domain, Aliases: req.Aliases, Kind: sites.Kind(req.Kind),
 		Root: req.Root, ProxyRoutes: routeInputs(req.ProxyRoutes), ProxyTarget: req.ProxyTarget,
 		PHPVersion: req.PHPVersion, PHPInfo: req.PHPInfo,
-		Rewrite: sites.Rewrite(req.Rewrite),
+		Rewrite: sites.Rewrite(req.Rewrite), Disabled: req.Disabled,
 	})
 	if err != nil {
 		s.writeNginxError(w, r, err)
@@ -311,6 +312,7 @@ type updateSiteRequest struct {
 	ProxyRoutes *[]proxyRouteJSON `json:"proxy_routes"`
 	ProxyTarget *string           `json:"proxy_target"`
 	Rewrite     *string           `json:"rewrite"`
+	Disabled    *bool             `json:"disabled"`
 }
 
 func (s *server) handleUpdateSite(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
@@ -328,6 +330,7 @@ func (s *server) handleUpdateSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 		rw := sites.Rewrite(*req.Rewrite)
 		in.Rewrite = &rw
 	}
+	in.Disabled = req.Disabled
 	res, err := n.Sites.Update(r.Context(), r.PathValue("domain"), in)
 	if err != nil {
 		s.writeNginxError(w, r, err)

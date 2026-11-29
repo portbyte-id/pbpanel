@@ -46,7 +46,16 @@ type Site struct {
 	// HasPHP says the site runs PHP. The template writes the PHP locations for
 	// it whatever Kind says, so the two can never disagree.
 	HasPHP bool
+	// Disabled serves DisabledPage at "/" in place of the site's content. The
+	// root, PHP and proxy parts are then left out of the site file; the
+	// certificate challenge location stays, so renewals keep working.
+	Disabled bool
 }
+
+// DisabledPage is the answer of a disabled site: a 503 whose body is this page.
+// It has no quotes or dollar signs, so it sits inside an nginx single-quoted
+// string unchanged.
+const DisabledPage = `<!doctype html><html><head><meta charset=utf-8><title>Site disabled</title></head><body><h1>This site is disabled</h1><p>It is switched off on this server.</p></body></html>`
 
 // ProxyRoute sends one path prefix to a backend. Path is a normalised absolute
 // path ("/", "/api", "/api/v2"); nginx matches it as a prefix location, so
@@ -170,6 +179,13 @@ server {
 
     root {{.Root}};
     index {{.Index}};
+{{- end}}
+{{- if .Disabled}}
+
+    location / {
+        default_type text/html;
+        return 503 '{{.DisabledPage}}';
+    }
 {{- end}}
 {{- if .StaticLocation}}
 
@@ -402,16 +418,18 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF),
 	}, "\n")
 	servesRoot := s.Root != ""
-	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/")
+	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/") && !s.Disabled
 	index := "index.html index.htm"
-	if s.HasPHP {
+	if s.HasPHP && !s.Disabled {
 		index = "index.php index.html index.htm"
 	}
 	return execute("site", struct {
 		Domain, Blocks, PHPBlock                      string
 		Proxy                                         string
 		AccessLog, ErrorLog, Root, Index              string
+		DisabledPage                                  string
 		ServesRoot, StaticLocation, PHPSite, HasProxy bool
+		Disabled                                      bool
 	}{
 		Domain: s.Domain, Blocks: blocks, PHPBlock: emptyBlock(BlockPHP),
 		Proxy:      p.SiteInclude(s.Domain, IncludeProxy),
@@ -420,7 +438,8 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 		Root:       s.Root,
 		Index:      index,
 		ServesRoot: servesRoot, StaticLocation: staticLocation,
-		PHPSite: s.HasPHP, HasProxy: len(s.ProxyRoutes) > 0,
+		PHPSite: s.HasPHP && !s.Disabled, HasProxy: len(s.ProxyRoutes) > 0 && !s.Disabled,
+		Disabled: s.Disabled, DisabledPage: DisabledPage,
 	})
 }
 

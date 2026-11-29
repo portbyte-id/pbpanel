@@ -240,6 +240,7 @@ export function CreateSiteForm({
   const [type, setType] = useState<SiteFormType>(initial?.target ? "proxy" : "web")
   const [domains, setDomains] = useState("")
   const [autoSSL, setAutoSSL] = useState(false)
+  const [disabledPage, setDisabledPage] = useState(false)
   const [root, setRoot] = useState("")
   const [picking, setPicking] = useState(false)
   const [phpOn, setPHPOn] = useState(false)
@@ -299,6 +300,7 @@ export function CreateSiteForm({
       if (rewrite !== "") input.rewrite = rewrite
     }
     if (draftRoutes.length > 0) input.proxy_routes = draftRoutes
+    if (disabledPage) input.disabled = true
     onSubmit(input, { autoSSL })
   }
 
@@ -359,6 +361,23 @@ export function CreateSiteForm({
             <span className="text-fu-muted text-xs">
               Requests a Let&apos;s Encrypt certificate for every domain above once the site is
               created. Each domain must already point at this server.
+            </span>
+          </span>
+        </label>
+
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={disabledPage}
+            onChange={(e) => setDisabledPage(e.target.checked)}
+            disabled={pending}
+            className="mt-0.5"
+          />
+          <span className="flex flex-col gap-0.5">
+            Start disabled: show a &ldquo;site is disabled&rdquo; page
+            <span className="text-fu-muted text-xs">
+              Visitors get a 503 page saying the site is switched off. The files and routes are
+              kept; enable the site from its page later.
             </span>
           </span>
         </label>

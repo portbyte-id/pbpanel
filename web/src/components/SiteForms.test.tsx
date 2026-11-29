@@ -69,6 +69,29 @@ describe("CreateSiteForm", () => {
     expect(onSubmit).toHaveBeenCalledWith({ domain: "a.test", aliases: [], kind: "static" }, { autoSSL: true })
   })
 
+  it("starts a site disabled only when the disabled-page box is ticked", async () => {
+    const user = userEvent.setup()
+    const onSubmit = renderForm()
+    const page = screen.getByRole("checkbox", { name: /Start disabled: show a/ })
+    expect(page).not.toBeChecked()
+
+    await user.type(screen.getByLabelText("Domains"), "a.test")
+    await user.click(page)
+    await user.click(screen.getByRole("button", { name: "Create site" }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      { domain: "a.test", aliases: [], kind: "static", disabled: true },
+      { autoSSL: false },
+    )
+  })
+
+  it("leaves the disabled flag out of a site that starts enabled", async () => {
+    const user = userEvent.setup()
+    const onSubmit = renderForm()
+    await user.type(screen.getByLabelText("Domains"), "a.test")
+    await user.click(screen.getByRole("button", { name: "Create site" }))
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("disabled")
+  })
+
   it("requires a PHP version only when PHP is switched on", async () => {
     const user = userEvent.setup()
     const onSubmit = renderForm(null, { phpVersions: ["8.3", "8.4"] })

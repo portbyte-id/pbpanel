@@ -667,3 +667,43 @@ func TestInsertBlock(t *testing.T) {
 		t.Error("a file with no server block cannot take the block")
 	}
 }
+
+// A disabled site's file answers "/" with the page and nothing else: no static
+// location, no PHP, no proxy include. The certificate challenge block is still
+// rendered by its own template, so renewals keep working.
+func TestDisabledSiteFileServesThePageOnly(t *testing.T) {
+	s := Site{
+		Domain: "a.test", Kind: KindStatic, Root: "/www/services/sites/a.test", HasPHP: true, Disabled: true,
+		ProxyRoutes: []ProxyRoute{{Path: "/api", Target: "http://127.0.0.1:3000", StripPrefix: true}},
+	}
+	b, err := testPaths.RenderSiteFile(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(b)
+	if !strings.Contains(out, "return 503 '"+DisabledPage+"';") {
+		t.Errorf("the page is not served:\n%s", out)
+	}
+	if n := strings.Count(out, "location / {"); n != 1 {
+		t.Errorf("location / appears %d times, want 1", n)
+	}
+	for _, bad := range []string{"try_files", "include ", "php", "fastcgi"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("a disabled site file contains %q:\n%s", bad, out)
+		}
+	}
+}
+
+func TestEnabledSiteFileIsUnchangedByTheDisabledFlag(t *testing.T) {
+	base := Site{Domain: "a.test", Kind: KindStatic, Root: "/www/services/sites/a.test"}
+	off, err := testPaths.RenderSiteFile(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(off), "return 503") {
+		t.Error("an enabled site serves the disabled page")
+	}
+	if !strings.Contains(string(off), "try_files $uri $uri/ =404;") {
+		t.Error("an enabled static site lost its location")
+	}
+}

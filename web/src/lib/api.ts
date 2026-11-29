@@ -161,6 +161,8 @@ export interface Site {
   php_pool?: string
   /** A PHP site's URL-rewrite preset: "" (generic default), "laravel", "wordpress". */
   rewrite?: SiteRewrite
+  /** The "site is disabled" page answers "/" instead of the site. Off by default. */
+  disabled?: boolean
   created_at: string
 }
 
@@ -199,6 +201,8 @@ export interface CreateSiteInput {
   phpinfo?: boolean
   /** A PHP site's rewrite preset. Needs `php_version`. */
   rewrite?: SiteRewrite
+  /** Start the site with the "site is disabled" page. Off by default. */
+  disabled?: boolean
 }
 
 export type PHPState = "absent" | "pulling" | "ready" | "failed"
@@ -550,6 +554,8 @@ export interface UpdateSiteInput {
   proxy_target?: string
   /** A PHP site's URL-rewrite preset. */
   rewrite?: SiteRewrite
+  /** Turns the "site is disabled" page on or off. */
+  disabled?: boolean
 }
 
 /** A change that went live. Warnings did not stop it. */

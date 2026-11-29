@@ -257,6 +257,39 @@ export function SiteDetailBody({
   )
 }
 
+/**
+ * Turns the "site is disabled" page on or off. Off means the site serves its
+ * content; on means every visitor gets the 503 page. The files and routes stay
+ * as they are either way, so enabling the site brings it back unchanged.
+ */
+function DisabledPageControl({ detail }: { detail: SiteDetail }) {
+  const id = useId()
+  const update = useUpdateSite(detail.domain)
+  const disabled = detail.disabled === true
+  return (
+    <section aria-labelledby={`${id}-status`} className="flex flex-col gap-2">
+      <h3 id={`${id}-status`} className="text-sm font-semibold">
+        Site status
+      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm">
+          {disabled
+            ? "Disabled. Visitors see a “site is disabled” page."
+            : "Enabled. Visitors reach the site."}
+        </p>
+        <Button
+          variant="outline"
+          disabled={update.isPending}
+          onClick={() => update.mutate({ disabled: !disabled })}
+        >
+          {disabled ? "Enable site" : "Disable site"}
+        </Button>
+      </div>
+      <ApplyError error={update.error} fallback="The site could not be changed." />
+    </section>
+  )
+}
+
 function Overview({ detail }: { detail: SiteDetail }) {
   const update = useUpdateSite(detail.domain)
   const routes = detail.proxy_routes ?? []
@@ -299,6 +332,8 @@ function Overview({ detail }: { detail: SiteDetail }) {
         <dt className="text-muted-foreground">Created</dt>
         <dd>{new Date(detail.created_at).toLocaleString()}</dd>
       </dl>
+
+      <DisabledPageControl detail={detail} />
 
       {/* Keyed on the saved values so the inputs follow a save or a reload. */}
       <SiteControls
