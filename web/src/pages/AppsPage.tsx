@@ -190,7 +190,7 @@ export function AppsTable({
               )}
               {mine.length === 0 ? (
                 app.proxy_url !== "" && (
-                  <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm">
+                  <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm">
                     No domain points at this app yet.
                   </p>
                 )
@@ -306,7 +306,7 @@ export function AppsTable({
       )}
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm">{empty}</p>
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm">{empty}</p>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -438,14 +438,14 @@ export function PHPSettingsForm({
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-4"
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
         onSave(draft, () => setSaved(true))
       }}
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         {sizeFields.map(({ key, label, hint }) => (
           <div key={key} className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-${key}`}>{label}</Label>

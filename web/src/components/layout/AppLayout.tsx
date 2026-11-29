@@ -48,7 +48,7 @@ export function AppLayout() {
     <div className="flex h-svh overflow-hidden bg-fu-page">
       <a
         href="#main"
-        className="sr-only z-[70] rounded-fu-xs bg-fu-ink px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-[70] rounded-fu-xs bg-fu-ink px-3 py-2 text-sm font-medium text-fu-page focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
@@ -56,7 +56,7 @@ export function AppLayout() {
       <MobileNav open={navOpen} onOpenChange={setNavOpen} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3 md:pl-0">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-fu-xl border border-fu-line bg-fu-surface shadow-fu-card">
-          <header className="z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-fu-line px-4 sm:px-6 pointer-coarse:h-14">
+          <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-fu-line px-4 sm:px-6 pointer-coarse:h-14">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -95,8 +95,8 @@ export function AppLayout() {
                 fullBleed
                   ? "h-full w-full"
                   : wide
-                    ? "w-full px-4 py-6 sm:px-6"
-                    : "mx-auto w-full max-w-[84rem] px-4 py-6 sm:px-8 sm:py-8"
+                    ? "w-full px-4 py-4 sm:px-6 sm:py-5"
+                    : "mx-auto w-full max-w-[84rem] px-4 py-4 sm:px-6 sm:py-5"
               }
             >
               {current && <p className="mb-4 text-[13px] text-fu-muted md:hidden">{current.description}</p>}

@@ -79,7 +79,7 @@ export function JobsPage() {
 
 function EmptyList({ scope }: { scope: Scope }) {
   return (
-    <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-6">
+    <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-4">
       <p className="text-sm font-medium">{scope === "running" ? "Nothing is running" : "No jobs yet"}</p>
       <p className="text-muted-foreground text-sm">
         {scope === "running"

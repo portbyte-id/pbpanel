@@ -461,14 +461,14 @@ function SettingsForm() {
       </CardHeader>
       <CardContent>
         <form
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
             save.mutate(draft, { onSuccess: () => setSaved(true) })
           }}
         >
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-workers`}>Worker processes</Label>
               <Input
@@ -501,7 +501,7 @@ function SettingsForm() {
 
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-3 text-sm font-medium">Timeouts, in seconds</legend>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               {timeouts.map(({ key, label, hint }) => (
                 <div key={key} className="flex flex-col gap-1.5">
                   <Label htmlFor={`${id}-${key}`}>{label}</Label>

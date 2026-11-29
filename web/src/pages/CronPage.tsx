@@ -117,7 +117,7 @@ export function CronPage() {
       )}
 
       {list.length === 0 ? (
-        <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-6">
+        <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-4">
           <p className="text-sm font-medium">No cron jobs yet</p>
           <p className="text-muted-foreground text-sm">
             Add a job to run a program or script on a schedule. Its output and exit status are kept

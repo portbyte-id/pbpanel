@@ -498,9 +498,9 @@ function TopLists({
   showCountries: boolean
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {showCountries && <CountriesTable range={range} />}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <TopTable
           title="Top client IPs"
           head={["IP", "Requests", "Errors", "Sent"]}
@@ -699,7 +699,7 @@ export function RequestFeed({ site }: { site: string }) {
           onRetry={() => void query.refetch()}
         />
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm" role="status">
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm" role="status">
           {query.isPending ? "Loading requests…" : "No requests match yet. New ones appear here as they arrive."}
         </p>
       ) : (

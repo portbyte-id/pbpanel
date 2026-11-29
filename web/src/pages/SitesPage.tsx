@@ -159,7 +159,7 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
       </Button>
     </div>
   ) : tabSites.length === 0 ? (
-    <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-6 text-sm">
+    <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm">
       Use <span className="font-medium">Add domain</span> on an app above to put a site in front of it.
     </p>
   ) : (

@@ -60,8 +60,8 @@ export function NotifyBell() {
         {unread > 0 && (
           <span
             data-testid="notify-badge"
-            className={`absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-[10px] leading-4 text-white ${
-              critical > 0 ? "bg-fu-negative" : "bg-fu-warning"
+            className={`absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-[10px] leading-4 text-[10px] ring-1 ${
+              critical > 0 ? "bg-fu-negative-soft text-fu-negative-text ring-fu-negative" : "bg-fu-warning-soft text-fu-warning-text ring-fu-warning"
             }`}
           >
             {unread > 99 ? "99+" : unread}

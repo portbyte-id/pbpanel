@@ -18,18 +18,19 @@ export interface KpiCardProps {
   className?: string
 }
 
-const TONE_HEX: Record<NonNullable<KpiCardProps["tone"]>, string> = {
-  positive: "#18b170",
-  negative: "#e5484d",
-  accent: "#fd4b23",
-  neutral: "#747474",
+/** Tones are the Loopo tokens, so the sparkline follows the active theme. */
+const TONE_COLOR: Record<NonNullable<KpiCardProps["tone"]>, string> = {
+  positive: "var(--fu-positive)",
+  negative: "var(--fu-negative)",
+  accent: "var(--fu-accent)",
+  neutral: "var(--fu-muted)",
 }
 
 /** Metric card: label with icon, value, optional delta pill, and an inner well holding an area sparkline. */
 export function KpiCard({ label, value, delta, deltaCaption, icon = "chart-capsule", series, tone, className }: KpiCardProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "")
   const resolved = tone ?? (delta === undefined ? "neutral" : delta >= 0 ? "positive" : "negative")
-  const color = TONE_HEX[resolved]
+  const color = TONE_COLOR[resolved]
   const hasSpark = series !== undefined && series.length > 1
   const W = 120
   const H = 36
@@ -65,12 +66,12 @@ export function KpiCard({ label, value, delta, deltaCaption, icon = "chart-capsu
           <svg viewBox={`0 0 ${W} ${H}`} className="h-9 w-28 shrink-0" aria-hidden="true">
             <defs>
               <linearGradient id={`k${uid}`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor={color} stopOpacity="0.22" />
-                <stop offset="1" stopColor={color} stopOpacity="0" />
+                <stop offset="0" style={{ stopColor: color }} stopOpacity="0.22" />
+                <stop offset="1" style={{ stopColor: color }} stopOpacity="0" />
               </linearGradient>
             </defs>
             <path d={area} fill={`url(#k${uid})`} />
-            <path d={path} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+            <path d={path} fill="none" style={{ stroke: color }} strokeWidth="1.5" strokeLinejoin="round" />
           </svg>
         )}
       </div>

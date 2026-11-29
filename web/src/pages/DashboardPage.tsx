@@ -72,12 +72,12 @@ export function DashboardPage() {
   const health = useDashboardAlerts()
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <HealthBar alerts={health.alerts} unchecked={health.unchecked} checking={health.checking} live={live} />
       <MetricsSection live={live} />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <ServicesSection limit={8} />
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           <AlertsPanel alerts={health.alerts} unchecked={health.unchecked} checking={health.checking} />
           <OpenAlertsCard />
           {live.latest && <DisksPanel disks={live.latest.disks} />}
@@ -106,7 +106,7 @@ function Section({
       aria-label={title}
       className="flex min-w-0 flex-col overflow-hidden rounded-fu-lg border border-fu-line bg-fu-surface shadow-fu-card"
     >
-      <header className="flex min-h-14 items-center justify-between gap-3 border-b border-fu-line px-5 py-3">
+      <header className="flex min-h-11 items-center justify-between gap-3 border-b border-fu-line px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="text-[15px] font-semibold text-fu-ink">{title}</h2>
           {note && <p className="truncate text-xs text-fu-muted">{note}</p>}
@@ -170,13 +170,13 @@ function HealthBar({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-fu-lg border border-fu-line p-5 shadow-fu-card",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-fu-lg border border-fu-line p-4 shadow-fu-card",
         band.box,
       )}
     >
       <div className="flex min-w-0 items-center gap-4">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-fu-md bg-fu-surface shadow-fu-card">
-          <Icon name={band.glyph} size={24} className={band.glyphClass} />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-fu-md bg-fu-surface shadow-fu-card">
+          <Icon name={band.glyph} size={20} className={band.glyphClass} />
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-xs font-medium text-fu-muted">Server status</p>
@@ -243,7 +243,7 @@ export function AlertsPanel({
   return (
     <Section title="Needs attention" note={alerts.length > 0 ? `${alerts.length}` : undefined}>
       {alerts.length === 0 ? (
-        <p className="flex items-center gap-3 px-5 py-5 text-sm text-fu-muted" role="status">
+        <p className="flex items-center gap-3 px-4 py-4 text-sm text-fu-muted" role="status">
           {!checking && unchecked.length === 0 && (
             <Icon name="check" size={18} className="shrink-0 text-fu-positive-text" />
           )}
@@ -260,7 +260,7 @@ export function AlertsPanel({
               key={a.id}
               data-severity={a.severity}
               className={cn(
-                "flex items-start justify-between gap-3 px-5 py-4",
+                "flex items-start justify-between gap-3 px-4 py-3",
                 a.severity === "error" && "bg-fu-negative-soft/50",
               )}
             >
@@ -289,11 +289,11 @@ export function AlertsPanel({
       )}
 
       {unchecked.length > 0 && (
-        <p role="alert" className="border-t border-fu-line px-5 py-3 text-xs text-fu-negative-text">
+        <p role="alert" className="border-t border-fu-line px-4 py-3 text-xs text-fu-negative-text">
           Could not read: {unchecked.join(", ")}. Alerts from these are missing.
         </p>
       )}
-      <p className="border-t border-fu-line px-5 py-3 text-xs leading-5 text-fu-muted">
+      <p className="border-t border-fu-line px-4 py-3 text-xs leading-5 text-fu-muted">
         Failed background jobs are not listed here; the Jobs page shows them. Failed cron runs and
         failed actions in the audit log are.
       </p>
@@ -367,7 +367,7 @@ function Tile({
   return (
     <section
       aria-label={label}
-      className="relative flex min-w-0 flex-col gap-3 rounded-fu-lg border border-fu-line bg-fu-surface p-4 shadow-fu-card"
+      className="relative flex min-w-0 flex-col gap-2.5 rounded-fu-lg border border-fu-line bg-fu-surface p-3 shadow-fu-card"
     >
       <div className="flex items-center gap-2 text-[13px] font-medium text-fu-body">
         {icon && (
@@ -379,7 +379,7 @@ function Tile({
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <p
-          className={cn("text-2xl leading-8 font-medium tracking-[-0.02em] tabular-nums", valueClass || "text-fu-ink")}
+          className={cn("text-2xl leading-7 font-medium tracking-[-0.02em] tabular-nums", valueClass || "text-fu-ink")}
           data-testid={`tile-${label}`}
         >
           {value}
@@ -470,11 +470,11 @@ export function DisksPanel({ disks }: { disks: Snapshot["disks"] }) {
   return (
     <Section title="Disks" note={disks.length > 0 ? `${disks.length}` : undefined}>
       {disks.length === 0 ? (
-        <p className="px-5 py-5 text-sm text-fu-muted">No mounted disks were reported.</p>
+        <p className="px-4 py-4 text-sm text-fu-muted">No mounted disks were reported.</p>
       ) : (
         <ul className="divide-y divide-fu-line">
           {disks.map((d) => (
-            <li key={d.mount} className="flex flex-col gap-2.5 px-5 py-4">
+            <li key={d.mount} className="flex flex-col gap-2.5 px-4 py-3">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-mono text-xs break-all text-fu-ink">{d.mount}</span>
                 <span className={cn("text-sm font-medium tabular-nums", levelText(d.used_percent) || "text-fu-ink")}>
@@ -517,7 +517,7 @@ export function ResourcesPanel({ latest }: { latest: Snapshot }) {
   const cpu = Math.round(latest.cpu_percent)
   return (
     <Section title="Resources" note={latest.rates ? undefined : "Measuring…"}>
-      <div className="flex flex-col gap-6 px-5 py-5">
+      <div className="flex flex-col gap-4 px-4 py-4">
         <PillMeter label="CPU" value={cpu} unit="%" tone={levelTone(latest.cpu_percent)} />
         <PillMeter label="Memory" value={Math.round(memPct)} unit="%" tone={levelTone(memPct)} />
         {mem.swap_total_bytes > 0 && (
@@ -558,7 +558,7 @@ export function MetricTiles({
   const n = history.length
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Tile
           label="CPU"
@@ -665,7 +665,7 @@ function MetricsSection({ live }: { live: LiveSysinfo }) {
     )
   }
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <MetricTiles latest={latest} history={history} showDisks={false} />
       {latest && <ResourcesPanel latest={latest} />}
     </div>
@@ -739,7 +739,7 @@ export function ServiceGrid({
 }) {
   const byName = new Map((trends?.services ?? []).map((s) => [s.name, s]))
   if (services.length === 0) {
-    return <p className="px-5 py-5 text-sm text-fu-muted">No services are reported.</p>
+    return <p className="px-4 py-4 text-sm text-fu-muted">No services are reported.</p>
   }
   return (
     <ul className="divide-y divide-fu-line">
@@ -752,7 +752,7 @@ export function ServiceGrid({
             data-testid="service-card"
             data-service={row.name}
             className={cn(
-              "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-fu-hover/50",
+              "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-fu-hover/50",
               trends === undefined
                 ? "md:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)_7rem_13.75rem]"
                 : "md:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)_7rem_6rem_13.75rem]",
@@ -861,7 +861,7 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
       }
     >
       {filters && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-fu-line px-5 py-3">
+        <div className="flex flex-wrap items-center gap-3 border-b border-fu-line px-4 py-3">
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -891,9 +891,9 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
       )}
 
       {services.isPending ? (
-        <div className="px-5 py-4"><SkeletonRows label="Loading services…" /></div>
+        <div className="px-4 py-4"><SkeletonRows label="Loading services…" /></div>
       ) : services.error ? (
-        <p role="alert" className="px-5 py-4 text-sm text-fu-negative-text">
+        <p role="alert" className="px-4 py-4 text-sm text-fu-negative-text">
           {errorText(services.error, "The services could not be loaded.")}
         </p>
       ) : (
@@ -906,7 +906,7 @@ export function ServicesSection({ limit, filters = false }: { limit?: number; fi
       )}
 
       {confirming === null && control.error && (
-        <div className="px-5 pb-4">
+        <div className="px-4 pb-4">
           <ApplyError error={control.error} fallback="The action failed." />
         </div>
       )}

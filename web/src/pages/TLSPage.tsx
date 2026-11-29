@@ -81,7 +81,7 @@ function CertificatesCard() {
   const sitesKnown = sites.isSuccess
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <CardTitle>Certificates</CardTitle>
@@ -210,7 +210,7 @@ function AddCertificateCard() {
           name afterwards uses it.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-6">
+      <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="tls-cert-name">Host name</Label>
           <Input
@@ -510,7 +510,7 @@ function ProvidersCard() {
           names and sites that are not reachable on port 80.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-6">
+      <CardContent className="flex flex-col gap-4">
         {list.isPending ? (
           <SkeletonRows label="Loading providers…" />
         ) : list.error ? (

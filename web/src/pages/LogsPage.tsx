@@ -51,11 +51,11 @@ function LogFiles() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
       <SourceList sources={sources.data} selected={selected} onSelect={setSelected} />
       <div className="min-w-0">
         {selected === null ? (
-          <p className="text-muted-foreground border-fu-line bg-fu-surface rounded-fu-lg border border-dashed p-6 text-sm">
+          <p className="text-muted-foreground border-fu-line bg-fu-surface rounded-fu-lg border border-dashed p-4 text-sm">
             Choose a log on the left to read its end or search it.
           </p>
         ) : (

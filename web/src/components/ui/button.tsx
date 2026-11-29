@@ -10,7 +10,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "text-white shadow-fu-button [background:var(--fu-primary-grad)] hover:brightness-110",
+        default: "text-fu-on-solid shadow-fu-button [background:var(--fu-primary-grad)] hover:brightness-110",
         destructive: "bg-destructive text-destructive-foreground hover:brightness-105",
         outline: "border border-fu-line-strong bg-fu-surface text-fu-ink hover:bg-fu-hover",
         secondary: "bg-fu-hover text-fu-ink hover:bg-fu-line",

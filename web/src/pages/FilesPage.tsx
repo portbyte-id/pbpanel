@@ -415,7 +415,7 @@ export function FilesPage() {
             >
               {dragging && (
                 <div className="bg-primary/5 pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                  <p className="bg-card border-primary text-foreground rounded-fu-xs border px-4 py-2 text-sm font-medium shadow-sm">
+                  <p className="bg-card border-primary text-foreground rounded-fu-xs border px-4 py-2 text-sm font-medium shadow-fu-card">
                     Drop files to upload to {listing.path}
                   </p>
                 </div>
@@ -700,7 +700,7 @@ function EntryMenu({
       role="menu"
       aria-label={`Actions for ${state.entry.name}`}
       style={{ left, top }}
-      className="bg-popover text-popover-foreground fixed z-50 w-48 rounded-fu-xs border p-1 shadow-lg"
+      className="bg-popover text-popover-foreground fixed z-50 w-48 rounded-fu-xs border p-1 shadow-fu-overlay"
     >
       {items.map((item) => (
         <div key={item.key}>

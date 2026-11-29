@@ -52,8 +52,8 @@ export function Sidebar({
         !mobile && (collapsed ? "w-[4.25rem]" : "w-60"),
       )}
     >
-      <div className={cn("flex h-16 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
-        <span className="grid size-8 shrink-0 place-items-center rounded-fu-sm text-white shadow-fu-button [background:var(--fu-accent-grad)]">
+      <div className={cn("flex h-14 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-fu-sm text-fu-accent-ink shadow-fu-button [background:var(--fu-accent-grad)]">
           <Icon name="layers" size={16} />
         </span>
         {!collapsed && <span className="truncate text-[15px] font-medium tracking-[-0.02em] text-fu-ink">Server Panel</span>}

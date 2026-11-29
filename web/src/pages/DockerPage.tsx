@@ -54,7 +54,7 @@ const TD = "px-3 py-1.5"
 
 function EmptyNote({ title, children }: { title: string; children: string }) {
   return (
-    <div className="border-fu-line bg-fu-surface flex flex-col gap-2 rounded-fu-lg border border-dashed p-6">
+    <div className="border-fu-line bg-fu-surface flex flex-col gap-2 rounded-fu-lg border border-dashed p-4">
       <p className="text-sm font-medium">{title}</p>
       <p className="text-muted-foreground text-sm">{children}</p>
     </div>

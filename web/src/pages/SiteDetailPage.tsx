@@ -262,7 +262,7 @@ function Overview({ detail }: { detail: SiteDetail }) {
   const routes = detail.proxy_routes ?? []
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-fu-lg border border-fu-line bg-fu-sunken p-4 text-sm">
         {detail.root && (
           <>

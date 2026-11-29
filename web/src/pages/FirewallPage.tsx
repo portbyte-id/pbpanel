@@ -73,7 +73,7 @@ export function FirewallPage() {
   const fw = state.data
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <StatusHeader fw={fw} />
       {fw.pending && <PendingBar pending={fw.pending} />}
       {!fw.pending && fw.enabled && fw.dirty && <ApplyBar />}

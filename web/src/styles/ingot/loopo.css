@@ -12,11 +12,14 @@
   --fu-line-strong: #e1e1e1;
   --fu-ink: #202020;
   --fu-body: #2d2d2d;
-  --fu-muted: #747474;
-  --fu-faint: #a6a6a6;
+  /* Text tones are 4.5:1+ on the page tone (#f5f5f5) and on white. faint is for labels, not decoration. */
+  --fu-muted: #5f5f5f;
+  --fu-faint: #707070;
   --fu-accent: #fd4b23;
   --fu-accent-soft: #fff1ed;
   --fu-accent-ink: #ffffff;
+  /* Text on a solid fill (gradient buttons, the brand tile). */
+  --fu-on-solid: #ffffff;
   --fu-accent-grad: linear-gradient(180deg, #fd6a48 0%, #fd4b23 100%);
   --fu-series-2: #4d98fe;
   --fu-series-3: #ff72ab;
@@ -61,10 +64,11 @@
   --fu-ink: oklch(0.955 0.01 75);
   --fu-body: oklch(0.88 0.015 70);
   --fu-muted: oklch(0.72 0.025 65);
-  --fu-faint: oklch(0.6 0.02 65);
+  --fu-faint: oklch(0.64 0.02 65);
   --fu-accent: oklch(0.75 0.165 52);
   --fu-accent-soft: oklch(0.32 0.05 50);
   --fu-accent-ink: oklch(0.2 0.03 45);
+  --fu-on-solid: oklch(0.985 0 0);
   --fu-accent-grad: linear-gradient(180deg, oklch(0.8 0.15 55) 0%, oklch(0.75 0.165 52) 100%);
   --fu-series-2: oklch(0.76 0.12 245);
   --fu-positive: oklch(0.74 0.14 152);

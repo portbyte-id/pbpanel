@@ -97,7 +97,7 @@ export function SettingsPage() {
   const activeTab = tab ?? fromLink ?? data?.groups[0]?.name ?? PANEL_CERT_TAB
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       {(
         <Tabs value={activeTab} onValueChange={setTab} className="gap-3">
           <TabsList className="flex-wrap">
