@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router"
 import { useMemo, useState, type ReactNode } from "react"
 
 import { Icon, type IconName } from "@/components/ingot/icons"
-import { PillMeter } from "@/components/ingot/pill-meter"
 import { ApplyError } from "@/components/ApplyError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { OpenAlertsCard } from "@/components/OpenAlerts"
@@ -54,13 +53,6 @@ function levelText(percent: number): string {
   if (percent >= 90) return "text-fu-negative-text"
   if (percent >= 75) return "text-fu-warning-text"
   return ""
-}
-
-/** The same thresholds as levelText, as the tone of a pill meter. */
-function levelTone(percent: number): "accent" | "warning" | "negative" {
-  if (percent >= 90) return "negative"
-  if (percent >= 75) return "warning"
-  return "accent"
 }
 
 type LiveSysinfo = ReturnType<typeof useSysinfoLive>
@@ -496,25 +488,6 @@ export function DisksPanel({ disks }: { disks: Snapshot["disks"] }) {
   )
 }
 
-/** CPU, memory and swap as pill meters: the capacity panel of the control room. */
-export function ResourcesPanel({ latest }: { latest: Snapshot }) {
-  const mem = latest.memory
-  const memPct = ratioPercent(mem.used_bytes, mem.total_bytes)
-  const swapPct = ratioPercent(mem.swap_used_bytes, mem.swap_total_bytes)
-  const cpu = Math.round(latest.cpu_percent)
-  return (
-    <Section title="Resources" note={latest.rates ? undefined : "Measuring…"}>
-      <div className="flex flex-col gap-4 px-4 py-4">
-        <PillMeter label="CPU" value={cpu} unit="%" tone={levelTone(latest.cpu_percent)} />
-        <PillMeter label="Memory" value={Math.round(memPct)} unit="%" tone={levelTone(memPct)} />
-        {mem.swap_total_bytes > 0 && (
-          <PillMeter label="Swap" value={Math.round(swapPct)} unit="%" tone={levelTone(swapPct)} />
-        )}
-      </div>
-    </Section>
-  )
-}
-
 /** The metric strip for a series of snapshots. `latest` null means no sample yet. */
 export function MetricTiles({
   latest,
@@ -646,7 +619,6 @@ function MetricsSection({ live }: { live: LiveSysinfo }) {
   return (
     <div className="flex flex-col gap-4">
       <MetricTiles latest={latest} history={history} showDisks={false} />
-      {latest && <ResourcesPanel latest={latest} />}
     </div>
   )
 }
