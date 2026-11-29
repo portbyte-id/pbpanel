@@ -365,7 +365,7 @@ function Tile({
   return (
     <section
       aria-label={label}
-      className="relative flex min-w-0 flex-col gap-1 rounded-fu-md border border-fu-line bg-fu-surface p-3 shadow-fu-card"
+      className="relative flex min-w-0 flex-col gap-1 rounded-fu-lg border border-fu-line bg-fu-surface p-3 shadow-fu-card"
     >
       <h3 className="truncate text-xs font-medium text-fu-muted">{label}</h3>
       <p
@@ -546,7 +546,7 @@ export function MetricTiles({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-7">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tile
           label="CPU"
           value={measuring ? "Measuring…" : formatPercent(latest.cpu_percent)}
