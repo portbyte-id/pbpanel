@@ -46,6 +46,8 @@ export function keyTypeLabel(keyType: string): string {
       return "ECDSA P-256"
     case "ec384":
       return "ECDSA P-384"
+    case "ec521":
+      return "ECDSA P-521"
     case "rsa2048":
       return "RSA 2048"
     case "rsa4096":

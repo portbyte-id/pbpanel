@@ -44,6 +44,7 @@ var (
 const (
 	KeyTypeEC256   = "ec256"
 	KeyTypeEC384   = "ec384"
+	KeyTypeEC521   = "ec521"
 	KeyTypeRSA2048 = "rsa2048"
 	KeyTypeRSA4096 = "rsa4096"
 )
@@ -57,25 +58,29 @@ const DefaultKeyType = KeyTypeEC256
 // CheckKeyType reports why an order may not use keyType. Empty is the default.
 func CheckKeyType(keyType string) error {
 	switch keyType {
-	case "", KeyTypeEC256, KeyTypeEC384, KeyTypeRSA2048, KeyTypeRSA4096:
+	case "", KeyTypeEC256, KeyTypeEC384, KeyTypeEC521, KeyTypeRSA2048, KeyTypeRSA4096:
 		return nil
 	}
-	return fmt.Errorf("%w: key type %q, want ec256, ec384, rsa2048 or rsa4096", ErrInvalid, keyType)
+	return fmt.Errorf("%w: key type %q, want ec256, ec384, ec521, rsa2048 or rsa4096", ErrInvalid, keyType)
 }
 
-// legoKeyType is the lego name for a key type. A value this package does not
-// know is the default rather than an error: a setting damaged by hand must not
-// stop a renewal from going out.
-func legoKeyType(keyType string) certcrypto.KeyType {
+// generateKey makes the private key for an order. It does not go through
+// certcrypto.GeneratePrivateKey: lego has no P-521 type, and generating the key
+// here keeps one code path for every type the panel offers. A value this
+// package does not know is the default rather than an error: a setting damaged
+// by hand must not stop a renewal from going out.
+func generateKey(keyType string) (crypto.Signer, error) {
 	switch keyType {
 	case KeyTypeEC384:
-		return certcrypto.EC384
+		return ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	case KeyTypeEC521:
+		return ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
 	case KeyTypeRSA2048:
-		return certcrypto.RSA2048
+		return rsa.GenerateKey(rand.Reader, 2048)
 	case KeyTypeRSA4096:
-		return certcrypto.RSA4096
+		return rsa.GenerateKey(rand.Reader, 4096)
 	default:
-		return certcrypto.EC256
+		return ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	}
 }
 
@@ -86,8 +91,11 @@ func legoKeyType(keyType string) certcrypto.KeyType {
 func keyTypeOf(pub crypto.PublicKey) string {
 	switch k := pub.(type) {
 	case *ecdsa.PublicKey:
-		if k.Curve == elliptic.P384() {
+		switch k.Curve {
+		case elliptic.P384():
 			return KeyTypeEC384
+		case elliptic.P521():
+			return KeyTypeEC521
 		}
 		return KeyTypeEC256
 	case *rsa.PublicKey:
@@ -357,13 +365,9 @@ func (i *Issuer) issue(ctx context.Context, domain string, names []string, keyTy
 	}
 	// A fresh key per order, not the previous one: renewal is the moment to
 	// retire a key that may have been exposed.
-	generated, err := certcrypto.GeneratePrivateKey(legoKeyType(keyType))
+	certKey, err := generateKey(keyType)
 	if err != nil {
 		return Result{}, fmt.Errorf("tls: generate certificate key: %w", err)
-	}
-	certKey, ok := generated.(crypto.Signer)
-	if !ok {
-		return Result{}, errors.New("tls: the generated key cannot sign")
 	}
 
 	type outcome struct {

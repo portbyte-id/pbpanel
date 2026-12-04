@@ -40,6 +40,12 @@ func TestPebbleOrdersEveryKeyType(t *testing.T) {
 				t.Fatalf("issued %T, want ECDSA P-384", pub)
 			}
 		}},
+		{KeyTypeEC521, func(t *testing.T, pub any) {
+			k, ok := pub.(*ecdsa.PublicKey)
+			if !ok || k.Curve != elliptic.P521() {
+				t.Fatalf("issued %T, want ECDSA P-521", pub)
+			}
+		}},
 		{KeyTypeRSA2048, func(t *testing.T, pub any) {
 			k, ok := pub.(*rsa.PublicKey)
 			if !ok || k.N.BitLen() != 2048 {

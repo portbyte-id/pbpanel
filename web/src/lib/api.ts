@@ -356,7 +356,7 @@ export type IssueMethod = "http01" | "dns01"
  * tls.acme.key_type default and is not sent; the rest override it for this one
  * certificate.
  */
-export type IssueKeyType = "setting" | "ec256" | "ec384" | "rsa2048" | "rsa4096"
+export type IssueKeyType = "setting" | "ec256" | "ec384" | "ec521" | "rsa2048" | "rsa4096"
 
 export interface IssueCertInput {
   method: IssueMethod

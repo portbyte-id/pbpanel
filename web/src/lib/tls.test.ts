@@ -100,6 +100,7 @@ describe("keyTypeLabel", () => {
   it("names the key an order asked for", () => {
     expect(keyTypeLabel("ec256")).toBe("ECDSA P-256")
     expect(keyTypeLabel("ec384")).toBe("ECDSA P-384")
+    expect(keyTypeLabel("ec521")).toBe("ECDSA P-521")
     expect(keyTypeLabel("rsa2048")).toBe("RSA 2048")
     expect(keyTypeLabel("rsa4096")).toBe("RSA 4096")
   })

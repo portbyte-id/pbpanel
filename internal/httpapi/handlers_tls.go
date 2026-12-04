@@ -187,8 +187,8 @@ type CertView struct {
 	RedirectHTTP      bool       `json:"redirect_http"`
 	Provider          string     `json:"provider"`
 	// KeyType is the private key the certificate is made with: ec256, ec384,
-	// rsa2048 or rsa4096 for an issued one, and rsa, ecdsa or ed25519 for an
-	// uploaded one.
+	// ec521, rsa2048 or rsa4096 for an issued one, and rsa, ecdsa or ed25519
+	// for an uploaded one.
 	KeyType string `json:"key_type"`
 }
 
@@ -480,7 +480,7 @@ func (t *TLSDeps) planIssue(ctx context.Context, w http.ResponseWriter, req issu
 		keyType: strings.ToLower(strings.TrimSpace(req.KeyType)),
 	}
 	if err := tlspkg.CheckKeyType(p.keyType); err != nil {
-		invalidField(w, "key_type", "key_type must be ec256, ec384, rsa2048 or rsa4096")
+		invalidField(w, "key_type", "key_type must be ec256, ec384, ec521, rsa2048 or rsa4096")
 		return p, false
 	}
 	switch p.method {

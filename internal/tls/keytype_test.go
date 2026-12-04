@@ -7,12 +7,10 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"testing"
-
-	"github.com/go-acme/lego/v4/certcrypto"
 )
 
 func TestCheckKeyType(t *testing.T) {
-	for _, ok := range []string{"", KeyTypeEC256, KeyTypeEC384, KeyTypeRSA2048, KeyTypeRSA4096} {
+	for _, ok := range []string{"", KeyTypeEC256, KeyTypeEC384, KeyTypeEC521, KeyTypeRSA2048, KeyTypeRSA4096} {
 		if err := CheckKeyType(ok); err != nil {
 			t.Errorf("CheckKeyType(%q) = %v, want nil", ok, err)
 		}
@@ -24,32 +22,30 @@ func TestCheckKeyType(t *testing.T) {
 	}
 }
 
-// legoKeyType decides what is actually generated, so each offered value must
+// generateKey decides what an order actually gets, so each offered value must
 // produce a key of that algorithm and size, and an unknown value must fall back
 // to the default rather than fail: a hand-edited setting must not stop a
-// renewal from going out.
-func TestLegoKeyTypeGeneratesTheAskedKey(t *testing.T) {
+// renewal from going out. The key must also name itself back correctly, since
+// that is what the certificate row records.
+func TestGenerateKeyMakesTheAskedKey(t *testing.T) {
 	for _, c := range []struct {
 		keyType string
 		want    string
 	}{
 		{KeyTypeEC256, KeyTypeEC256},
 		{KeyTypeEC384, KeyTypeEC384},
+		{KeyTypeEC521, KeyTypeEC521},
 		{KeyTypeRSA2048, KeyTypeRSA2048},
 		{KeyTypeRSA4096, KeyTypeRSA4096},
 		{"nonsense", DefaultKeyType},
 	} {
 		t.Run(c.keyType, func(t *testing.T) {
-			key, err := certcrypto.GeneratePrivateKey(legoKeyType(c.keyType))
+			signer, err := generateKey(c.keyType)
 			if err != nil {
 				t.Fatalf("generate: %v", err)
 			}
-			signer, ok := key.(crypto.Signer)
-			if !ok {
-				t.Fatalf("generated key %T cannot sign", key)
-			}
 			if got := keyTypeOf(signer.Public()); got != c.want {
-				t.Fatalf("generated %T, which keyTypeOf calls %q, want %q", key, got, c.want)
+				t.Fatalf("generated %T, which keyTypeOf calls %q, want %q", signer, got, c.want)
 			}
 		})
 	}
@@ -60,12 +56,14 @@ func TestLegoKeyTypeGeneratesTheAskedKey(t *testing.T) {
 func TestKeyTypeOfNamesTheRealKey(t *testing.T) {
 	ec256, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	ec384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	ec521, _ := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
 	rsa2048, _ := rsa.GenerateKey(rand.Reader, 2048)
 	rsa4096, _ := rsa.GenerateKey(rand.Reader, 4096)
 
 	for want, pub := range map[string]crypto.PublicKey{
 		KeyTypeEC256:   ec256.Public(),
 		KeyTypeEC384:   ec384.Public(),
+		KeyTypeEC521:   ec521.Public(),
 		KeyTypeRSA2048: rsa2048.Public(),
 		KeyTypeRSA4096: rsa4096.Public(),
 	} {

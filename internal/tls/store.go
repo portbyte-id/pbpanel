@@ -56,8 +56,8 @@ type Cert struct {
 	// for other sources. Renewal orders again with it.
 	Provider string
 	// KeyType is the private key the certificate was made with (ec256, ec384,
-	// rsa2048 or rsa4096). An uploaded certificate carries the algorithm of the
-	// key that was pasted instead.
+	// ec521, rsa2048 or rsa4096). An uploaded certificate carries the algorithm
+	// of the key that was pasted instead.
 	KeyType string
 	// KeyTypeOverride is the key chosen for this one certificate, when the order
 	// named one. Empty means the order took the tls.acme.key_type setting, and a

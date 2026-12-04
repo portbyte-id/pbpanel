@@ -177,13 +177,14 @@ var acmeDirectoryLabels = map[string]string{
 // must not depend on the ACME client, and a test in internal/tls checks that the
 // two lists agree.
 var (
-	acmeKeyTypes = []string{"ec256", "ec384", "rsa2048", "rsa4096"}
+	acmeKeyTypes = []string{"ec256", "ec384", "ec521", "rsa2048", "rsa4096"}
 
 	acmeKeyTypeDefault = "ec256"
 
 	acmeKeyTypeLabels = map[string]string{
 		"ec256":   "ECDSA P-256 (fastest, the default)",
 		"ec384":   "ECDSA P-384 (a stronger EC key)",
+		"ec521":   "ECDSA P-521 (largest EC key; some old clients do not accept it)",
 		"rsa2048": "RSA 2048 (works with the oldest clients)",
 		"rsa4096": "RSA 4096 (largest RSA key; slower handshakes)",
 	}

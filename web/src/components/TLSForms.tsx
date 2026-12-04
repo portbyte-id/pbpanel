@@ -132,6 +132,7 @@ function KeyTypeField({
         <option value="setting">As set in Settings</option>
         <option value="ec256">ECDSA P-256 (fastest)</option>
         <option value="ec384">ECDSA P-384</option>
+        <option value="ec521">ECDSA P-521</option>
         <option value="rsa2048">RSA 2048 (oldest clients)</option>
         <option value="rsa4096">RSA 4096 (slowest handshakes)</option>
       </Select>

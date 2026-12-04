@@ -99,13 +99,13 @@ describe("IssueCertForm", () => {
   it("sends the key type chosen for this one order", async () => {
     const user = userEvent.setup()
     const onSubmit = setup()
-    await user.selectOptions(screen.getByLabelText("Private key"), "rsa4096")
+    await user.selectOptions(screen.getByLabelText("Private key"), "ec521")
     await user.click(screen.getByRole("button", { name: "Request certificate" }))
 
     expect(onSubmit).toHaveBeenCalledWith({
       method: "http01",
       names: ["a.test", "www.a.test"],
-      key_type: "rsa4096",
+      key_type: "ec521",
     })
   })
 
