@@ -20,6 +20,7 @@ const cert = (over: Partial<CertView>): CertView => ({
   last_renewal_error: "",
   redirect_http: false,
   provider: "",
+  key_type: "ec256",
   ...over,
 })
 

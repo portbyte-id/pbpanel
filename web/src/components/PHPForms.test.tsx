@@ -155,40 +155,35 @@ describe("CreateSiteForm, PHP", () => {
     const user = userEvent.setup()
     const onSubmit = renderForm(["8.3", "8.4"])
     await user.click(screen.getByRole("checkbox", { name: /Run PHP on this site/ }))
-    await user.type(screen.getByLabelText("Domain"), "app.test")
+    await user.type(screen.getByLabelText("Domains"), "app.test")
     await user.click(screen.getByRole("button", { name: "Create site" }))
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "app.test",
-      aliases: [],
-      kind: "php",
-      php_version: "8.4",
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      { domain: "app.test", aliases: [], kind: "php", php_version: "8.4" },
+      { autoSSL: false },
+    )
   })
 
   it("sends the chosen version and the phpinfo page when ticked", async () => {
     const user = userEvent.setup()
     const onSubmit = renderForm(["8.3", "8.4"])
     await user.click(screen.getByRole("checkbox", { name: /Run PHP on this site/ }))
-    await user.type(screen.getByLabelText("Domain"), "app.test")
+    await user.type(screen.getByLabelText("Domains"), "app.test")
     await user.selectOptions(screen.getByLabelText("PHP version"), "8.3")
     await user.click(screen.getByRole("checkbox", { name: /Start with a phpinfo\(\) page/ }))
     await user.click(screen.getByRole("button", { name: "Create site" }))
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "app.test",
-      aliases: [],
-      kind: "php",
-      php_version: "8.3",
-      phpinfo: true,
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      { domain: "app.test", aliases: [], kind: "php", php_version: "8.3", phpinfo: true },
+      { autoSSL: false },
+    )
   })
 
   it("cannot create a PHP site before a version is installed", async () => {
     const user = userEvent.setup()
     renderForm([])
     await user.click(screen.getByRole("checkbox", { name: /Run PHP on this site/ }))
-    await user.type(screen.getByLabelText("Domain"), "app.test")
+    await user.type(screen.getByLabelText("Domains"), "app.test")
 
     expect(screen.getByRole("status")).toHaveTextContent("No PHP version is installed yet")
     expect(screen.getByRole("button", { name: "Create site" })).toBeDisabled()

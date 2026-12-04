@@ -1,5 +1,4 @@
-import { ShieldAlert } from "lucide-react"
-
+import { Icon } from "@/components/ingot/icons"
 import { Callout } from "@/components/ui/callout"
 import { cn } from "@/lib/utils"
 
@@ -37,10 +36,7 @@ export function AppsecWarning({
       data-verbatim="open-appsec-warning"
       className={cn(compact ? "flex items-start gap-2 p-2" : "flex items-start gap-3", className)}
     >
-      <ShieldAlert
-        className={cn("text-warning shrink-0", compact ? "mt-0.5 size-4" : "mt-0.5 size-5")}
-        aria-hidden="true"
-      />
+      <Icon name="alert" size={compact ? 16 : 20} className="text-warning mt-0.5 shrink-0" aria-hidden="true" />
       <p className={cn("min-w-0", compact ? "text-xs" : "text-sm")}>{warning}</p>
     </Callout>
   )

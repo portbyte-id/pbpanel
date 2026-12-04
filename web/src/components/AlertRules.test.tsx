@@ -177,7 +177,8 @@ describe("ClearHistory", () => {
   it("shows the file size and rows next to the button", async () => {
     serve()
     renderIt(<ClearHistory />)
-    expect(await screen.findByText("2.00 MiB on disk, 1,234 rows.")).toBeInTheDocument()
+    // The component formats the count with the browser locale, so the expectation does too.
+    expect(await screen.findByText(`2.00 MiB on disk, ${(1234).toLocaleString()} rows.`)).toBeInTheDocument()
   })
 
   it("asks first, says alert rules are kept, then posts the clear", async () => {

@@ -18,7 +18,7 @@ function SeriesTable({ series, stepSeconds }: { series: TrafficPoint[]; stepSeco
   const pager = usePagedRows([...series].reverse())
   return (
     <div className="mt-2">
-      <div className="max-h-64 overflow-auto rounded-md border">
+      <div className="max-h-64 overflow-auto rounded-fu-xs border">
         <table className="w-full text-xs">
           <caption className="sr-only">Requests per {stepSeconds} seconds by status class</caption>
           <thead className="bg-muted text-muted-foreground sticky top-0 text-left">
@@ -121,7 +121,7 @@ export function TrafficChart({ series, stepSeconds }: { series: TrafficPoint[]; 
       <ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Chart legend">
         {CLASS_SERIES.map((c) => (
           <li key={c.key} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block size-2.5 rounded-sm" style={{ background: c.color }} />
+            <span aria-hidden="true" className="inline-block size-2.5 rounded-fu-xs" style={{ background: c.color }} />
             {c.label}
           </li>
         ))}

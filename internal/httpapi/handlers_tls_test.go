@@ -76,19 +76,21 @@ func (s testTLSState) Lookup(ctx context.Context, domain string) (sites.TLSInfo,
 
 // fakeIssuer writes a certificate the way tls.Issuer does: files, then the row.
 type fakeIssuer struct {
-	t     *testing.T
-	st    *tlspkg.Store
-	root  string
-	err   error
-	mu    sync.Mutex
-	calls []string
-	names [][]string
+	t       *testing.T
+	st      *tlspkg.Store
+	root    string
+	err     error
+	mu      sync.Mutex
+	calls   []string
+	names   [][]string
+	keyType []string
 }
 
-func (f *fakeIssuer) issue(ctx context.Context, domain string, names []string, source, provider string) (tlspkg.Result, error) {
+func (f *fakeIssuer) issue(ctx context.Context, domain string, names []string, keyType, source, provider string) (tlspkg.Result, error) {
 	f.mu.Lock()
 	f.calls = append(f.calls, source+" "+domain+" "+provider)
 	f.names = append(f.names, names)
+	f.keyType = append(f.keyType, keyType)
 	f.mu.Unlock()
 	if f.err != nil {
 		return tlspkg.Result{}, f.err
@@ -109,15 +111,16 @@ func (f *fakeIssuer) issue(ctx context.Context, domain string, names []string, s
 	if err := f.st.PutCert(ctx, row); err != nil {
 		return tlspkg.Result{}, err
 	}
-	return tlspkg.Result{Domain: domain, Source: source, Names: names, Issuer: "Fake CA", Serial: "309", NotAfter: row.NotAfter}, nil
+	return tlspkg.Result{Domain: domain, Source: source, Names: names, Issuer: "Fake CA", Serial: "309",
+		NotAfter: row.NotAfter, KeyType: keyType, KeyTypeOverride: keyType}, nil
 }
 
-func (f *fakeIssuer) IssueHTTP01(ctx context.Context, domain string, names []string, _ string) (tlspkg.Result, error) {
-	return f.issue(ctx, domain, names, tlspkg.SourceHTTP01, "")
+func (f *fakeIssuer) IssueHTTP01(ctx context.Context, domain string, names []string, keyType, _ string) (tlspkg.Result, error) {
+	return f.issue(ctx, domain, names, keyType, tlspkg.SourceHTTP01, "")
 }
 
-func (f *fakeIssuer) IssueDNS01(ctx context.Context, domain string, names []string, provider, _ string) (tlspkg.Result, error) {
-	return f.issue(ctx, domain, names, tlspkg.SourceDNS01, provider)
+func (f *fakeIssuer) IssueDNS01(ctx context.Context, domain string, names []string, keyType, provider, _ string) (tlspkg.Result, error) {
+	return f.issue(ctx, domain, names, keyType, tlspkg.SourceDNS01, provider)
 }
 
 // noZones embeds only the DNSProvider interface, so a wrapped provider does not
@@ -606,6 +609,51 @@ func TestIssueHTTP01RunsAsAJobAndRefreshesNginx(t *testing.T) {
 	h.td.end("a.test")
 }
 
+// A key size chosen for one order reaches the issuer and is named in the job's
+// output; one the panel does not offer is a 400 before any job starts.
+func TestIssueTakesAKeyTypePerOrder(t *testing.T) {
+	h := newTLSHarness(t)
+	h.mustCreate(map[string]any{"domain": "a.test", "kind": "static"})
+
+	code, out := h.call(http.MethodPost, "/api/sites/a.test/tls/issue", map[string]any{
+		"method": "http01", "key_type": "rsa4096",
+	})
+	if code != http.StatusAccepted {
+		t.Fatalf("issue: %d %v", code, out)
+	}
+	done := h.waitJob(out)
+	if done.State != jobs.StateSucceeded {
+		t.Fatalf("job = %+v", done)
+	}
+	if got := h.issuer.keyType[0]; got != "rsa4096" {
+		t.Errorf("issuer key type = %q, want rsa4096", got)
+	}
+	lines, err := h.deps.Jobs.Replay(context.Background(), done.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var text []string
+	for _, l := range lines {
+		text = append(text, l.Text)
+	}
+	if joined := strings.Join(text, "\n"); !strings.Contains(joined, "rsa4096") {
+		t.Errorf("job output does not name the key:\n%s", joined)
+	}
+
+	code, out = h.call(http.MethodPost, "/api/sites/a.test/tls/issue", map[string]any{
+		"method": "http01", "key_type": "rsa1024",
+	})
+	if code != http.StatusBadRequest {
+		t.Fatalf("issue with a key type the panel does not offer = %d %v, want 400", code, out)
+	}
+	if got := out["field"]; got != "key_type" {
+		t.Errorf("field = %v, want key_type", got)
+	}
+	if len(h.issuer.keyType) != 1 {
+		t.Errorf("a rejected request still ordered: %v", h.issuer.keyType)
+	}
+}
+
 func TestIssueDNS01WithAProviderAndAWildcard(t *testing.T) {
 	h := newTLSHarness(t)
 	h.mustCreate(map[string]any{"domain": "a.test", "kind": "static"})
@@ -1045,7 +1093,7 @@ func TestApplyDispatchesToTheSiteAndTheListener(t *testing.T) {
 	// A site only: nginx refreshed, listener untouched.
 	h.mustCreate(map[string]any{"domain": "a.test", "kind": "static"})
 	before := dialSerialPort(t, l)
-	if _, err := h.issuer.IssueHTTP01(ctx, "a.test", []string{"a.test"}, ""); err != nil {
+	if _, err := h.issuer.IssueHTTP01(ctx, "a.test", []string{"a.test"}, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.td.Apply(ctx, "a.test"); err != nil {
@@ -1059,7 +1107,7 @@ func TestApplyDispatchesToTheSiteAndTheListener(t *testing.T) {
 	}
 
 	// The panel domain with no site: listener swapped, no error.
-	if _, err := h.issuer.IssueDNS01(ctx, "panel.test", []string{"panel.test"}, "cf", ""); err != nil {
+	if _, err := h.issuer.IssueDNS01(ctx, "panel.test", []string{"panel.test"}, "", "cf", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.td.Apply(ctx, "panel.test"); err != nil || dialSerialPort(t, l) != before {
@@ -1077,7 +1125,7 @@ func TestApplyDispatchesToTheSiteAndTheListener(t *testing.T) {
 
 	// Both at once.
 	h.mustCreate(map[string]any{"domain": "p2.test", "kind": "static"})
-	if _, err := h.issuer.IssueHTTP01(ctx, "p2.test", []string{"p2.test"}, ""); err != nil {
+	if _, err := h.issuer.IssueHTTP01(ctx, "p2.test", []string{"p2.test"}, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	_ = h.td.setPanelDomain("p2.test")

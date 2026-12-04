@@ -886,3 +886,137 @@ func TestReconcileRecoversBeforeAnythingElse(t *testing.T) {
 		t.Errorf("a failed recovery must stop the reconcile: %+v", st)
 	}
 }
+
+// The disabled page is a create-time choice and a later toggle. Either way the
+// site file keeps its names and listen blocks, and the page replaces the content.
+func TestCreateDisabledSiteWritesThePageOnly(t *testing.T) {
+	r := newRig(t)
+	res, err := r.m.Create(ctx, CreateInput{Domain: "a.test", Kind: KindStatic, Disabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Site.Disabled {
+		t.Error("the created site is not disabled")
+	}
+	site, _ := r.fs.ReadFile("/www/panel/nginx/sites/a.test.conf")
+	if !strings.Contains(string(site), "return 503") {
+		t.Errorf("the site file does not serve the page:\n%s", site)
+	}
+	if b := blockOf(t, string(site), "names"); !strings.Contains(b, "server_name a.test;") {
+		t.Errorf("names block = %q", b)
+	}
+	got, err := r.m.Get(ctx, "a.test")
+	if err != nil || !got.Disabled {
+		t.Errorf("Get = %+v, %v; want disabled", got, err)
+	}
+}
+
+func TestCreateDefaultsToEnabled(t *testing.T) {
+	r := newRig(t)
+	if _, err := r.m.Create(ctx, CreateInput{Domain: "a.test", Kind: KindStatic}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.m.Get(ctx, "a.test")
+	if err != nil || got.Disabled {
+		t.Errorf("Get = %+v, %v; want enabled by default", got, err)
+	}
+	site, _ := r.fs.ReadFile("/www/panel/nginx/sites/a.test.conf")
+	if strings.Contains(string(site), "return 503") {
+		t.Error("a new site serves the disabled page without being asked")
+	}
+}
+
+func TestUpdateTogglesTheDisabledPageAndKeepsTheRoutes(t *testing.T) {
+	r := newRig(t)
+	if _, err := r.m.Create(ctx, CreateInput{
+		Domain: "a.test", Kind: KindStatic,
+		ProxyRoutes: []ProxyRoute{{Path: "/api", Target: "http://127.0.0.1:3000", StripPrefix: true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const siteFile = "/www/panel/nginx/sites/a.test.conf"
+	const proxyInclude = "include /www/panel/nginx/includes/a.test/proxy.conf;"
+
+	on := true
+	res, err := r.m.Update(ctx, "a.test", UpdateInput{Disabled: &on})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Site.Disabled {
+		t.Error("the site is not disabled after the toggle")
+	}
+	site, _ := r.fs.ReadFile(siteFile)
+	if !strings.Contains(string(site), "return 503") || strings.Contains(string(site), proxyInclude) {
+		t.Errorf("disabled site file:\n%s", site)
+	}
+	// The route is kept in the database and its include file, so the site comes
+	// back with it.
+	if got, _ := r.m.Get(ctx, "a.test"); len(got.ProxyRoutes) != 1 {
+		t.Errorf("routes while disabled = %+v, want the one route kept", got.ProxyRoutes)
+	}
+
+	off := false
+	if _, err := r.m.Update(ctx, "a.test", UpdateInput{Disabled: &off}); err != nil {
+		t.Fatal(err)
+	}
+	site, _ = r.fs.ReadFile(siteFile)
+	if strings.Contains(string(site), "return 503") || !strings.Contains(string(site), proxyInclude) || !strings.Contains(string(site), "try_files") {
+		t.Errorf("re-enabled site file:\n%s", site)
+	}
+}
+
+func TestDisabledSiteHasNoPHPOrProxyFeature(t *testing.T) {
+	r := newRig(t)
+	v := "8.4"
+	s := Site{Domain: "a.test", PHPVersion: &v, ProxyRoutes: []ProxyRoute{{Path: "/api", Target: "http://127.0.0.1:3000"}}}
+	on := r.m.featuresOf(s)
+	s.Disabled = true
+	off := r.m.featuresOf(s)
+	if !slices.Contains(on, FeaturePHP) || !slices.Contains(on, FeatureProxy) {
+		t.Errorf("enabled features = %v, want php and proxy", on)
+	}
+	if slices.Contains(off, FeaturePHP) || slices.Contains(off, FeatureProxy) {
+		t.Errorf("disabled features = %v, want no php or proxy", off)
+	}
+}
+
+func TestUpdateSetsTheDisabledPageAndRefusesABadOne(t *testing.T) {
+	r := newRig(t)
+	if _, err := r.m.Create(ctx, CreateInput{Domain: "a.test", Kind: KindStatic, Disabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	const siteFile = "/www/panel/nginx/sites/a.test.conf"
+
+	page := "<h1>Back on Monday</h1>"
+	if _, err := r.m.Update(ctx, "a.test", UpdateInput{DisabledPage: &page}); err != nil {
+		t.Fatal(err)
+	}
+	site, _ := r.fs.ReadFile(siteFile)
+	if !strings.Contains(string(site), "return 503 '"+page+"';") {
+		t.Errorf("site file does not serve the new page:\n%s", site)
+	}
+	if got, _ := r.m.Get(ctx, "a.test"); got.DisabledPage != page {
+		t.Errorf("stored page = %q, want %q", got.DisabledPage, page)
+	}
+
+	// A refused page leaves the site, its file and the stored text as they were.
+	bad := "it's gone"
+	_, err := r.m.Update(ctx, "a.test", UpdateInput{DisabledPage: &bad})
+	var ve *ValidationError
+	if !errors.As(err, &ve) || ve.Field != "disabled_page" {
+		t.Fatalf("err = %v, want a disabled_page validation error", err)
+	}
+	if got, _ := r.m.Get(ctx, "a.test"); got.DisabledPage != page {
+		t.Errorf("a refused page was stored: %q", got.DisabledPage)
+	}
+
+	// An empty string restores the built-in page.
+	empty := ""
+	if _, err := r.m.Update(ctx, "a.test", UpdateInput{DisabledPage: &empty}); err != nil {
+		t.Fatal(err)
+	}
+	site, _ = r.fs.ReadFile(siteFile)
+	if !strings.Contains(string(site), "return 503 '"+nginx.DisabledPage+"';") {
+		t.Error("an empty page did not restore the built-in page")
+	}
+}

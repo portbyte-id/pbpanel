@@ -470,6 +470,32 @@ func TestTLSNeverUsesReuseport(t *testing.T) {
 	}
 }
 
+// The default TLS block puts ChaCha20 first for both protocol versions. TLS 1.2
+// and 1.3 take their order from different directives, so a change that keeps
+// only one of them would silently fall back to the client's order.
+func TestTLSPrefersChaCha20(t *testing.T) {
+	b, err := testPaths.RenderTLS("a.test", &TLS{
+		CertFile: "/www/panel/ssl/sites/a.test/fullchain.pem",
+		KeyFile:  "/www/panel/ssl/sites/a.test/privkey.pem",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		// TLS 1.3 suites, ChaCha20 first.
+		"ssl_conf_command Ciphersuites TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;",
+		// TLS 1.2 suites, ChaCha20 first for both key exchanges.
+		"ssl_ciphers ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:",
+		// The server's order wins, which PrioritizeChaCha needs.
+		"ssl_prefer_server_ciphers on;",
+		"ssl_conf_command Options PrioritizeChaCha;",
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("tls.conf is missing %q:\n%s", want, b)
+		}
+	}
+}
+
 func TestRenderTLSRefusesFilesOutsideTheSiteCertDir(t *testing.T) {
 	ok := "/www/panel/ssl/sites/a.test/"
 	for _, c := range []TLS{
@@ -665,5 +691,88 @@ func TestInsertBlock(t *testing.T) {
 	// Nothing to attach to.
 	if _, ok := InsertBlock([]byte("# nothing\n"), BlockWAF); ok {
 		t.Error("a file with no server block cannot take the block")
+	}
+}
+
+// A disabled site's file answers "/" with the page and nothing else: no static
+// location, no PHP, no proxy include. The certificate challenge block is still
+// rendered by its own template, so renewals keep working.
+func TestDisabledSiteFileServesThePageOnly(t *testing.T) {
+	s := Site{
+		Domain: "a.test", Kind: KindStatic, Root: "/www/services/sites/a.test", HasPHP: true, Disabled: true,
+		ProxyRoutes: []ProxyRoute{{Path: "/api", Target: "http://127.0.0.1:3000", StripPrefix: true}},
+	}
+	b, err := testPaths.RenderSiteFile(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(b)
+	if !strings.Contains(out, "return 503 '"+DisabledPage+"';") {
+		t.Errorf("the page is not served:\n%s", out)
+	}
+	if n := strings.Count(out, "location / {"); n != 1 {
+		t.Errorf("location / appears %d times, want 1", n)
+	}
+	for _, bad := range []string{"try_files", "include ", "php", "fastcgi"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("a disabled site file contains %q:\n%s", bad, out)
+		}
+	}
+}
+
+func TestEnabledSiteFileIsUnchangedByTheDisabledFlag(t *testing.T) {
+	base := Site{Domain: "a.test", Kind: KindStatic, Root: "/www/services/sites/a.test"}
+	off, err := testPaths.RenderSiteFile(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(off), "return 503") {
+		t.Error("an enabled site serves the disabled page")
+	}
+	if !strings.Contains(string(off), "try_files $uri $uri/ =404;") {
+		t.Error("an enabled static site lost its location")
+	}
+}
+
+// The page text is the site's own when set, the built-in page when empty, and
+// anything nginx would misread is refused before a file is written.
+func TestDisabledPageTextIsPerSite(t *testing.T) {
+	custom := Site{Domain: "a.test", Kind: KindStatic, Root: "/www/services/sites/a.test", Disabled: true, DisabledPage: "<h1>Back soon</h1>"}
+	b, err := testPaths.RenderSiteFile(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "return 503 '<h1>Back soon</h1>';") {
+		t.Errorf("custom page not served:\n%s", b)
+	}
+	custom.DisabledPage = ""
+	b, err = testPaths.RenderSiteFile(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "return 503 '"+DisabledPage+"';") {
+		t.Error("an empty page text does not fall back to the built-in page")
+	}
+}
+
+func TestCheckDisabledPageRefusesWhatNginxWouldMisread(t *testing.T) {
+	ok := []string{"", "<p>Closed</p>", "<p class=\"x\">a	b</p>"}
+	for _, p := range ok {
+		if err := CheckDisabledPage(p); err != nil {
+			t.Errorf("CheckDisabledPage(%q) = %v, want nil", p, err)
+		}
+	}
+	bad := map[string]string{
+		"single quote": "it's closed",
+		"backslash":    "a\\b",
+		"dollar":       "cost $5",
+		"newline":      "line\nbreak",
+		"carriage":     "x\ry",
+		"too long":     strings.Repeat("a", MaxDisabledPage+1),
+	}
+	for name, p := range bad {
+		if err := CheckDisabledPage(p); err == nil {
+			t.Errorf("%s: CheckDisabledPage accepted %q", name, p)
+		}
 	}
 }

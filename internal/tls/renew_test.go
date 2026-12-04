@@ -16,12 +16,13 @@ const day = 24 * time.Hour
 // fakeIssuer behaves like *Issuer: on success it replaces the row with a fresh
 // 90-day certificate, on failure it touches nothing.
 type fakeIssuer struct {
-	r     *rig
-	mu    sync.Mutex
-	calls []string
-	err   map[string]error
-	block chan struct{}
-	panic bool
+	r        *rig
+	mu       sync.Mutex
+	calls    []string
+	keyTypes []string
+	err      map[string]error
+	block    chan struct{}
+	panic    bool
 }
 
 func (f *fakeIssuer) issue(ctx context.Context, domain, source, provider string, names []string) (Result, error) {
@@ -54,12 +55,20 @@ func (f *fakeIssuer) issue(ctx context.Context, domain, source, provider string,
 	return Result{Domain: domain, NotAfter: row.NotAfter}, nil
 }
 
-func (f *fakeIssuer) IssueHTTP01(ctx context.Context, domain string, names []string, _ string) (Result, error) {
+func (f *fakeIssuer) IssueHTTP01(ctx context.Context, domain string, names []string, keyType, _ string) (Result, error) {
+	f.recordKeyType(keyType)
 	return f.issue(ctx, domain, SourceHTTP01, "", names)
 }
 
-func (f *fakeIssuer) IssueDNS01(ctx context.Context, domain string, names []string, p, _ string) (Result, error) {
+func (f *fakeIssuer) IssueDNS01(ctx context.Context, domain string, names []string, keyType, p, _ string) (Result, error) {
+	f.recordKeyType(keyType)
 	return f.issue(ctx, domain, SourceDNS01, p, names)
+}
+
+func (f *fakeIssuer) recordKeyType(keyType string) {
+	f.mu.Lock()
+	f.keyTypes = append(f.keyTypes, keyType)
+	f.mu.Unlock()
 }
 
 func (f *fakeIssuer) callList() []string {
@@ -186,6 +195,39 @@ func TestRenewExpiredCertAndDNSProvider(t *testing.T) {
 	c, _ := rr.st.GetCert(context.Background(), "old.example.com")
 	if c.Provider != "cf" {
 		t.Fatalf("provider lost: %+v", c)
+	}
+}
+
+// A certificate whose key was chosen for it keeps that key on renewal; one that
+// took the setting takes the setting again, so a changed default re-keys it. An
+// upload's label is not an order's key type and is never passed to the issuer.
+func TestRenewResolvesTheKeyType(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		keyType  string
+		override string
+		want     string
+	}{
+		{"a size chosen for this certificate", KeyTypeRSA4096, KeyTypeRSA4096, KeyTypeRSA4096},
+		{"took the setting", KeyTypeEC256, "", ""},
+		{"an uploaded label", "ecdsa", "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rr := newRenewRig(t)
+			rr.put(t, "k.example.com", SourceHTTP01, 5*day)
+			cur, _ := rr.st.GetCert(context.Background(), "k.example.com")
+			cur.KeyType, cur.KeyTypeOverride = c.keyType, c.override
+			if err := rr.st.PutCert(context.Background(), cur); err != nil {
+				t.Fatal(err)
+			}
+			outs, _ := rr.rn.RunOnce(context.Background())
+			if outcomeOf(t, outs, "k.example.com").Result != OutcomeRenewed {
+				t.Fatalf("outs = %+v", outs)
+			}
+			if len(rr.iss.keyTypes) != 1 || rr.iss.keyTypes[0] != c.want {
+				t.Fatalf("issuer key types = %v, want [%q]", rr.iss.keyTypes, c.want)
+			}
+		})
 	}
 }
 

@@ -81,6 +81,7 @@ const cert = (over: Partial<CertView>): CertView => ({
   last_renewal_error: "",
   redirect_http: false,
   provider: "",
+  key_type: "ec256",
   ...over,
 })
 
@@ -147,7 +148,7 @@ describe("DashboardPage", () => {
     expect(screen.getByTestId("tile-Network")).toHaveTextContent("↓ 2.00 KiB/s")
     expect(screen.getByRole("meter", { name: "Disk use of /" })).toHaveAttribute("aria-valuenow", "91")
     expect(screen.getByTestId("tile-Disk")).toHaveTextContent("91%")
-    expect(screen.getByRole("region", { name: "Disk" })).toHaveTextContent("/ · 9.00 GiB free")
+    expect(screen.getByRole("region", { name: "Disk" })).toHaveTextContent("/, 9.00 GiB free")
     // No EventSource in jsdom: the page says it is polling rather than pretending to be live.
     expect(screen.getByText(/Refreshing every 5 seconds/)).toBeInTheDocument()
     expect(screen.getByRole("img", { name: /CPU use over the last 2 samples/ })).toBeInTheDocument()
@@ -261,7 +262,7 @@ describe("MetricTiles", () => {
     ]
     render(<MetricTiles latest={s} history={[s]} showDisks={false} />)
     expect(screen.getByTestId("tile-Disk")).toHaveTextContent("80%")
-    expect(screen.getByRole("region", { name: "Disk" })).toHaveTextContent("/srv · 20 B free")
+    expect(screen.getByRole("region", { name: "Disk" })).toHaveTextContent("/srv, 20 B free")
 
     s.disks = []
     render(<MetricTiles latest={s} history={[s]} showDisks={false} />)

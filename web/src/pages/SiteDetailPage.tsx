@@ -3,6 +3,7 @@ import { useId, useState } from "react"
 
 import { ApplyError } from "@/components/ApplyError"
 import { ConfigFilePanel } from "@/components/ConfigFilePanel"
+import { Icon, type IconName } from "@/components/ingot/icons"
 import { ProxyRouteEditor, routesFromDrafts, type RouteDraft } from "@/components/CreateSiteDialog"
 import { SiteControls } from "@/components/SiteControls"
 import { SiteMetrics } from "@/components/SiteMetrics"
@@ -22,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import { ApiError, type SiteDetail, type SiteRewrite } from "@/lib/api"
 import type { LogSource } from "@/lib/logs"
 import { cn, tablistKeyDown } from "@/lib/utils"
@@ -87,10 +89,15 @@ export function SiteDetailDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="h-[min(760px,90dvh)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[880px]">
-        <DialogHeader className="border-b px-4 py-3 pr-12">
+        <DialogHeader className="border-b border-fu-line px-4 py-3 pr-12">
           <DialogTitle className="flex flex-wrap items-center gap-2">
             <span>Site modification [{domain}]</span>
             {data && <Badge variant="secondary">{kindLabel(data.kind)}</Badge>}
+            {data?.php_version && <Badge variant="info">PHP {data.php_version}</Badge>}
+            {data && (data.proxy_routes ?? []).length > 0 && (
+              <Badge variant="info">{(data.proxy_routes ?? []).length} proxy route{(data.proxy_routes ?? []).length === 1 ? "" : "s"}</Badge>
+            )}
+            {data?.site_file_missing && <Badge variant="warning">Site file missing</Badge>}
           </DialogTitle>
           <DialogDescription>
             {data ? `Added ${new Date(data.created_at).toLocaleString()}` : "Loading the site…"}
@@ -116,6 +123,19 @@ export function siteSectionList(php: boolean): { id: SiteSection; label: string 
     { id: "logs", label: "Logs" },
     { id: "delete", label: "Reset or delete" },
   ]
+}
+
+const SECTION_ICONS: Record<SiteSection, IconName> = {
+  domains: "globe",
+  proxy: "arrow-up-right",
+  config: "code",
+  ssl: "lock",
+  waf: "shield",
+  php: "cpu",
+  rewrite: "sliders",
+  metrics: "chart-capsule",
+  logs: "file",
+  delete: "trash",
 }
 
 /** One section of a site's menu, for a site already loaded. */
@@ -211,7 +231,7 @@ export function SiteDetailBody({
     <div className="grid min-h-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:grid-rows-1">
       <nav
         aria-label="Site sections"
-        className="bg-muted/30 flex gap-1 overflow-x-auto border-b p-2 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0"
+        className="bg-fu-sunken flex gap-1 overflow-x-auto border-b border-fu-line p-2 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0"
       >
         {siteSectionList(data.php_version !== null).map((s) => (
           <button
@@ -220,20 +240,95 @@ export function SiteDetailBody({
             aria-current={section === s.id ? "page" : undefined}
             onClick={() => setSection(s.id)}
             className={cn(
-              "focus-visible:ring-ring rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
+              "focus-visible:ring-ring flex items-center gap-2.5 rounded-fu-sm px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
               section === s.id
-                ? "bg-accent text-foreground font-medium"
-                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                ? "bg-fu-surface text-fu-ink font-medium shadow-fu-card"
+                : "text-fu-muted hover:bg-fu-hover hover:text-fu-ink",
             )}
           >
+            <Icon name={SECTION_ICONS[s.id]} size={16} />
             {s.label}
           </button>
         ))}
       </nav>
-      <div className="min-h-0 overflow-y-auto p-4">
+      <div className="bg-fu-surface min-h-0 overflow-y-auto p-4">
         <SiteSectionContent detail={data} section={section} onGone={onGone} wafPrefill={wafPrefill} />
       </div>
     </div>
+  )
+}
+
+/**
+ * Turns the "site is disabled" page on or off, and edits its HTML. Off means the
+ * site serves its content; on means every visitor gets the page with a 503. The
+ * files and routes stay as they are either way, so enabling the site brings it
+ * back unchanged.
+ */
+function DisabledPageControl({ detail }: { detail: SiteDetail }) {
+  const id = useId()
+  const update = useUpdateSite(detail.domain)
+  const disabled = detail.disabled === true
+  const saved = detail.disabled_page ?? ""
+  const [page, setPage] = useState(saved)
+  const changed = page !== saved
+  return (
+    <section aria-labelledby={`${id}-status`} className="flex flex-col gap-3">
+      <h3 id={`${id}-status`} className="text-sm font-semibold">
+        Site status
+      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm">
+          {disabled ? "Disabled. Visitors see the page below." : "Enabled. Visitors reach the site."}
+        </p>
+        <Button
+          variant="outline"
+          disabled={update.isPending}
+          onClick={() => update.mutate({ disabled: !disabled })}
+        >
+          {disabled ? "Enable site" : "Disable site"}
+        </Button>
+      </div>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          // The page is one line in the site file: a line break becomes a space.
+          update.mutate({ disabled_page: page.replace(/\s*\n\s*/g, " ").trim() })
+        }}
+      >
+        <Label htmlFor={`${id}-page`}>Disabled page HTML</Label>
+        <Textarea
+          id={`${id}-page`}
+          value={page}
+          onChange={(e) => setPage(e.target.value)}
+          rows={4}
+          spellCheck={false}
+          placeholder="Leave empty to use the built-in page."
+          aria-describedby={`${id}-page-help`}
+        />
+        <p id={`${id}-page-help`} className="text-muted-foreground text-xs">
+          Served with a 503 at every address of the site while it is disabled. Line breaks become spaces.
+          No single quotes, backslashes or dollar signs.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="outline" disabled={update.isPending || !changed}>
+            Save page
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={update.isPending || saved === ""}
+            onClick={() => {
+              setPage("")
+              update.mutate({ disabled_page: "" })
+            }}
+          >
+            Use the built-in page
+          </Button>
+        </div>
+      </form>
+      <ApplyError error={update.error} fallback="The change could not be saved." />
+    </section>
   )
 }
 
@@ -242,8 +337,8 @@ function Overview({ detail }: { detail: SiteDetail }) {
   const routes = detail.proxy_routes ?? []
 
   return (
-    <div className="flex flex-col gap-8">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-fu-lg border border-fu-line bg-fu-sunken p-4 text-sm">
         {detail.root && (
           <>
             <dt className="text-muted-foreground">Folder</dt>
@@ -279,6 +374,8 @@ function Overview({ detail }: { detail: SiteDetail }) {
         <dt className="text-muted-foreground">Created</dt>
         <dd>{new Date(detail.created_at).toLocaleString()}</dd>
       </dl>
+
+      <DisabledPageControl key={detail.disabled_page ?? ""} detail={detail} />
 
       {/* Keyed on the saved values so the inputs follow a save or a reload. */}
       <SiteControls
@@ -390,7 +487,7 @@ function DangerZone({ detail, onGone }: { detail: SiteDetail; onGone: () => void
   }
 
   return (
-    <section aria-labelledby="danger-heading" className="flex flex-col gap-3">
+    <section aria-labelledby="danger-heading" className="flex flex-col gap-3 rounded-fu-lg border border-fu-negative-soft p-4">
       <h3 id="danger-heading" className="text-sm font-semibold">
         Reset or remove
       </h3>
@@ -572,7 +669,7 @@ function ConfigTab({
       tabIndex={active ? 0 : -1}
       onClick={onClick}
       className={cn(
-        "focus-visible:ring-ring rounded-md px-2.5 py-1.5 text-xs outline-none focus-visible:ring-2",
+        "focus-visible:ring-ring rounded-fu-xs px-2.5 py-1.5 text-xs outline-none focus-visible:ring-2",
         active
           ? "bg-accent text-foreground font-medium"
           : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",

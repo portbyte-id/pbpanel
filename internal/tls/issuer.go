@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -36,6 +38,77 @@ var (
 	ErrNoDirectory = errors.New("tls: no ACME directory is configured")
 )
 
+// Private key types a certificate may be made with, the values of the
+// tls.acme.key_type setting. The algorithm and the size are one value, so an
+// operator who wants RSA 4096 asks for it by name instead of by two settings.
+const (
+	KeyTypeEC256   = "ec256"
+	KeyTypeEC384   = "ec384"
+	KeyTypeEC521   = "ec521"
+	KeyTypeRSA2048 = "rsa2048"
+	KeyTypeRSA4096 = "rsa4096"
+)
+
+// DefaultKeyType is ECDSA P-256: the smallest key every CA and browser accepts,
+// and the cheapest to serve, because an EC handshake signs with a 256-bit key
+// instead of a 2048-bit one. Every certificate the panel issued before the
+// setting existed was made with it, so an unset value means it too.
+const DefaultKeyType = KeyTypeEC256
+
+// CheckKeyType reports why an order may not use keyType. Empty is the default.
+func CheckKeyType(keyType string) error {
+	switch keyType {
+	case "", KeyTypeEC256, KeyTypeEC384, KeyTypeEC521, KeyTypeRSA2048, KeyTypeRSA4096:
+		return nil
+	}
+	return fmt.Errorf("%w: key type %q, want ec256, ec384, ec521, rsa2048 or rsa4096", ErrInvalid, keyType)
+}
+
+// generateKey makes the private key for an order. It does not go through
+// certcrypto.GeneratePrivateKey: lego has no P-521 type, and generating the key
+// here keeps one code path for every type the panel offers. A value this
+// package does not know is the default rather than an error: a setting damaged
+// by hand must not stop a renewal from going out.
+func generateKey(keyType string) (crypto.Signer, error) {
+	switch keyType {
+	case KeyTypeEC384:
+		return ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	case KeyTypeEC521:
+		return ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	case KeyTypeRSA2048:
+		return rsa.GenerateKey(rand.Reader, 2048)
+	case KeyTypeRSA4096:
+		return rsa.GenerateKey(rand.Reader, 4096)
+	default:
+		return ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	}
+}
+
+// keyTypeOf names the key behind a certificate in the same vocabulary as the
+// setting, so the row says what is on disk rather than what was asked for. A key
+// the panel offers no order for (Ed25519) keeps its own label instead of a
+// wrong one.
+func keyTypeOf(pub crypto.PublicKey) string {
+	switch k := pub.(type) {
+	case *ecdsa.PublicKey:
+		switch k.Curve {
+		case elliptic.P384():
+			return KeyTypeEC384
+		case elliptic.P521():
+			return KeyTypeEC521
+		}
+		return KeyTypeEC256
+	case *rsa.PublicKey:
+		if k.N.BitLen() > 2048 {
+			return KeyTypeRSA4096
+		}
+		return KeyTypeRSA2048
+	case ed25519.PublicKey:
+		return "ed25519"
+	}
+	return DefaultKeyType
+}
+
 // IssuerOptions configures an Issuer.
 type IssuerOptions struct {
 	Store *Store
@@ -52,6 +125,12 @@ type IssuerOptions struct {
 	// Email returns the default ACME contact, used when an order names none
 	// (renewals and the panel's own certificate). nil means no default.
 	Email func() string
+	// KeyType returns the private key new certificates are made with, one of
+	// the KeyType constants. It is a function so a change of the
+	// tls.acme.key_type setting applies to the next order, renewals included,
+	// without a restart. nil, or a value this package does not know, means
+	// DefaultKeyType.
+	KeyType func() string
 	// HTTPClient talks to the CA. nil means a client with a two-minute timeout.
 	// Tests and Pebble inject one that trusts a private CA.
 	HTTPClient *http.Client
@@ -79,6 +158,11 @@ type Result struct {
 	NotAfter  time.Time
 	Issuer    string
 	Serial    string
+	// KeyType is the private key the certificate was made with.
+	KeyType string
+	// KeyTypeOverride is the key the order named for this certificate; empty
+	// means it took the tls.acme.key_type setting.
+	KeyTypeOverride string
 	// Directory is the CA directory the certificate came from.
 	Directory string
 }
@@ -91,6 +175,7 @@ type Issuer struct {
 	directory   func() string
 	eab         func() (string, string)
 	defEmail    func() string
+	keyType     func() string
 	hc          *http.Client
 	probeClient *http.Client
 	providers   func(string, []byte) (DNSProvider, error)
@@ -108,7 +193,8 @@ func NewIssuer(o IssuerOptions) (*Issuer, error) {
 		return nil, errors.New("tls: Store, Root and Directory are required")
 	}
 	i := &Issuer{
-		st: o.Store, root: o.Root, directory: o.Directory, eab: o.EAB, defEmail: o.Email, hc: o.HTTPClient,
+		st: o.Store, root: o.Root, directory: o.Directory, eab: o.EAB, defEmail: o.Email,
+		keyType: o.KeyType, hc: o.HTTPClient,
 		probeClient: o.ProbeClient, providers: o.Providers, skipDNS: o.SkipDNSPropagationCheck, now: o.Now,
 	}
 	if i.hc == nil {
@@ -154,7 +240,8 @@ func (t ctxTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // IssueHTTP01 orders a certificate for names, proving control by serving tokens
 // from the ACME webroot. domain is the site the certificate is stored under.
-func (i *Issuer) IssueHTTP01(ctx context.Context, domain string, names []string, email string) (Result, error) {
+// keyType overrides the tls.acme.key_type setting for this order; empty uses it.
+func (i *Issuer) IssueHTTP01(ctx context.Context, domain string, names []string, keyType, email string) (Result, error) {
 	names, err := checkNames(domain, names, false)
 	if err != nil {
 		return Result{}, err
@@ -180,14 +267,15 @@ func (i *Issuer) IssueHTTP01(ctx context.Context, domain string, names []string,
 		}
 		provider = wp
 	}
-	return i.issue(ctx, domain, names, email, SourceHTTP01, "", profileFor(names), func(c *lego.Client) error {
+	return i.issue(ctx, domain, names, keyType, email, SourceHTTP01, "", profileFor(names), func(c *lego.Client) error {
 		return c.Challenge.SetHTTP01Provider(provider)
 	})
 }
 
 // IssueDNS01 orders a certificate for names, proving control with TXT records
 // published through the stored provider providerName. Wildcard names are allowed.
-func (i *Issuer) IssueDNS01(ctx context.Context, domain string, names []string, providerName, email string) (Result, error) {
+// keyType overrides the tls.acme.key_type setting for this order; empty uses it.
+func (i *Issuer) IssueDNS01(ctx context.Context, domain string, names []string, keyType, providerName, email string) (Result, error) {
 	names, err := checkNames(domain, names, true)
 	if err != nil {
 		return Result{}, err
@@ -203,7 +291,7 @@ func (i *Issuer) IssueDNS01(ctx context.Context, domain string, names []string, 
 	if err != nil {
 		return Result{}, fmt.Errorf("tls: DNS provider %s: %w", providerName, err)
 	}
-	return i.issue(ctx, domain, names, email, SourceDNS01, providerName, "", func(c *lego.Client) error {
+	return i.issue(ctx, domain, names, keyType, email, SourceDNS01, providerName, "", func(c *lego.Client) error {
 		var opts []dns01.ChallengeOption
 		if i.skipDNS {
 			opts = append(opts, dns01.WrapPreCheck(func(string, string, string, dns01.PreCheckFunc) (bool, error) {
@@ -243,7 +331,7 @@ func checkNames(domain string, names []string, wildcards bool) ([]string, error)
 }
 
 // issue is the shared tail of both challenges: account, order, persist.
-func (i *Issuer) issue(ctx context.Context, domain string, names []string, email, source, provider, profile string,
+func (i *Issuer) issue(ctx context.Context, domain string, names []string, keyType, email, source, provider, profile string,
 	setSolver func(*lego.Client) error) (Result, error) {
 	dir := strings.TrimSpace(i.directory())
 	if dir == "" {
@@ -251,6 +339,22 @@ func (i *Issuer) issue(ctx context.Context, domain string, names []string, email
 	}
 	if email != "" && !strings.Contains(email, "@") {
 		return Result{}, fmt.Errorf("%w: contact email %q", ErrInvalid, email)
+	}
+	// The order's own choice wins; otherwise the setting, read now so a change
+	// reaches the next order without a restart. The choice is recorded either
+	// way, so a renewal knows whether to keep this key or take the setting again.
+	override := strings.TrimSpace(keyType)
+	if override == "" && i.keyType != nil {
+		keyType = strings.TrimSpace(i.keyType())
+	}
+	if keyType == "" {
+		keyType = DefaultKeyType
+	}
+	if err := CheckKeyType(keyType); err != nil {
+		return Result{}, err
+	}
+	if CheckKeyType(override) != nil {
+		override = ""
 	}
 	client, err := i.client(ctx, dir, email)
 	if err != nil {
@@ -261,7 +365,7 @@ func (i *Issuer) issue(ctx context.Context, domain string, names []string, email
 	}
 	// A fresh key per order, not the previous one: renewal is the moment to
 	// retire a key that may have been exposed.
-	certKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	certKey, err := generateKey(keyType)
 	if err != nil {
 		return Result{}, fmt.Errorf("tls: generate certificate key: %w", err)
 	}
@@ -328,7 +432,7 @@ func (i *Issuer) issue(ctx context.Context, domain string, names []string, email
 		NotBefore: leaf.NotBefore, NotAfter: leaf.NotAfter,
 		Issuer: leaf.Issuer.String(), Serial: leaf.SerialNumber.Text(16),
 		LastRenewalAt: now, LastRenewalResult: RenewalOK, RedirectHTTP: redirect,
-		Provider: provider,
+		Provider: provider, KeyType: keyTypeOf(certKey.Public()), KeyTypeOverride: override,
 	}
 	if err := i.st.PutCert(ctx, row); err != nil {
 		return Result{}, err
@@ -336,7 +440,7 @@ func (i *Issuer) issue(ctx context.Context, domain string, names []string, email
 	return Result{
 		Domain: domain, Source: source, Names: names,
 		NotBefore: row.NotBefore, NotAfter: row.NotAfter, Issuer: row.Issuer, Serial: row.Serial,
-		Directory: dir,
+		KeyType: row.KeyType, KeyTypeOverride: row.KeyTypeOverride, Directory: dir,
 	}, nil
 }
 

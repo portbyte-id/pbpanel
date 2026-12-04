@@ -88,7 +88,7 @@ group:
 | PHP | `php.versions` |
 | Sites | `sites.web_roots` |
 | Files | `fm.editor.max_bytes`, `fm.upload.chunk_max_bytes`, `fm.upload.sweep_age`, `fm.trash.max_bytes`, `fm.trash.retention_days`, `fm.archive.max_bytes`, `fm.archive.max_entries` |
-| TLS | `tls.acme.directory`, `tls.acme.email`, `tls.acme.eab_kid`, `tls.acme.eab_hmac_key`, `tls.renew.days_before`, `tls.panel.auto_ip` |
+| TLS | `tls.acme.directory`, `tls.acme.email`, `tls.acme.eab_kid`, `tls.acme.eab_hmac_key`, `tls.acme.key_type`, `tls.renew.days_before`, `tls.panel.auto_ip` |
 | Firewall | `waf.turnstile.site_key`, `waf.turnstile.secret` |
 | Cron | `cron.allow_shell` |
 | Logs | `logs.rotate.max_bytes`, `logs.rotate.max_age`, `logs.rotate.keep`, `logs.rotate.retain_age` |

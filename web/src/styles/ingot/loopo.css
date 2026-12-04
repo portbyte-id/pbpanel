@@ -1,0 +1,91 @@
+/* Loopo — Ingot UI tokens (light mode only). Source: ingotui MCP `get_tokens`, system "loopo". */
+:root,
+[data-system="loopo"] {
+  --fu-font: var(--font-geist-sans, "Geist"), ui-sans-serif, system-ui, sans-serif;
+  --fu-font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, monospace;
+  --fu-page: #f5f5f5;
+  --fu-surface: #ffffff;
+  --fu-raised: #fefefe;
+  --fu-sunken: #fafafa;
+  --fu-hover: #f4f4f5;
+  --fu-line: #ececec;
+  --fu-line-strong: #e1e1e1;
+  --fu-ink: #202020;
+  --fu-body: #2d2d2d;
+  /* Text tones are 4.5:1+ on the page tone (#f5f5f5) and on white. faint is for labels, not decoration. */
+  --fu-muted: #5f5f5f;
+  --fu-faint: #707070;
+  --fu-accent: #fd4b23;
+  --fu-accent-soft: #fff1ed;
+  --fu-accent-ink: #ffffff;
+  /* Text on a solid fill (gradient buttons, the brand tile). */
+  --fu-on-solid: #ffffff;
+  --fu-accent-grad: linear-gradient(180deg, #fd6a48 0%, #fd4b23 100%);
+  --fu-series-2: #4d98fe;
+  --fu-series-3: #ff72ab;
+  --fu-series-4: #f3c83d;
+  --fu-positive: #18b170;
+  --fu-positive-soft: #ebf8f2;
+  --fu-negative: #e5484d;
+  --fu-negative-soft: #fdeeee;
+  --fu-warning: #d99a06;
+  --fu-warning-soft: #fdf6e3;
+  /* Text tones: pass WCAG AA (4.5:1+) on their soft backgrounds and on white. Fills keep the bright tones. */
+  --fu-positive-text: #0f7d4f;
+  --fu-negative-text: #c4282e;
+  --fu-warning-text: #8a6000;
+  --fu-accent-text: #c2361a;
+  --fu-primary-grad: linear-gradient(180deg, #838383 0%, #2d2d2d 100%);
+  --fu-radius-xs: 6px;
+  --fu-radius-sm: 8px;
+  --fu-radius-md: 10px;
+  --fu-radius-lg: 14px;
+  --fu-radius-xl: 22px;
+  --fu-shadow-card: 0 1px 4px rgb(0 0 0 / 0.05);
+  --fu-shadow-overlay: 0 16px 32px -12px rgb(13 13 18 / 0.12), 0 1px 2px rgb(13 13 18 / 0.05);
+  --fu-shadow-button: 0 9px 8px rgb(0 0 0 / 0.04), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/*
+ * Dark mode. Loopo ships light only; these values are the panel's own dark
+ * palette (warm charcoal, orange accent) expressed as the same token names, so
+ * Ingot components and the semantic names stay in step. Set by `applyTheme`
+ * on <html>.
+ */
+.dark {
+  color-scheme: dark;
+  /* Cool graphite, not brown: hue 265 at almost no chroma, so the neutrals read as
+     neutral and the orange accent is the only warm colour. Elevation is a visible
+     lightness step: page < sunken < surface < raised. */
+  --fu-page: oklch(0.155 0.006 265);
+  --fu-surface: oklch(0.205 0.007 265);
+  --fu-raised: oklch(0.24 0.008 265);
+  --fu-sunken: oklch(0.175 0.006 265);
+  --fu-hover: oklch(0.265 0.009 265);
+  --fu-line: oklch(1 0 0 / 9%);
+  --fu-line-strong: oklch(1 0 0 / 16%);
+  --fu-ink: oklch(0.965 0.004 265);
+  --fu-body: oklch(0.88 0.006 265);
+  --fu-muted: oklch(0.75 0.008 265);
+  --fu-faint: oklch(0.68 0.008 265);
+  --fu-accent: oklch(0.74 0.16 52);
+  --fu-accent-soft: oklch(0.3 0.05 52);
+  --fu-accent-ink: oklch(0.18 0.02 52);
+  --fu-on-solid: oklch(0.985 0 0);
+  --fu-accent-grad: linear-gradient(180deg, oklch(0.8 0.14 56) 0%, oklch(0.74 0.16 52) 100%);
+  --fu-series-2: oklch(0.76 0.12 250);
+  --fu-positive: oklch(0.76 0.14 155);
+  --fu-positive-soft: oklch(0.28 0.05 155);
+  --fu-negative: oklch(0.72 0.17 25);
+  --fu-negative-soft: oklch(0.29 0.06 25);
+  --fu-warning: oklch(0.82 0.14 82);
+  --fu-warning-soft: oklch(0.3 0.05 82);
+  --fu-positive-text: oklch(0.84 0.13 155);
+  --fu-negative-text: oklch(0.82 0.14 25);
+  --fu-warning-text: oklch(0.87 0.12 84);
+  --fu-accent-text: oklch(0.82 0.14 52);
+  --fu-primary-grad: linear-gradient(180deg, oklch(0.4 0.008 265) 0%, oklch(0.31 0.008 265) 100%);
+  --fu-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.02);
+  --fu-shadow-overlay: 0 20px 40px -14px rgb(0 0 0 / 0.6), 0 1px 2px rgb(0 0 0 / 0.35);
+  --fu-shadow-button: 0 6px 12px rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.07);
+}

@@ -1,6 +1,6 @@
-import { Pause, Play } from "lucide-react"
 import { useEffect, useId, useMemo, useState } from "react"
 
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { ErrorState } from "@/components/ErrorState"
 import { Sparkline } from "@/components/Sparkline"
 import { TrafficChart } from "@/components/TrafficChart"
@@ -216,15 +216,7 @@ function Stat({
 }
 
 /** The totals of the period, and whether the sites in view are protected. */
-function SecurityCard({
-  data,
-  events,
-  sites,
-}: {
-  data: TrafficSummary
-  events: WafEventSummary | undefined
-  sites: WafOverviewSite[]
-}) {
+function SecurityCard({ data, sites }: { data: TrafficSummary; sites: WafOverviewSite[] }) {
   const t = data.totals
   const errors = t.s4xx + t.s5xx
   const p = posture(sites)
@@ -238,26 +230,11 @@ function SecurityCard({
   return (
     <Panel title="Security overview" aside={<Badge variant={pill.variant}>{pill.text}</Badge>}>
       <dl className="grid grid-cols-2 gap-3">
-        <Stat label="Requests" value={compactCount(t.requests)} hint={formatBytes(t.bytes)} />
-        <Stat
-          label="Malicious requests"
-          value={compactCount(t.waf_events)}
-          hint={t.requests > 0 ? `${percent(t.waf_events, t.requests)} of requests` : undefined}
-          tone={t.waf_events > 0 ? "destructive" : undefined}
-        />
-      </dl>
-      <dl className="border-border grid grid-cols-3 gap-3 border-t pt-3">
         <Stat
           small
           label="Error rate"
           value={percent(errors, t.requests)}
-          hint={`${t.s4xx.toLocaleString()} 4xx · ${t.s5xx.toLocaleString()} 5xx`}
-        />
-        <Stat
-          small
-          label="Blocked by firewall"
-          value={events ? compactCount(events.by_action.blocked) : "—"}
-          hint={events ? `${events.by_action.detected.toLocaleString()} detected only` : undefined}
+          hint={`${t.s4xx.toLocaleString()} 4xx, ${t.s5xx.toLocaleString()} 5xx`}
         />
         <Stat small label="Average latency" value={`${Math.round(t.avg_ms)} ms`} hint={`slowest ${Math.round(t.max_ms)} ms`} />
       </dl>
@@ -285,7 +262,7 @@ function RealtimeCard({ data, range }: { data: TrafficSummary; range: TrafficRan
   const last = series[series.length - 1]
   const window = RANGES.find((r) => r.value === range)?.label ?? ""
   return (
-    <Panel title="Real-time operation" aside={`${window} · ${step}-second granularity`}>
+    <Panel title="Real-time operation" aside={`${window}, ${step}-second granularity`}>
       <Metric
         label="Requests per second"
         value={data.rps_now.toFixed(1)}
@@ -326,11 +303,32 @@ function Overview({
   onPickSite: (domain: string) => void
 }) {
   const inView = site === "" ? Array.from(modes.values()) : [modes.get(site)].filter((m): m is WafOverviewSite => !!m)
+  const t = data.totals
   return (
     <div className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <KpiCard
+          label="Requests"
+          icon="activity"
+          value={compactCount(t.requests)}
+          series={data.series.map((p) => p.requests)}
+        />
+        <KpiCard
+          label="Malicious requests"
+          icon="shield"
+          value={compactCount(t.waf_events)}
+          tone={t.waf_events > 0 ? "negative" : "neutral"}
+        />
+        <KpiCard
+          label="Blocked by firewall"
+          icon="alert"
+          value={events ? compactCount(events.by_action.blocked) : "—"}
+          tone={events && events.by_action.blocked > 0 ? "negative" : "neutral"}
+        />
+      </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <SecurityCard data={data} events={events} sites={inView} />
+          <SecurityCard data={data} sites={inView} />
           <RealtimeCard data={data} range={range} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
@@ -416,7 +414,7 @@ function SitesTable({
       {matching.length === 0 ? (
         <p className="text-muted-foreground text-sm">No site matches the filters.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">Traffic per site</caption>
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -463,8 +461,8 @@ function SitesTable({
                       {m ? (
                         <Badge variant={m.mode === "block" ? "success" : m.mode === "detect" ? "info" : "destructive"}>
                           {MODE_LABEL[m.mode as WafMode]}
-                          {m.mode !== "off" && e === "modsecurity" && ` · level ${m.paranoia}`}
-                          {m.mode !== "off" && e === "open-appsec" && ` · ${OPENAPPSEC_MODE_LABEL[m.mode as WafMode]}`}
+                          {m.mode !== "off" && e === "modsecurity" && `, level ${m.paranoia}`}
+                          {m.mode !== "off" && e === "open-appsec" && `, ${OPENAPPSEC_MODE_LABEL[m.mode as WafMode]}`}
                         </Badge>
                       ) : (
                         <span className="text-muted-foreground">—</span>
@@ -500,9 +498,9 @@ function TopLists({
   showCountries: boolean
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {showCountries && <CountriesTable range={range} />}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <TopTable
           title="Top client IPs"
           head={["IP", "Requests", "Errors", "Sent"]}
@@ -557,7 +555,7 @@ function TopTable({
           {matching.length === 0 ? (
             <p className="text-muted-foreground text-sm">No rows match the filters.</p>
           ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">{title}</caption>
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -690,7 +688,6 @@ export function RequestFeed({ site }: { site: string }) {
           />
         </div>
         <Button type="button" variant="outline" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
-          {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
           {paused ? "Resume" : "Pause"}
         </Button>
       </div>
@@ -702,11 +699,11 @@ export function RequestFeed({ site }: { site: string }) {
           onRetry={() => void query.refetch()}
         />
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm" role="status">
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm" role="status">
           {query.isPending ? "Loading requests…" : "No requests match yet. New ones appear here as they arrive."}
         </p>
       ) : (
-        <div className="max-h-[32rem] overflow-auto rounded-lg border">
+        <div className="max-h-[32rem] overflow-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">Most recent requests, newest first</caption>
             <thead className="bg-muted text-muted-foreground sticky top-0 text-left text-xs">

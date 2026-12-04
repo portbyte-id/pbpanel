@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/ingot/loopo.css";
+@import "./styles/ingot/theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -53,7 +55,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--fu-font);
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   /* Sizing scale at a 16px root: spacing steps are 0.275rem (default 0.25rem, 4.4px) and text runs 15px (xs) to 16px (body). Panel layout widths and breakpoints are scaled to match. */
   --spacing: 0.275rem;
@@ -75,38 +77,40 @@
 }
 
 /*
- * Orange theme. Light uses a deep orange for controls (white text on it passes
- * AA); dark is "orange-dark": a warm charcoal surface with a brighter orange
- * for controls, so the accent stays readable on it.
+ * Ingot UI, Loopo system. The semantic names below point at the --fu-* tokens
+ * in styles/ingot/loopo.css, so every existing `bg-card`, `text-muted-foreground`
+ * or `border-border` class picks up the system without per-file edits.
+ * Graphite is the default control colour; the orange accent marks focus and
+ * brand moments.
  */
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.985 0.005 75);
-  --foreground: oklch(0.22 0.02 50);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.02 50);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.02 50);
-  --primary: oklch(0.553 0.195 38.4);
-  --primary-foreground: oklch(0.985 0.005 75);
-  --secondary: oklch(0.957 0.01 70);
-  --secondary-foreground: oklch(0.28 0.03 50);
-  --muted: oklch(0.957 0.01 70);
-  --muted-foreground: oklch(0.47 0.02 55);
-  --accent: oklch(0.945 0.03 60);
-  --accent-foreground: oklch(0.3 0.06 40);
-  --destructive: oklch(0.52 0.21 27);
-  --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.52 0.13 152);
-  --warning: oklch(0.5 0.13 70);
-  --info: oklch(0.5 0.15 245);
-  --border: oklch(0.91 0.01 70);
-  --input: oklch(0.88 0.012 70);
-  --ring: oklch(0.66 0.18 45);
-  --sidebar: oklch(0.973 0.008 70);
-  --sidebar-foreground: oklch(0.32 0.03 50);
-  --sidebar-accent: oklch(0.93 0.035 55);
-  --sidebar-border: oklch(0.9 0.01 70);
+  --radius: 0.625rem;
+  --background: var(--fu-page);
+  --foreground: var(--fu-ink);
+  --card: var(--fu-surface);
+  --card-foreground: var(--fu-ink);
+  --popover: var(--fu-surface);
+  --popover-foreground: var(--fu-ink);
+  --primary: var(--fu-body);
+  --primary-foreground: var(--fu-accent-ink);
+  --secondary: var(--fu-hover);
+  --secondary-foreground: var(--fu-ink);
+  --muted: var(--fu-sunken);
+  --muted-foreground: var(--fu-muted);
+  --accent: var(--fu-hover);
+  --accent-foreground: var(--fu-ink);
+  --destructive: var(--fu-negative);
+  --destructive-foreground: var(--fu-accent-ink);
+  --success: var(--fu-positive-text);
+  --warning: var(--fu-warning-text);
+  --info: var(--fu-series-2);
+  --border: var(--fu-line);
+  --input: var(--fu-line-strong);
+  --ring: var(--fu-accent);
+  --sidebar: var(--fu-page);
+  --sidebar-foreground: var(--fu-body);
+  --sidebar-accent: var(--fu-surface);
+  --sidebar-border: var(--fu-line);
   /* Syntax colours for the code editors; see `.code-light` below. */
   --code-keyword: oklch(0.5 0.2 305);
   --code-string: oklch(0.5 0.13 150);
@@ -119,34 +123,11 @@
   --code-invalid: oklch(0.52 0.21 27);
 }
 
+/* Semantic names come from the --fu-* tokens; their dark values live in styles/ingot/loopo.css. */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.18 0.012 50);
-  --foreground: oklch(0.955 0.01 75);
-  --card: oklch(0.225 0.014 50);
-  --card-foreground: oklch(0.955 0.01 75);
-  --popover: oklch(0.245 0.016 50);
-  --popover-foreground: oklch(0.955 0.01 75);
-  --primary: oklch(0.75 0.165 52);
   --primary-foreground: oklch(0.2 0.03 45);
-  --secondary: oklch(0.275 0.016 50);
-  --secondary-foreground: oklch(0.955 0.01 75);
-  --muted: oklch(0.275 0.016 50);
-  --muted-foreground: oklch(0.72 0.025 65);
-  --accent: oklch(0.32 0.04 50);
-  --accent-foreground: oklch(0.97 0.01 75);
-  --destructive: oklch(0.7 0.18 22);
   --destructive-foreground: oklch(0.16 0.02 22);
-  --success: oklch(0.74 0.14 152);
-  --warning: oklch(0.8 0.14 78);
-  --info: oklch(0.76 0.12 245);
-  --border: oklch(0.95 0.02 60 / 10%);
-  --input: oklch(0.95 0.02 60 / 15%);
-  --ring: oklch(0.72 0.16 52);
-  --sidebar: oklch(0.2 0.013 50);
-  --sidebar-foreground: oklch(0.88 0.015 70);
-  --sidebar-accent: oklch(0.3 0.035 50);
-  --sidebar-border: oklch(0.95 0.02 60 / 8%);
   --code-keyword: oklch(0.8 0.13 305);
   --code-string: oklch(0.82 0.13 150);
   --code-number: oklch(0.8 0.15 60);

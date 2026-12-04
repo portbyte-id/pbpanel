@@ -168,14 +168,17 @@ describe("folder picker dialog", () => {
     await waitFor(() => expect(picker()).not.toBeInTheDocument())
     expect(screen.getByLabelText("Folder")).toHaveValue(`${BLOG}/public`)
 
-    await user.type(screen.getByLabelText("Domain"), "a.test")
+    await user.type(screen.getByLabelText("Domains"), "a.test")
     await user.click(screen.getByRole("button", { name: "Create site" }))
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "a.test",
-      aliases: [],
-      kind: "static",
-      root: `${BLOG}/public`,
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        domain: "a.test",
+        aliases: [],
+        kind: "static",
+        root: `${BLOG}/public`,
+      },
+      { autoSSL: false },
+    )
   })
 
   it("goes up a level, and cannot go above the sites root", async () => {
@@ -261,7 +264,7 @@ describe("folder picker dialog", () => {
     const user = userEvent.setup()
     const onSubmit = renderForm()
 
-    await user.type(screen.getByLabelText("Domain"), "a.test")
+    await user.type(screen.getByLabelText("Domains"), "a.test")
     await user.click(screen.getByRole("button", { name: "Browse…" }))
     await user.click(await screen.findByRole("button", { name: /blog/ }))
     await user.click(screen.getByRole("button", { name: "Up one folder" }))

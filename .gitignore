@@ -34,3 +34,5 @@ desktop.ini
 /.env
 /.env.*
 *.log
+
+.mcp.json

@@ -161,6 +161,10 @@ export interface Site {
   php_pool?: string
   /** A PHP site's URL-rewrite preset: "" (generic default), "laravel", "wordpress". */
   rewrite?: SiteRewrite
+  /** The "site is disabled" page answers "/" instead of the site. Off by default. */
+  disabled?: boolean
+  /** The disabled page's HTML. Empty means the built-in page. */
+  disabled_page?: string
   created_at: string
 }
 
@@ -199,6 +203,8 @@ export interface CreateSiteInput {
   phpinfo?: boolean
   /** A PHP site's rewrite preset. Needs `php_version`. */
   rewrite?: SiteRewrite
+  /** Start the site with the "site is disabled" page. Off by default. */
+  disabled?: boolean
 }
 
 export type PHPState = "absent" | "pulling" | "ready" | "failed"
@@ -328,6 +334,8 @@ export interface CertView {
   last_renewal_error: string
   redirect_http: boolean
   provider: string
+  /** The key on disk: ec256/ec384/rsa2048/rsa4096 when issued, rsa/ecdsa/ed25519 when uploaded. */
+  key_type: string
 }
 
 export interface TLSWarning {
@@ -343,11 +351,19 @@ export interface UploadCertInput {
 
 export type IssueMethod = "http01" | "dns01"
 
+/**
+ * The private key an order is certified with. "setting" is the
+ * tls.acme.key_type default and is not sent; the rest override it for this one
+ * certificate.
+ */
+export type IssueKeyType = "setting" | "ec256" | "ec384" | "ec521" | "rsa2048" | "rsa4096"
+
 export interface IssueCertInput {
   method: IssueMethod
   names: string[]
   provider?: string
   email?: string
+  key_type?: Exclude<IssueKeyType, "setting">
 }
 
 export interface DNSProvider {
@@ -382,6 +398,7 @@ export interface IssuePanelCertInput {
   method: IssueMethod
   provider?: string
   email?: string
+  key_type?: Exclude<IssueKeyType, "setting">
 }
 
 /* --- Apps and runtimes (M5)--------------------------------------------- */
@@ -550,6 +567,10 @@ export interface UpdateSiteInput {
   proxy_target?: string
   /** A PHP site's URL-rewrite preset. */
   rewrite?: SiteRewrite
+  /** Turns the "site is disabled" page on or off. */
+  disabled?: boolean
+  /** Replaces the disabled page's HTML. Empty restores the built-in page. */
+  disabled_page?: string
 }
 
 /** A change that went live. Warnings did not stop it. */

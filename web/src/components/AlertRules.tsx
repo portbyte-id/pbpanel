@@ -330,7 +330,7 @@ export function AlertRules() {
     )
   } else {
     body = (
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-fu-xs border">
         <table className="w-full text-xs">
           <caption className="sr-only">Threshold alert rules</caption>
           <thead className="bg-muted text-muted-foreground text-left">

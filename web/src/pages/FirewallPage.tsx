@@ -1,5 +1,5 @@
 import { SkeletonRows } from "@/components/ui/skeleton"
-import { Pencil, Plus, Trash2, TriangleAlert } from "lucide-react"
+import { Icon } from "@/components/ingot/icons"
 import { useEffect, useId, useState } from "react"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
@@ -73,7 +73,7 @@ export function FirewallPage() {
   const fw = state.data
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <StatusHeader fw={fw} />
       {fw.pending && <PendingBar pending={fw.pending} />}
       {!fw.pending && fw.enabled && fw.dirty && <ApplyBar />}
@@ -296,9 +296,9 @@ function DockerWarning({ ports }: { ports: FirewallState["dockerPorts"] }) {
   return (
     <section
       aria-label="Docker published ports"
-      className="border-destructive/40 bg-destructive/5 flex gap-3 rounded-lg border p-4"
+      className="border-destructive/40 bg-destructive/5 flex gap-3 rounded-fu-sm border p-4"
     >
-      <TriangleAlert className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon name="alert" className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium">Docker published ports follow these rules</p>
         <p className="text-muted-foreground text-xs">
@@ -351,7 +351,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
           Allow rules
         </h3>
         <Button size="sm" onClick={() => setAdding(true)}>
-          <Plus aria-hidden="true" />
+          <Icon name="plus" aria-hidden="true" />
           Add rule
         </Button>
       </div>
@@ -389,7 +389,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
         />
       </TableToolbar>
 
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-fu-sm border">
         <table className="w-full text-sm">
           <caption className="sr-only">Firewall allow rules</caption>
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -455,7 +455,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
                       aria-label={`Edit rule for port ${portLabel(rule)}`}
                       onClick={() => setEditing(rule)}
                     >
-                      <Pencil aria-hidden="true" />
+                      <Icon name="edit" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -463,7 +463,7 @@ function RulesSection({ fw }: { fw: FirewallState }) {
                       aria-label={`Delete rule for port ${portLabel(rule)}`}
                       onClick={() => setDeleting(rule)}
                     >
-                      <Trash2 aria-hidden="true" />
+                      <Icon name="trash" aria-hidden="true" />
                     </Button>
                   </div>
                 </td>
@@ -593,7 +593,7 @@ function BlocklistSection() {
             searchLabel="Search blocked addresses"
             placeholder="Search address or comment…"
           />
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-fu-sm border">
             <table className="w-full text-sm">
               <caption className="sr-only">Blocked addresses</caption>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -729,7 +729,7 @@ function AllowlistSection() {
             searchLabel="Search allowed addresses"
             placeholder="Search address or comment…"
           />
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-fu-sm border">
             <table className="w-full text-sm">
               <caption className="sr-only">Allowed addresses</caption>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">

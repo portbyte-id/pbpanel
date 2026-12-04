@@ -9,7 +9,7 @@ import { streamOf } from "@/test/helpers"
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>()
-  return { ...actual, api: { site: vi.fn(), openStream: vi.fn() } }
+  return { ...actual, api: { site: vi.fn(), openStream: vi.fn(), updateSite: vi.fn() } }
 })
 
 function detail(overrides: Partial<SiteDetail> = {}): SiteDetail {
@@ -90,5 +90,45 @@ describe("site Logs section", () => {
 
     await user.click(tabs.getByRole("tab", { name: "PHP error log" }))
     await waitFor(() => expect(pathOf(1)).toContain("/api/logs/site%3Aapp.test%3Aphp/tail"))
+  })
+})
+
+describe("site status and disabled page", () => {
+  beforeEach(() => {
+    for (const fn of Object.values(api)) (fn as ReturnType<typeof vi.fn>).mockReset()
+  })
+
+  it("saves the edited page as one line, with a line break turned into a space", async () => {
+    vi.mocked(api.updateSite).mockResolvedValue({ site: detail(), warnings: [] } as never)
+    setup(detail({ disabled: true, disabled_page: "<p>old</p>" }))
+    const user = userEvent.setup()
+
+    const page = await screen.findByRole("textbox", { name: "Disabled page HTML" })
+    expect(page).toHaveValue("<p>old</p>")
+    await user.clear(page)
+    await user.type(page, "<h1>Back{enter}soon</h1>")
+    await user.click(screen.getByRole("button", { name: "Save page" }))
+
+    await waitFor(() =>
+      expect(api.updateSite).toHaveBeenCalledWith("app.test", { disabled_page: "<h1>Back soon</h1>" }),
+    )
+  })
+
+  it("restores the built-in page with an empty text", async () => {
+    vi.mocked(api.updateSite).mockResolvedValue({ site: detail(), warnings: [] } as never)
+    setup(detail({ disabled: true, disabled_page: "<p>custom</p>" }))
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole("button", { name: "Use the built-in page" }))
+    await waitFor(() => expect(api.updateSite).toHaveBeenCalledWith("app.test", { disabled_page: "" }))
+  })
+
+  it("switches the site off from its status", async () => {
+    vi.mocked(api.updateSite).mockResolvedValue({ site: detail(), warnings: [] } as never)
+    setup(detail())
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole("button", { name: "Disable site" }))
+    await waitFor(() => expect(api.updateSite).toHaveBeenCalledWith("app.test", { disabled: true }))
   })
 })

@@ -2,6 +2,7 @@ import { SkeletonRows } from "@/components/ui/skeleton"
 import { useSearch } from "@tanstack/react-router"
 import { useEffect, useMemo, useState } from "react"
 
+import { Icon } from "@/components/ingot/icons"
 import { AlertRules, ClearHistory } from "@/components/AlertRules"
 
 import { PanelCertCard } from "@/components/PanelCert"
@@ -78,7 +79,7 @@ export function SettingsPage() {
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-destructive text-sm">
+      <p role="alert" className="text-sm text-fu-negative-text">
         {loadError instanceof ApiError ? loadError.detail : "Settings could not be loaded."}
       </p>
     )
@@ -96,7 +97,7 @@ export function SettingsPage() {
   const activeTab = tab ?? fromLink ?? data?.groups[0]?.name ?? PANEL_CERT_TAB
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="mx-auto flex w-full flex-col gap-4">
       {(
         <Tabs value={activeTab} onValueChange={setTab} className="gap-3">
           <TabsList className="flex-wrap">
@@ -106,11 +107,9 @@ export function SettingsPage() {
                 <TabsTrigger key={group.name} value={group.name}>
                   {group.name}
                   {unsaved && (
-                    <span
-                      className="bg-warning ml-1.5 inline-block size-1.5 rounded-full"
-                      role="img"
-                      aria-label="unsaved changes"
-                    />
+                    <span className="ml-1.5 inline-flex text-fu-warning-text" role="img" aria-label="unsaved changes">
+                      <Icon name="edit" size={13} />
+                    </span>
                   )}
                 </TabsTrigger>
               )
@@ -153,7 +152,7 @@ export function SettingsPage() {
       )}
 
       {generalError && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-sm text-fu-negative-text">
           {generalError}
         </p>
       )}

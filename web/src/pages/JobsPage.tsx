@@ -79,7 +79,7 @@ export function JobsPage() {
 
 function EmptyList({ scope }: { scope: Scope }) {
   return (
-    <div className="border-border flex flex-col gap-2 rounded-md border border-dashed p-6">
+    <div className="border-border flex flex-col gap-2 rounded-fu-xs border border-dashed p-4">
       <p className="text-sm font-medium">{scope === "running" ? "Nothing is running" : "No jobs yet"}</p>
       <p className="text-muted-foreground text-sm">
         {scope === "running"
@@ -119,7 +119,7 @@ function JobTable({
           No rows match the filters.
         </p>
       ) : (
-    <div className="border-border overflow-x-auto rounded-md border">
+    <div className="border-border overflow-x-auto rounded-fu-xs border">
       <table className="w-full text-sm">
         <caption className="sr-only">Background jobs</caption>
         <thead className="bg-muted text-muted-foreground text-left text-xs">
@@ -151,7 +151,7 @@ function JobTable({
                   <StateBadge state={job.state} />
                   {job.progress && <JobProgressBar progress={job.progress} className="mt-1 max-w-xs" />}
                   {job.error && (
-                    <p className="text-destructive mt-1 max-w-xs truncate text-xs" title={job.error}>
+                    <p className="mt-1 max-w-xs truncate text-xs text-fu-negative-text" title={job.error}>
                       {job.error}
                     </p>
                   )}

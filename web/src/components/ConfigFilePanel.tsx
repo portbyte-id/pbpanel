@@ -49,7 +49,7 @@ function HistoryTable({
       {filtered.length === 0 ? (
         <p className="text-muted-foreground text-sm">No version matches the search.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
               <tr>
@@ -203,7 +203,7 @@ export function ConfigFilePanel({ source }: { source: ConfigSource }) {
         </p>
       )}
       {links.length > 0 && (
-        <p role="status" className="border-border rounded-md border p-3 text-sm">
+        <p role="status" className="border-border rounded-fu-xs border p-3 text-sm">
           This file no longer includes the panel's file for {links.join(", ")}, so the matching
           controls have no effect until the <code translate="no">include</code> line is back.
         </p>

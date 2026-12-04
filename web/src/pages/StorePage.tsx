@@ -11,7 +11,7 @@ import { StoreClamavCard } from "@/components/StoreClamavCard"
  */
 export function StorePage() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <section aria-label="Firewall engines" className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-md font-semibold tracking-tight">Firewall engines</h2>

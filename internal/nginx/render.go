@@ -46,7 +46,41 @@ type Site struct {
 	// HasPHP says the site runs PHP. The template writes the PHP locations for
 	// it whatever Kind says, so the two can never disagree.
 	HasPHP bool
+	// Disabled serves the disabled page at "/" in place of the site's content.
+	// The root, PHP and proxy parts are then left out of the site file; the
+	// certificate challenge location stays, so renewals keep working.
+	Disabled bool
+	// DisabledPage is the HTML that page serves. Empty means the built-in
+	// DisabledPage.
+	DisabledPage string
 }
+
+// MaxDisabledPage is the largest page a site may serve, in bytes.
+const MaxDisabledPage = 8 << 10
+
+// CheckDisabledPage reports why a page cannot go into a site file. The page sits
+// inside an nginx single-quoted string, so it may not hold a quote, a backslash
+// or a dollar sign (nginx would read them), nor a line break. Empty is fine: it
+// means the built-in page.
+func CheckDisabledPage(page string) error {
+	switch {
+	case len(page) > MaxDisabledPage:
+		return fmt.Errorf("at most %d bytes", MaxDisabledPage)
+	case strings.ContainsAny(page, "'\\$"):
+		return errors.New("it may not contain a single quote, a backslash or a dollar sign")
+	}
+	for _, r := range page {
+		if (r < 0x20 && r != '\t') || r == 0x7f {
+			return errors.New("it may not contain line breaks or control characters")
+		}
+	}
+	return nil
+}
+
+// DisabledPage is the answer of a disabled site: a 503 whose body is this page.
+// It has no quotes or dollar signs, so it sits inside an nginx single-quoted
+// string unchanged.
+const DisabledPage = `<!doctype html><html><head><meta charset=utf-8><title>Site disabled</title></head><body><h1>This site is disabled</h1><p>It is switched off on this server.</p></body></html>`
 
 // ProxyRoute sends one path prefix to a backend. Path is a normalised absolute
 // path ("/", "/api", "/api/v2"); nginx matches it as a prefix location, so
@@ -171,6 +205,13 @@ server {
     root {{.Root}};
     index {{.Index}};
 {{- end}}
+{{- if .Disabled}}
+
+    location / {
+        default_type text/html;
+        return 503 '{{.DisabledPage}}';
+    }
+{{- end}}
 {{- if .StaticLocation}}
 
     location / {
@@ -241,7 +282,19 @@ http3 on;
 ssl_certificate {{.Cert}};
 ssl_certificate_key {{.Key}};
 ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers off;
+
+# ChaCha20 first. A client without AES in hardware runs ChaCha20 several times
+# faster than AES-GCM, and one with it is not made slower: the suites differ only
+# in the bulk cipher, so a client that prefers AES still gets it. TLS 1.3 ignores
+# ssl_ciphers, so its order comes from ssl_conf_command Ciphersuites; for TLS 1.2
+# PrioritizeChaCha makes OpenSSL take the server's order when the client ranks
+# ChaCha20 lower than AES, and it acts only with ssl_prefer_server_ciphers on.
+# ssl_conf_command needs nginx 1.19.4+ on OpenSSL 1.1.1+, which every build the
+# panel makes is.
+ssl_conf_command Ciphersuites TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;
+ssl_ciphers ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+ssl_prefer_server_ciphers on;
+ssl_conf_command Options PrioritizeChaCha;
 ssl_session_cache shared:SSL:10m;
 ssl_session_timeout 1d;
 ssl_session_tickets off;
@@ -398,20 +451,29 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 	if err := checkSite(p, s); err != nil {
 		return nil, err
 	}
+	if err := CheckDisabledPage(s.DisabledPage); err != nil {
+		return nil, fmt.Errorf("nginx: disabled page: %w", err)
+	}
+	page := s.DisabledPage
+	if page == "" {
+		page = DisabledPage
+	}
 	blocks := strings.Join([]string{
 		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF),
 	}, "\n")
 	servesRoot := s.Root != ""
-	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/")
+	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/") && !s.Disabled
 	index := "index.html index.htm"
-	if s.HasPHP {
+	if s.HasPHP && !s.Disabled {
 		index = "index.php index.html index.htm"
 	}
 	return execute("site", struct {
 		Domain, Blocks, PHPBlock                      string
 		Proxy                                         string
 		AccessLog, ErrorLog, Root, Index              string
+		DisabledPage                                  string
 		ServesRoot, StaticLocation, PHPSite, HasProxy bool
+		Disabled                                      bool
 	}{
 		Domain: s.Domain, Blocks: blocks, PHPBlock: emptyBlock(BlockPHP),
 		Proxy:      p.SiteInclude(s.Domain, IncludeProxy),
@@ -420,7 +482,8 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 		Root:       s.Root,
 		Index:      index,
 		ServesRoot: servesRoot, StaticLocation: staticLocation,
-		PHPSite: s.HasPHP, HasProxy: len(s.ProxyRoutes) > 0,
+		PHPSite: s.HasPHP && !s.Disabled, HasProxy: len(s.ProxyRoutes) > 0 && !s.Disabled,
+		Disabled: s.Disabled, DisabledPage: page,
 	})
 }
 

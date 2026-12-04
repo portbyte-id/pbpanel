@@ -1,13 +1,13 @@
 import { Outlet, useRouterState } from "@tanstack/react-router"
-import { Menu, Search } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Toaster } from "@/components/Toaster"
+import { Icon } from "@/components/ingot/icons"
 import { CommandPalette } from "@/components/layout/CommandPalette"
 import { MobileNav } from "@/components/layout/MobileNav"
 import { navItemFor } from "@/components/layout/nav"
-import { Sidebar } from "@/components/layout/Sidebar"
 import { NotifyBell } from "@/components/layout/NotifyBell"
+import { Sidebar } from "@/components/layout/Sidebar"
 import { UserMenu } from "@/components/layout/UserMenu"
 import { VersionControl } from "@/components/layout/VersionControl"
 import { useMe } from "@/lib/queries"
@@ -16,7 +16,8 @@ import { useMe } from "@/lib/queries"
 const FULL_WIDTH_PATHS = ["/files", "/logs", "/waf"]
 
 /**
- * The signed-in frame: sidebar, header and the routed page.
+ * The signed-in frame: a rail on the page tone and one raised workspace surface
+ * holding the header, the routed page and the footer. Only <main> scrolls.
  *
  * The layout is only mounted behind the auth guard (see `routes/__root.tsx`),
  * so `useMe` here reads a query the guard already resolved.
@@ -40,68 +41,75 @@ export function AppLayout() {
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 
+  const fullBleed = path.startsWith("/files")
+  const wide = FULL_WIDTH_PATHS.some((p) => path.startsWith(p))
+
   return (
-    <div className="bg-background flex h-svh overflow-hidden">
+    <div className="flex h-svh overflow-hidden bg-fu-page">
       <a
         href="#main"
-        className="bg-primary text-primary-foreground sr-only z-[70] rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-[70] rounded-fu-xs bg-fu-ink px-3 py-2 text-sm font-medium text-fu-page focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
       <Sidebar />
       <MobileNav open={navOpen} onOpenChange={setNavOpen} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="border-border bg-background/90 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur sm:px-6 pointer-coarse:h-12">
-          <div className="flex min-w-0 items-center gap-2 md:items-baseline md:gap-3">
-            <button
-              type="button"
-              onClick={() => setNavOpen(true)}
-              aria-label="Open navigation"
-              className="text-muted-foreground hover:bg-accent hover:text-foreground -ml-1.5 grid size-8 shrink-0 place-items-center rounded-md md:hidden pointer-coarse:size-10"
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:p-3 md:pl-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-fu-surface md:rounded-fu-xl md:border md:border-fu-line md:shadow-fu-card">
+          <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-fu-line px-4 sm:px-6 pointer-coarse:h-14">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setNavOpen(true)}
+                aria-label="Open navigation"
+                className="-ml-1.5 grid size-9 shrink-0 place-items-center rounded-fu-sm text-fu-muted transition-colors hover:bg-fu-hover hover:text-fu-ink md:hidden pointer-coarse:size-10"
+              >
+                <Icon name="more-horizontal" size={18} />
+              </button>
+              <div className="flex min-w-0 flex-col">
+                <h1 className="truncate text-[17px] leading-tight font-medium tracking-[-0.02em] text-fu-ink">
+                  {current?.label ?? "Server Panel"}
+                </h1>
+                {current && <p className="hidden truncate text-[13px] text-fu-muted md:block">{current.description}</p>}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Go to page"
+                className="flex h-9 items-center gap-2 rounded-full border border-fu-line-strong bg-fu-surface pr-2 pl-3 text-[13px] text-fu-muted transition-colors hover:bg-fu-hover hover:text-fu-ink pointer-coarse:h-10"
+              >
+                <Icon name="search" size={15} />
+                <span className="hidden sm:inline">Go to…</span>
+                <kbd className="hidden rounded-fu-xs bg-fu-hover px-1.5 font-sans text-[11px] leading-5 text-fu-muted sm:inline pointer-coarse:hidden">Ctrl K</kbd>
+              </button>
+              <NotifyBell />
+              <UserMenu username={me?.username ?? "admin"} />
+            </div>
+          </header>
+          {/* The page renders inside this scroll area; /files fills it so only its listing scrolls. */}
+          <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
+            <div
+              className={
+                fullBleed
+                  ? "h-full w-full"
+                  : wide
+                    ? "w-full px-4 py-4 sm:px-6 sm:py-5"
+                    : "mx-auto w-full max-w-[84rem] px-4 py-4 sm:px-6 sm:py-5"
+              }
             >
-              <Menu className="size-5" aria-hidden="true" />
-            </button>
-            <h1 className="shrink-0 text-md font-semibold tracking-tight">{current?.label ?? "Server Panel"}</h1>
-            {current && <p className="text-muted-foreground hidden truncate text-xs md:block">{current.description}</p>}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Go to page"
-              className="border-input bg-card text-muted-foreground hover:text-foreground flex h-7 items-center gap-2 rounded-md border pr-1.5 pl-2 text-xs pointer-coarse:h-10 pointer-coarse:pr-2"
-            >
-              <Search className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Go to…</span>
-              <kbd className="pointer-coarse:hidden bg-muted text-muted-foreground rounded px-1 font-sans text-xs leading-4">Ctrl K</kbd>
-            </button>
-            <NotifyBell />
-            <UserMenu username={me?.username ?? "admin"} />
-          </div>
-        </header>
-        {/* Only <main> scrolls; the header and footer stay pinned to the frame. */}
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 outline-none sm:px-6">
-          {/* Pages are centred in a readable column; the file manager and logs need the width, so they fill it. */}
-          {/* /files fills <main> exactly so only its listing scrolls; it needs a definite height here. */}
-          <div
-            className={
-              path.startsWith("/files")
-                ? "h-full w-full"
-                : FULL_WIDTH_PATHS.some((p) => path.startsWith(p))
-                  ? "w-full"
-                  : "mx-auto w-full max-w-[84rem]"
-            }
-          >
-            {current && <p className="text-muted-foreground mb-3 text-sm md:hidden">{current.description}</p>}
-            <Outlet />
-          </div>
-        </main>
-        <footer className="border-border bg-background text-muted-foreground z-30 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-4 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <VersionControl />
-          </div>
-          <span>{new Date().getFullYear()}</span>
-        </footer>
+              {current && <p className="mb-4 text-[13px] text-fu-muted md:hidden">{current.description}</p>}
+              <Outlet />
+            </div>
+          </main>
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-fu-line px-4 py-2 text-xs text-fu-muted sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <VersionControl />
+            </div>
+            <span className="tabular-nums">{new Date().getFullYear()}</span>
+          </footer>
+        </div>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <Toaster />

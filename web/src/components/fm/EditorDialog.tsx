@@ -1,25 +1,7 @@
 import { canAutoFocus, tablistKeyDown } from "@/lib/utils"
 import { gotoLine, openSearchPanel } from "@codemirror/search"
 import type { EditorView } from "@codemirror/view"
-import {
-  ArrowUp,
-  FilePlus,
-  FileText,
-  Folder,
-  Hash,
-  Keyboard,
-  Moon,
-  PanelLeft,
-  RefreshCw,
-  Replace,
-  Save,
-  SaveAll,
-  Search,
-  Settings,
-  Sun,
-  Type,
-  X,
-} from "lucide-react"
+import { Icon } from "@/components/ingot/icons"
 import { useEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
@@ -405,8 +387,7 @@ export function EditorDialog({
 
   const update = (change: Partial<Prefs>) => setPrefs((p) => ({ ...p, ...change }))
   const nextPalette = PALETTES[(PALETTES.indexOf(prefs.palette) + 1) % PALETTES.length]
-  const PaletteIcon = prefs.palette === "dark" ? Moon : Sun
-  const visibleEntries = entries?.filter((e) =>
+    const visibleEntries = entries?.filter((e) =>
     e.name.toLowerCase().includes(filter.trim().toLowerCase()),
   )
 
@@ -430,7 +411,7 @@ export function EditorDialog({
             disabled={!current?.file || !isDirty(current) || busy}
             onClick={() => current && void saveTab(current.path)}
           >
-            <Save aria-hidden />
+            <Icon name="download" aria-hidden />
             Save
           </Button>
           <Button
@@ -439,7 +420,7 @@ export function EditorDialog({
             disabled={dirty.length === 0 || busy}
             onClick={() => void saveAll()}
           >
-            <SaveAll aria-hidden />
+            <Icon name="layers" aria-hidden />
             Save All
           </Button>
           <Button
@@ -448,15 +429,15 @@ export function EditorDialog({
             disabled={!current}
             onClick={() => current && reloadTab(current.path)}
           >
-            <RefreshCw aria-hidden />
+            <Icon name="refresh" aria-hidden />
             Refresh
           </Button>
           <Button size="sm" variant="ghost" disabled={!current?.file} onClick={() => showSearch(false)}>
-            <Search aria-hidden />
+            <Icon name="search" aria-hidden />
             Search
           </Button>
           <Button size="sm" variant="ghost" disabled={!current?.file} onClick={() => showSearch(true)}>
-            <Replace aria-hidden />
+            <Icon name="edit" aria-hidden />
             Replace
           </Button>
           <Button
@@ -468,17 +449,17 @@ export function EditorDialog({
               if (v) gotoLine(v)
             }}
           >
-            <Hash aria-hidden />
+            <Icon name="code" aria-hidden />
             Jump Line
           </Button>
           <label className="text-muted-foreground flex items-center gap-1 text-xs">
-            <Type className="size-3.5" aria-hidden />
+            <Icon name="sliders" className="size-3.5" aria-hidden />
             <span className="sr-only sm:not-sr-only">Font Size</span>
             <select
               aria-label="Font size"
               value={prefs.fontSize}
               onChange={(e) => update({ fontSize: Number(e.target.value) })}
-              className="border-input bg-card text-foreground h-7 rounded-md border px-1.5 text-xs"
+              className="border-input bg-card text-foreground h-7 rounded-fu-xs border px-1.5 text-xs"
             >
               {FONT_SIZES.map((size) => (
                 <option key={size} value={size}>
@@ -493,15 +474,15 @@ export function EditorDialog({
             aria-label={`Theme: ${prefs.palette}. Switch to ${nextPalette}`}
             onClick={() => update({ palette: nextPalette })}
           >
-            <PaletteIcon aria-hidden />
+            <Icon name="sparkle" />
             <span className="capitalize">Theme: {prefs.palette}</span>
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)}>
-            <Settings aria-hidden />
+            <Icon name="sliders" aria-hidden />
             Settings
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setShortcutsOpen(true)}>
-            <Keyboard aria-hidden />
+            <Icon name="terminal" aria-hidden />
             Shortcuts
           </Button>
           <Button
@@ -511,7 +492,7 @@ export function EditorDialog({
             aria-pressed={prefs.showFiles}
             onClick={() => update({ showFiles: !prefs.showFiles })}
           >
-            <PanelLeft aria-hidden />
+            <Icon name="menu" aria-hidden />
             {prefs.showFiles ? "Hide files" : "Show files"}
           </Button>
         </div>
@@ -533,7 +514,7 @@ export function EditorDialog({
                     setFilter("")
                   }}
                 >
-                  <ArrowUp aria-hidden />
+                  <Icon name="arrow-left" aria-hidden />
                 </Button>
                 <Button
                   size="icon-sm"
@@ -541,7 +522,7 @@ export function EditorDialog({
                   aria-label="Refresh folder"
                   onClick={() => setListKey((k) => k + 1)}
                 >
-                  <RefreshCw aria-hidden />
+                  <Icon name="refresh" aria-hidden />
                 </Button>
                 <Button
                   size="sm"
@@ -552,7 +533,7 @@ export function EditorDialog({
                     setTreeError(null)
                   }}
                 >
-                  <FilePlus aria-hidden />
+                  <Icon name="file" aria-hidden />
                   New
                 </Button>
               </div>
@@ -634,14 +615,14 @@ export function EditorDialog({
                             openFile(e.path)
                           }
                         }}
-                        className={`flex min-h-8 w-full items-center gap-2 rounded px-2 text-left text-xs ${
+                        className={`flex min-h-8 w-full items-center gap-2 rounded-fu-xs px-2 text-left text-xs ${
                           isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"
                         }`}
                       >
                         {isDir ? (
-                          <Folder className="text-primary size-3.5 shrink-0" aria-hidden />
+                          <Icon name="folder" className="text-primary size-3.5 shrink-0" aria-hidden />
                         ) : (
-                          <FileText className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                          <Icon name="file" className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
                         )}
                         <span className="truncate">{e.name}</span>
                       </button>
@@ -692,7 +673,7 @@ export function EditorDialog({
                       onClick={() => closeTab(t.path)}
                       className="text-muted-foreground hover:text-foreground px-1.5 py-1.5"
                     >
-                      <X className="size-3.5" aria-hidden />
+                      <Icon name="x" className="size-3.5" aria-hidden />
                     </button>
                   </div>
                 )
@@ -802,7 +783,7 @@ export function EditorDialog({
               <select
                 value={prefs.tabSize}
                 onChange={(e) => update({ tabSize: Number(e.target.value) })}
-                className="border-input bg-card h-8 rounded-md border px-2"
+                className="border-input bg-card h-8 rounded-fu-xs border px-2"
               >
                 {TAB_SIZES.map((size) => (
                   <option key={size} value={size}>
@@ -841,7 +822,7 @@ export function EditorDialog({
             {SHORTCUTS.map(([keys, what]) => (
               <div key={keys} className="contents">
                 <dt>
-                  <kbd className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{keys}</kbd>
+                  <kbd className="bg-muted rounded-fu-xs px-1.5 py-0.5 font-mono text-xs">{keys}</kbd>
                 </dt>
                 <dd className="text-muted-foreground">{what}</dd>
               </div>

@@ -1,10 +1,11 @@
 import { SkeletonRows } from "@/components/ui/skeleton"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
-import { Plus } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { CreateSiteDialog } from "@/components/CreateSiteDialog"
 import { ErrorState } from "@/components/ErrorState"
+import { Icon } from "@/components/ingot/icons"
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TableFilter, TablePagination, TableToolbar, usePagedRows } from "@/components/ui/table-controls"
@@ -105,6 +106,15 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
     [tabSites, filter, kindFilter],
   )
   const pager = usePagedRows(visible, `${tab}|${filter}|${kindFilter}`)
+  const stats = useMemo(() => {
+    const certsOfSites = tabSites.map((s) => certByDomain.get(s.domain))
+    return {
+      total: tabSites.length,
+      https: certsOfSites.filter((c) => c !== undefined && c.days_left >= 0).length,
+      expiring: certsOfSites.filter((c) => c !== undefined && c.days_left >= 0 && c.days_left <= 14).length,
+      php: tabSites.filter((s) => s.kind === "php").length,
+    }
+  }, [tabSites, certByDomain])
 
   const selectTab = (next: string) => {
     void navigate({ to: "/sites", search: { tab: tabFromSearch(next) }, replace: true })
@@ -124,7 +134,7 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
       <div className="flex items-center gap-2">
         {tab === "web" && (
           <Button onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
+            <Icon name="plus" size={16} />
             Add site
           </Button>
         )}
@@ -137,23 +147,34 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
   ) : sites.error ? (
     <ErrorState error={sites.error} fallback="The sites could not be loaded." onRetry={() => void sites.refetch()} />
   ) : tabSites.length === 0 && tab === "web" ? (
-    <div className="rounded-lg border border-dashed p-8 text-center">
+    <div className="rounded-fu-lg border border-dashed border-fu-line-strong bg-fu-surface p-8 text-center">
       <p className="text-sm font-medium">Add your first site</p>
       <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
         A site answers for one or more domains. It can serve files from a folder, run PHP, and
         pass subpaths such as <code translate="no">/api</code> to apps on this server — all at once.
       </p>
       <Button className="mt-4" onClick={() => setCreating(true)}>
-        <Plus aria-hidden="true" />
+        <Icon name="plus" size={16} />
         Add site
       </Button>
     </div>
   ) : tabSites.length === 0 ? (
-    <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm">
+    <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm">
       Use <span className="font-medium">Add domain</span> on an app above to put a site in front of it.
     </p>
   ) : (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Sites" value={String(stats.total)} icon="globe" />
+        <KpiCard label="With HTTPS" value={`${stats.https} of ${stats.total}`} icon="lock" />
+        <KpiCard
+          label="Expiring within 14 days"
+          value={String(stats.expiring)}
+          icon="clock"
+          tone={stats.expiring > 0 ? "negative" : "neutral"}
+        />
+        <KpiCard label="PHP sites" value={String(stats.php)} icon="code" />
+      </div>
       <TableToolbar search={filter} onSearchChange={setFilter} searchLabel="Filter sites" placeholder="Filter sites…">
         <TableFilter
           label="Type"
@@ -172,10 +193,10 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
         </p>
       ) : (
         <>
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-fu-lg border border-fu-line bg-fu-surface shadow-fu-card">
       <table className="w-full text-sm">
         <caption className="sr-only">Sites served by nginx</caption>
-        <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
+        <thead className="bg-fu-sunken text-muted-foreground text-left text-xs">
           <tr>
             <th scope="col" className="px-3 py-1.5 font-medium">Domain</th>
             <th scope="col" className="px-3 py-1.5 font-medium">Type</th>
@@ -271,7 +292,7 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
   return (
     <div className="flex flex-col gap-4">
       <Tabs value={tab} onValueChange={selectTab}>
-        <TabsList aria-label="Sites and apps by type" className="overflow-x-auto">
+        <TabsList aria-label="Sites and apps by type" className="flex-wrap">
           {sitesTabs.map((t) => (
             <TabsTrigger key={t.value} value={t.value}>
               {t.label}

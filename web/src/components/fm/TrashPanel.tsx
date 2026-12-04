@@ -91,7 +91,7 @@ export function TrashPanel({ onChanged }: { onChanged: () => void }) {
       )}
 
       {items.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
               <tr>

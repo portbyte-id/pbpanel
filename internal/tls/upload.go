@@ -190,10 +190,14 @@ func parseKey(in []byte) (crypto.Signer, string, error) {
 	if !ok {
 		return nil, "", errors.New("tls: unsupported private key type")
 	}
-	return signer, keyTypeOf(signer.Public()), nil
+	return signer, uploadKeyTypeOf(signer.Public()), nil
 }
 
-func keyTypeOf(pub crypto.PublicKey) string {
+// uploadKeyTypeOf names an uploaded key by its algorithm, the vocabulary the
+// upload warnings and the API's view of an upload have always used. It is not
+// the issued-certificate vocabulary: an upload is never re-ordered, so the
+// panel has no key size to repeat.
+func uploadKeyTypeOf(pub crypto.PublicKey) string {
 	switch pub.(type) {
 	case *rsa.PublicKey:
 		return "rsa"

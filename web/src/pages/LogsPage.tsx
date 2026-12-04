@@ -51,11 +51,11 @@ function LogFiles() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
       <SourceList sources={sources.data} selected={selected} onSelect={setSelected} />
       <div className="min-w-0">
         {selected === null ? (
-          <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm">
+          <p className="text-muted-foreground border-fu-line bg-fu-surface rounded-fu-lg border border-dashed p-4 text-sm">
             Choose a log on the left to read its end or search it.
           </p>
         ) : (
@@ -120,7 +120,7 @@ export function SourceList({
                     type="button"
                     aria-current={selected?.id === s.id ? "true" : undefined}
                     onClick={() => onSelect(s)}
-                    className="hover:bg-accent hover:text-accent-foreground aria-[current=true]:bg-accent aria-[current=true]:font-medium focus-visible:ring-ring/50 w-full rounded-md px-2 py-1.5 text-left text-sm break-words outline-none focus-visible:ring-[3px]"
+                    className="hover:bg-accent hover:text-accent-foreground aria-[current=true]:bg-accent aria-[current=true]:font-medium focus-visible:ring-ring/50 w-full rounded-fu-xs px-2 py-1.5 text-left text-sm break-words outline-none focus-visible:ring-[3px]"
                   >
                     {s.label}
                   </button>
@@ -269,7 +269,7 @@ export function TailViewer({ source }: { source: LogSource }) {
         ref={view}
         tabIndex={0}
         aria-label={`Log of ${source.label}`}
-        className="bg-muted h-[35rem] overflow-auto rounded-md p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
+        className="bg-fu-sunken h-[35rem] overflow-auto rounded-fu-lg p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
       >
         {text !== ""
           ? text
@@ -485,7 +485,7 @@ export function SearchPanel({ source }: { source: LogSource }) {
 
       {matches.length > 0 && (
         <div className="flex flex-col gap-2">
-          <div className="border-border overflow-x-auto rounded-md border">
+          <div className="border-fu-line bg-fu-surface shadow-fu-card overflow-x-auto rounded-fu-lg border">
             <table className="w-full text-sm">
               <caption className="sr-only">Search matches</caption>
               <thead className="bg-muted text-muted-foreground text-left text-xs">

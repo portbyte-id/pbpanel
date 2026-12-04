@@ -21,13 +21,13 @@ export function RangePicker({
 }) {
   const name = useId()
   return (
-    <div role="radiogroup" aria-label={label} className="bg-muted flex gap-0.5 rounded-md p-0.5">
+    <div role="radiogroup" aria-label={label} className="bg-fu-sunken border-fu-line flex gap-0.5 rounded-fu-sm border p-0.5">
       {RANGES.map((r) => (
         <label
           key={r}
           className={cn(
-            "has-[:focus-visible]:ring-ring/50 flex h-6 cursor-pointer items-center rounded px-2 text-xs font-medium has-[:focus-visible]:ring-2",
-            value === r ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            "has-[:focus-visible]:ring-ring/50 flex h-6 cursor-pointer items-center rounded-fu-xs px-2.5 text-xs font-medium has-[:focus-visible]:ring-2",
+            value === r ? "bg-fu-raised text-fu-ink shadow-fu-card" : "text-fu-muted hover:text-fu-ink",
           )}
         >
           <input

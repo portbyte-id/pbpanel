@@ -122,6 +122,11 @@ const (
 	KeyTLSACMEEABKid     = "tls.acme.eab_kid"
 	KeyTLSACMEEABHMACKey = "tls.acme.eab_hmac_key"
 
+	// KeyTLSACMEKeyType is the private key every new certificate is made with.
+	// It is read on each order, renewals included, so a change applies to the
+	// next renewal: a site keeps its current key until it is issued again.
+	KeyTLSACMEKeyType = "tls.acme.key_type"
+
 	// DefaultACMEDirectory is Let's Encrypt staging. Staging certificates are
 	// not trusted by browsers; switching to production is a deliberate act.
 	DefaultACMEDirectory = "https://acme-staging-v02.api.letsencrypt.org/directory"
@@ -165,6 +170,25 @@ var acmeDirectoryLabels = map[string]string{
 	ACMEDirectoryGoogle:        "Google Public CA (production, needs EAB)",
 	ACMEDirectoryGoogleStaging: "Google Public CA (staging, needs EAB)",
 }
+
+// acmeKeyTypes is what tls.acme.key_type offers, in the order the Settings page
+// lists it, and acmeKeyTypeLabels names each one there. The values are the ones
+// internal/tls accepts, spelled out rather than imported: the settings package
+// must not depend on the ACME client, and a test in internal/tls checks that the
+// two lists agree.
+var (
+	acmeKeyTypes = []string{"ec256", "ec384", "ec521", "rsa2048", "rsa4096"}
+
+	acmeKeyTypeDefault = "ec256"
+
+	acmeKeyTypeLabels = map[string]string{
+		"ec256":   "ECDSA P-256 (fastest, the default)",
+		"ec384":   "ECDSA P-384 (a stronger EC key)",
+		"ec521":   "ECDSA P-521 (largest EC key; some old clients do not accept it)",
+		"rsa2048": "RSA 2048 (works with the oldest clients)",
+		"rsa4096": "RSA 4096 (largest RSA key; slower handshakes)",
+	}
+)
 
 // KeyPHPVersions names the versions offered on the PHP page.
 const KeyPHPVersions = "php.versions"
@@ -402,6 +426,17 @@ func defaultKeys() []key {
 				Optional:    true,
 				Secret:      true,
 				Description: "External Account Binding HMAC key (base64url, as Google prints it). Pair with the key ID above.",
+				Group:       groupTLS,
+			},
+		},
+		{
+			meta: Meta{
+				Name:        KeyTLSACMEKeyType,
+				Type:        TypeEnum,
+				Default:     acmeKeyTypeDefault,
+				Allowed:     acmeKeyTypes,
+				Labels:      acmeKeyTypeLabels,
+				Description: "The private key a certificate is made with when the panel issues one, for sites and for the panel itself. It is read on every order, renewals included, so a change here re-keys the certificates already in place on their next renewal; one that chose its own key on issue keeps it.",
 				Group:       groupTLS,
 			},
 		},

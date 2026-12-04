@@ -28,8 +28,8 @@ type TLSSites interface {
 
 // TLSIssuer is the part of tls.Issuer the routes use.
 type TLSIssuer interface {
-	IssueHTTP01(ctx context.Context, domain string, names []string, email string) (tlspkg.Result, error)
-	IssueDNS01(ctx context.Context, domain string, names []string, provider, email string) (tlspkg.Result, error)
+	IssueHTTP01(ctx context.Context, domain string, names []string, keyType, email string) (tlspkg.Result, error)
+	IssueDNS01(ctx context.Context, domain string, names []string, keyType, provider, email string) (tlspkg.Result, error)
 }
 
 // TLSRenewer renews one certificate now. The daemon adapts *tls.Renewer to it.
@@ -186,6 +186,10 @@ type CertView struct {
 	LastRenewalError  string     `json:"last_renewal_error"`
 	RedirectHTTP      bool       `json:"redirect_http"`
 	Provider          string     `json:"provider"`
+	// KeyType is the private key the certificate is made with: ec256, ec384,
+	// ec521, rsa2048 or rsa4096 for an issued one, and rsa, ecdsa or ed25519
+	// for an uploaded one.
+	KeyType string `json:"key_type"`
 }
 
 func (t *TLSDeps) view(c tlspkg.Cert) CertView {
@@ -194,7 +198,7 @@ func (t *TLSDeps) view(c tlspkg.Cert) CertView {
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter, Issuer: c.Issuer, Serial: c.Serial,
 		DaysLeft:          daysLeft(c.NotAfter.Sub(t.now())),
 		LastRenewalResult: c.LastRenewalResult, LastRenewalError: c.LastRenewalError,
-		RedirectHTTP: c.RedirectHTTP, Provider: c.Provider,
+		RedirectHTTP: c.RedirectHTTP, Provider: c.Provider, KeyType: c.KeyType,
 	}
 	if v.Names == nil {
 		v.Names = []string{}
@@ -404,6 +408,7 @@ func (s *server) tlsSiteUpload(t *TLSDeps, site sites.Site, w http.ResponseWrite
 	row := tlspkg.Cert{
 		Domain: site.Domain, Source: tlspkg.SourceUpload, Names: parsed.Names,
 		NotBefore: parsed.NotBefore, NotAfter: parsed.NotAfter, Issuer: parsed.Issuer, Serial: parsed.Serial,
+		KeyType: parsed.KeyType,
 	}
 	if snap.row != nil {
 		row.RedirectHTTP = snap.row.RedirectHTTP
@@ -451,6 +456,10 @@ type issueRequest struct {
 	Names    []string `json:"names"`
 	Provider string   `json:"provider"`
 	Email    string   `json:"email"`
+	// KeyType overrides the tls.acme.key_type setting for this one order. Empty
+	// means the setting, which is what a renewal and the panel's own automatic
+	// certificate use.
+	KeyType string `json:"key_type"`
 }
 
 // issuePlan is a validated issue request.
@@ -459,13 +468,21 @@ type issuePlan struct {
 	names    []string
 	provider string
 	email    string
+	keyType  string
 }
 
 // planIssue validates the parts of an issue request that do not need the
 // network, so a typo is a 400 now and not a failed job a minute later. domain
 // is the name the certificate must cover.
 func (t *TLSDeps) planIssue(ctx context.Context, w http.ResponseWriter, req issueRequest, domain string, defaultNames []string) (issuePlan, bool) {
-	p := issuePlan{method: req.Method, provider: strings.TrimSpace(req.Provider), email: strings.TrimSpace(req.Email)}
+	p := issuePlan{
+		method: req.Method, provider: strings.TrimSpace(req.Provider), email: strings.TrimSpace(req.Email),
+		keyType: strings.ToLower(strings.TrimSpace(req.KeyType)),
+	}
+	if err := tlspkg.CheckKeyType(p.keyType); err != nil {
+		invalidField(w, "key_type", "key_type must be ec256, ec384, ec521, rsa2048 or rsa4096")
+		return p, false
+	}
 	switch p.method {
 	case tlspkg.SourceHTTP01, tlspkg.SourceDNS01:
 	default:
@@ -690,21 +707,27 @@ func (s *server) startIssue(t *TLSDeps, w http.ResponseWriter, r *http.Request, 
 				label = "DNS-01 with " + plan.provider
 			}
 			_ = out.Printf("Requesting a certificate for %s by %s", strings.Join(plan.names, ", "), label)
+			if plan.keyType != "" {
+				_ = out.Line("Private key: " + plan.keyType + " (chosen for this certificate)")
+			}
 			var (
 				res tlspkg.Result
 				err error
 			)
 			if plan.method == tlspkg.SourceHTTP01 {
 				_ = out.Line("Checking that the CA can reach the names over HTTP, then ordering")
-				res, err = t.Issuer.IssueHTTP01(ctx, domain, plan.names, plan.email)
+				res, err = t.Issuer.IssueHTTP01(ctx, domain, plan.names, plan.keyType, plan.email)
 			} else {
 				_ = out.Line("Publishing the DNS challenge records, then ordering")
-				res, err = t.Issuer.IssueDNS01(ctx, domain, plan.names, plan.provider, plan.email)
+				res, err = t.Issuer.IssueDNS01(ctx, domain, plan.names, plan.keyType, plan.provider, plan.email)
 			}
 			if err != nil {
 				return errors.New(trimTLS(err))
 			}
 			_ = out.Printf("Issued by %s: serial %s, valid until %s", res.Issuer, res.Serial, res.NotAfter.UTC().Format(time.DateOnly))
+			if res.KeyType != "" {
+				_ = out.Line("Private key: " + res.KeyType)
+			}
 			switch target {
 			case issuePanel:
 				if err := t.setPanelDomain(domain); err != nil {
@@ -1086,7 +1109,7 @@ func (t *TLSDeps) issueWildcard(ctx context.Context, provider, zone string, out 
 	}
 	defer t.end(zone)
 	_ = out.Printf("%s: ordering %s", zone, strings.Join(names, ", "))
-	res, err := t.Issuer.IssueDNS01(ctx, zone, names, provider, "")
+	res, err := t.Issuer.IssueDNS01(ctx, zone, names, "", provider, "")
 	if err != nil {
 		return errors.New(trimTLS(err))
 	}

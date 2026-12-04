@@ -139,7 +139,7 @@ func TestDirectoryReadLive(t *testing.T) {
 	cur := ""
 	i := newTestIssuer(t, r, IssuerOptions{HTTPClient: a.srv.Client(), Directory: func() string { return cur }})
 	// An empty directory is a typed error, and the setting is consulted per order.
-	_, err := i.IssueDNS01(context.Background(), "example.com", []string{"example.com"}, "cf", "")
+	_, err := i.IssueDNS01(context.Background(), "example.com", []string{"example.com"}, "", "cf", "")
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing provider: %v", err)
 	}
@@ -147,13 +147,13 @@ func TestDirectoryReadLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	i.providers = func(string, []byte) (DNSProvider, error) { return NewMemoryDNS(), nil }
-	if _, err := i.IssueDNS01(context.Background(), "example.com", []string{"example.com"}, "cf", ""); !errors.Is(err, ErrNoDirectory) {
+	if _, err := i.IssueDNS01(context.Background(), "example.com", []string{"example.com"}, "", "cf", ""); !errors.Is(err, ErrNoDirectory) {
 		t.Fatalf("empty directory: %v", err)
 	}
 	cur = a.dir()
 	// The registration succeeds; the order then fails against the fake, which
 	// has no newOrder: what matters is that the live value reached the account.
-	_, _ = i.IssueDNS01(context.Background(), "example.com", []string{"example.com"}, "cf", "")
+	_, _ = i.IssueDNS01(context.Background(), "example.com", []string{"example.com"}, "", "cf", "")
 	if a.newAccounts.Load() != 1 {
 		t.Fatal("the directory returned by the func was not used")
 	}
@@ -163,7 +163,7 @@ func TestWildcardRejectedForHTTP01(t *testing.T) {
 	r := newRig(t)
 	i := newTestIssuer(t, r, IssuerOptions{})
 	for _, names := range [][]string{{"*.example.com"}, {"example.com", "*.example.com"}} {
-		_, err := i.IssueHTTP01(context.Background(), "example.com", names, "")
+		_, err := i.IssueHTTP01(context.Background(), "example.com", names, "", "")
 		if !errors.Is(err, ErrWildcardNeedsDNS) {
 			t.Errorf("names %v: err = %v, want ErrWildcardNeedsDNS", names, err)
 		}
@@ -195,7 +195,7 @@ func TestIssueCancelledContext(t *testing.T) {
 	i.providers = func(string, []byte) (DNSProvider, error) { return NewMemoryDNS(), nil }
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := i.IssueDNS01(ctx, "example.com", []string{"example.com"}, "cf", "")
+	_, err := i.IssueDNS01(ctx, "example.com", []string{"example.com"}, "", "cf", "")
 	if err == nil || (!errors.Is(err, context.Canceled) && !strings.Contains(err.Error(), "context canceled")) {
 		t.Fatalf("err = %v, want a cancellation", err)
 	}
@@ -241,7 +241,7 @@ func dialTo(srv *httptest.Server) func(context.Context, string, string) (net.Con
 
 func (p *probeRig) run(t *testing.T) error {
 	t.Helper()
-	_, err := p.i.IssueHTTP01(context.Background(), "example.com", []string{"example.com", "www.example.com"}, "")
+	_, err := p.i.IssueHTTP01(context.Background(), "example.com", []string{"example.com", "www.example.com"}, "", "")
 	return err
 }
 
@@ -380,7 +380,7 @@ func TestPreflightCancelledContext(t *testing.T) {
 	p := newProbeRig(t, dialTo(srv), 0)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := p.i.IssueHTTP01(ctx, "example.com", []string{"example.com"}, "")
+	_, err := p.i.IssueHTTP01(ctx, "example.com", []string{"example.com"}, "", "")
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}

@@ -34,9 +34,9 @@ const TYPE_LABELS: Record<ChannelType, string> = {
   discord: "Discord",
 }
 
-const INPUT = "border-input bg-card w-full rounded-md border px-2 py-1 text-sm"
-const BUTTON = "border-input rounded-md border px-2 py-1 text-xs"
-const PRIMARY = "bg-primary text-primary-foreground rounded-md px-3 py-1 text-sm disabled:opacity-50"
+const INPUT = "border-input bg-card w-full rounded-fu-xs border px-2 py-1 text-sm"
+const BUTTON = "border-input rounded-fu-xs border px-2 py-1 text-xs"
+const PRIMARY = "bg-primary text-primary-foreground rounded-fu-xs px-3 py-1 text-sm disabled:opacity-50"
 
 /** The Notifications page: the events list, the channels and the delivery log. */
 export function NotificationsPage() {
@@ -91,7 +91,7 @@ function EventsTab() {
       </div>
       {events.isLoading && <p className="text-muted-foreground text-sm">Loading…</p>}
       {events.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-fu-negative-text">
           Could not load events.
         </p>
       )}
@@ -103,15 +103,13 @@ function EventsTab() {
               <SeverityBadge severity={ev.severity} resolved={ev.resolved} />
               <span>{ev.subject}</span>
             </div>
-            <div className="text-muted-foreground text-xs">
-              {ev.kind} · {new Date(ev.at).toLocaleString()}
+            <div className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+              <span>{ev.kind}</span>
+              <span>{new Date(ev.at).toLocaleString()}</span>
               {ev.link && (
-                <>
-                  {" · "}
-                  <a href={ev.link} className="underline">
-                    open
-                  </a>
-                </>
+                <a href={ev.link} className="underline">
+                  open
+                </a>
               )}
             </div>
             {ev.body && <p className="text-muted-foreground mt-1 text-xs whitespace-pre-wrap">{ev.body}</p>}
@@ -123,14 +121,14 @@ function EventsTab() {
 }
 
 function SeverityBadge({ severity, resolved }: { severity: Severity; resolved: boolean }) {
-  if (resolved) return <span className="rounded bg-green-100 px-1.5 text-xs text-green-800">Resolved</span>
+  if (resolved) return <span className="rounded-fu-xs bg-fu-positive-soft px-1.5 text-xs text-fu-positive-text">Resolved</span>
   const cls =
     severity === "critical"
-      ? "bg-red-100 text-red-800"
+      ? "bg-fu-negative-soft text-fu-negative-text"
       : severity === "warning"
-        ? "bg-amber-100 text-amber-800"
+        ? "bg-fu-warning-soft text-fu-warning-text"
         : "bg-muted"
-  return <span className={`rounded px-1.5 text-xs ${cls}`}>{severity}</span>
+  return <span className={`rounded-fu-xs px-1.5 text-xs ${cls}`}>{severity}</span>
 }
 
 function ChannelsTab() {
@@ -169,10 +167,11 @@ function ChannelsTab() {
               <div className="font-medium">
                 {ch.name} <span className="text-muted-foreground text-xs">{TYPE_LABELS[ch.type]}</span>
               </div>
-              <div className="text-muted-foreground text-xs">
-                {ch.enabled ? "On" : "Off"} · from {ch.min_severity}
-                {ch.quiet_start && ch.quiet_end ? ` · quiet ${ch.quiet_start}–${ch.quiet_end}` : ""}
-                {ch.secret_unreadable && " · credentials unreadable, re-enter them"}
+              <div className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+                <span>{ch.enabled ? "On" : "Off"}</span>
+                <span>from {ch.min_severity}</span>
+                {ch.quiet_start && ch.quiet_end ? <span>quiet {ch.quiet_start}–{ch.quiet_end}</span> : null}
+                {ch.secret_unreadable && <span>credentials unreadable, re-enter them</span>}
               </div>
               {result[ch.id] && <div className="text-xs">{result[ch.id]}</div>}
             </div>
@@ -188,7 +187,7 @@ function ChannelsTab() {
                 onClick={() => {
                   if (window.confirm(`Delete channel ${ch.name}? Its delivery log goes too.`)) remove.mutate(ch.id)
                 }}
-                className={`${BUTTON} text-red-700`}
+                className={`${BUTTON} text-fu-negative-text`}
               >
                 Delete
               </button>
@@ -295,7 +294,7 @@ function ChannelForm({ initial, onDone }: { initial: Channel | null; onDone: () 
     <form
       aria-label={initial ? `Edit ${initial.name}` : "New channel"}
       onSubmit={submit}
-      className="bg-card border-border space-y-3 rounded-md border p-4 text-sm"
+      className="border-fu-line bg-fu-surface shadow-fu-card space-y-3 rounded-fu-lg border p-4 text-sm"
     >
       <Field label="Name">
         <input required value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
@@ -372,7 +371,7 @@ function ChannelForm({ initial, onDone }: { initial: Channel | null; onDone: () 
         Enabled
       </label>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-fu-negative-text">
           {error}
         </p>
       )}
@@ -415,7 +414,7 @@ function DeliveriesTab() {
     <section aria-label="Delivery log" className="space-y-3">
       <label className="flex items-center gap-2 text-sm">
         State
-        <select value={state} onChange={(e) => setState(e.target.value as DeliveryState | "")} className="border-input bg-card rounded-md border px-2 py-1 text-sm">
+        <select value={state} onChange={(e) => setState(e.target.value as DeliveryState | "")} className="border-input bg-card rounded-fu-xs border px-2 py-1 text-sm">
           <option value="">All</option>
           {STATES.map((s) => (
             <option key={s} value={s}>

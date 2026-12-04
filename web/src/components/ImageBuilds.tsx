@@ -135,7 +135,7 @@ export function BuildHistory({
                 )}
               </div>
               {build.state === "failed" && build.output && (
-                <pre className="bg-muted overflow-x-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">
+                <pre className="bg-muted overflow-x-auto rounded-fu-xs p-2 font-mono text-xs whitespace-pre-wrap">
                   {build.output.trimEnd()}
                 </pre>
               )}

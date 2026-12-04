@@ -67,8 +67,21 @@ type Site struct {
 	PHPPool string `json:"php_pool,omitempty"`
 	// Rewrite is the URL-rewrite preset of a PHP site: "" (the generic default),
 	// RewriteLaravel or RewriteWordPress.
-	Rewrite   Rewrite   `json:"rewrite"`
-	CreatedAt time.Time `json:"created_at"`
+	Rewrite Rewrite `json:"rewrite"`
+	// Disabled serves the "site is disabled" page at "/" instead of the site's
+	// content. Off by default; the site's files and routes are kept either way.
+	Disabled bool `json:"disabled"`
+	// DisabledPage is the page a disabled site serves; empty means the built-in one.
+	DisabledPage string    `json:"disabled_page"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// boolInt is the 0/1 a SQLite flag column stores.
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // ProxyRoute sends one path prefix of a site to a backend. Path is normalised by
@@ -111,7 +124,7 @@ func ValidRewrite(r Rewrite) bool {
 }
 
 func (s Site) nginx() nginx.Site {
-	return nginx.Site{Domain: s.Domain, Aliases: s.Aliases, Kind: s.Kind, Root: s.Root, ProxyRoutes: s.ProxyRoutes, HasPHP: s.PHPVersion != nil}
+	return nginx.Site{Domain: s.Domain, Aliases: s.Aliases, Kind: s.Kind, Root: s.Root, ProxyRoutes: s.ProxyRoutes, HasPHP: s.PHPVersion != nil, Disabled: s.Disabled, DisabledPage: s.DisabledPage}
 }
 
 // TLSInfo is a site's certificate as the nginx config needs it.
@@ -252,6 +265,10 @@ type CreateInput struct {
 	PHPInfo bool
 	// Rewrite is the URL-rewrite preset of a PHP site.
 	Rewrite Rewrite
+	// Disabled starts the site with the "site is disabled" page.
+	Disabled bool
+	// DisabledPage is that page's HTML; empty means the built-in one.
+	DisabledPage string
 }
 
 // CreateResult is what Create did.
@@ -406,6 +423,11 @@ func (m *Manager) checkCreate(in CreateInput) (Site, error) {
 		return Site{}, invalid("rewrite", "is only for a site that runs PHP")
 	}
 	site.Rewrite = in.Rewrite
+	site.Disabled = in.Disabled
+	if err := nginx.CheckDisabledPage(in.DisabledPage); err != nil {
+		return Site{}, invalid("disabled_page", "%v", err)
+	}
+	site.DisabledPage = in.DisabledPage
 
 	// Proxy routes: the new list, or the old single root target.
 	routes := in.ProxyRoutes
@@ -568,7 +590,7 @@ func (m *Manager) siteFile(ctx context.Context, s Site) (confedit.File, error) {
 	} else if ok {
 		parts = append(parts, part{nginx.BlockWAF, rendered.Block})
 	}
-	if s.PHPVersion != nil {
+	if s.PHPVersion != nil && !s.Disabled {
 		phpBody, err := m.renderPHPInclude(s)
 		if err != nil {
 			return confedit.File{}, err
@@ -746,7 +768,7 @@ func (m *Manager) get(ctx context.Context, q queryer, domain string) (Site, erro
 // siteColumns reads a site row. `proxy_target` is still selected for a rollback
 // to a build that predates proxy routes: it is no longer the truth and nothing
 // writes it, but a downgraded daemon reads a proxy site the way it used to.
-const siteColumns = `SELECT s.domain, s.kind, s.root, s.proxy_target, s.php_version, s.created_at, COALESCE(p.name, ''), s.rewrite
+const siteColumns = `SELECT s.domain, s.kind, s.root, s.proxy_target, s.php_version, s.created_at, COALESCE(p.name, ''), s.rewrite, s.disabled, s.disabled_page
 	FROM sites s LEFT JOIN php_pools p ON p.domain = s.domain`
 
 type scanner interface{ Scan(dest ...any) error }
@@ -757,13 +779,15 @@ func scanSite(r scanner) (Site, error) {
 	var legacyTarget string
 	var created string
 	var rewrite string
-	if err := r.Scan(&s.Domain, &s.Kind, &s.Root, &legacyTarget, &phpVer, &created, &s.PHPPool, &rewrite); err != nil {
+	var disabled int
+	if err := r.Scan(&s.Domain, &s.Kind, &s.Root, &legacyTarget, &phpVer, &created, &s.PHPPool, &rewrite, &disabled, &s.DisabledPage); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Site{}, err
 		}
 		return Site{}, fmt.Errorf("sites: read row: %w", err)
 	}
 	s.Rewrite = Rewrite(rewrite)
+	s.Disabled = disabled != 0
 	// Rows written before migration 0020 carry their route in proxy_target and
 	// have no site_proxy_routes row, and a row written by this build carries an
 	// empty proxy_target. Either way the derived field is the "/" route's target.
@@ -865,8 +889,8 @@ func (m *Manager) insert(ctx context.Context, s Site) error {
 			return fmt.Errorf("%w: %s", ErrConflict, name)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO sites (domain, kind, root, proxy_target, php_version, rewrite, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			s.Domain, string(s.Kind), s.Root, "", s.PHPVersion, string(s.Rewrite), s.CreatedAt.Format(time.RFC3339Nano)); err != nil {
+			`INSERT INTO sites (domain, kind, root, proxy_target, php_version, rewrite, disabled, disabled_page, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			s.Domain, string(s.Kind), s.Root, "", s.PHPVersion, string(s.Rewrite), boolInt(s.Disabled), s.DisabledPage, s.CreatedAt.Format(time.RFC3339Nano)); err != nil {
 			return fmt.Errorf("sites: insert %s: %w", s.Domain, err)
 		}
 		if err := setProxyRoutes(ctx, tx, s.Domain, s.ProxyRoutes); err != nil {

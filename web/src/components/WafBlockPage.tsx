@@ -91,7 +91,7 @@ function BlockPageForm({ data }: { data: WafGlobalResponse }) {
             title="Block page preview"
             sandbox=""
             srcDoc={preview}
-            className="bg-background h-[28rem] w-full rounded-md border"
+            className="bg-background h-[28rem] w-full rounded-fu-xs border"
           />
           <p className="text-muted-foreground text-xs">The reference is a sample; a real block shows the request&apos;s own id.</p>
         </div>

@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router"
-import { CloudDownload, Loader, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 import { ErrorState } from "@/components/ErrorState"
+import { Icon } from "@/components/ingot/icons"
 import { JobsDrawer } from "@/components/JobsDrawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,7 +32,7 @@ export function StoreClamavCard() {
             <CardTitle>ClamAV</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground text-sm">ClamAV is not available on this host; see the daemon log.</p>
+            <p className="text-fu-muted text-sm">ClamAV is not available on this host; see the daemon log.</p>
           </CardContent>
         </Card>
       )
@@ -71,7 +71,7 @@ function ClamavCardBody({ a }: { a: ClamavAvailability }) {
         <Badge variant={state.tone}>{state.badge}</Badge>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fu-muted text-sm">
           An open-source antivirus scanner. Once installed, right-click any file or folder on the{" "}
           <Link to="/files" className="underline underline-offset-4">
             Files page
@@ -81,25 +81,25 @@ function ClamavCardBody({ a }: { a: ClamavAvailability }) {
 
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
           <div className="flex flex-col">
-            <dt className="text-muted-foreground text-xs">Scanner</dt>
+            <dt className="text-fu-muted text-xs">Scanner</dt>
             <dd>{a.installed ? a.version || "installed" : "not installed"}</dd>
           </div>
           <div className="flex flex-col">
-            <dt className="text-muted-foreground text-xs">Signatures</dt>
+            <dt className="text-fu-muted text-xs">Signatures</dt>
             <dd className="tabular-nums">
-              {a.signature_version ? `${a.signature_version} · ${a.signature_date}` : "—"}
+              {a.signature_version ? `${a.signature_version}, ${a.signature_date}` : "—"}
             </dd>
           </div>
           <div className="flex flex-col">
-            <dt className="text-muted-foreground text-xs">Daemon</dt>
+            <dt className="text-fu-muted text-xs">Daemon</dt>
             <dd>{a.installed ? (a.daemon_active ? "running" : "stopped") : "—"}</dd>
           </div>
           <div className="flex flex-col">
-            <dt className="text-muted-foreground text-xs">Signature updater</dt>
+            <dt className="text-fu-muted text-xs">Signature updater</dt>
             <dd>{a.installed ? (a.updater_active ? "running" : "stopped") : "—"}</dd>
           </div>
           <div className="flex flex-col">
-            <dt className="text-muted-foreground text-xs">Scan</dt>
+            <dt className="text-fu-muted text-xs">Scan</dt>
             <dd>{a.scanning ? "running now" : "idle"}</dd>
           </div>
         </dl>
@@ -119,17 +119,17 @@ function ClamavCardBody({ a }: { a: ClamavAvailability }) {
             >
               {uninstall.isPending ? (
                 <>
-                  <Loader className="animate-spin" aria-hidden="true" />
+                  <Icon name="refresh" size={14} className="animate-spin" />
                   Starting…
                 </>
               ) : (
                 <>
-                  <Trash2 aria-hidden="true" />
+                  <Icon name="trash" size={14} />
                   Uninstall ClamAV
                 </>
               )}
             </Button>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-fu-muted text-xs">
               Uninstalling removes the packages and the downloaded signatures. Signatures are kept current by the
               updater service, not by this card.
             </p>
@@ -140,18 +140,18 @@ function ClamavCardBody({ a }: { a: ClamavAvailability }) {
               <Button type="button" disabled={busy} onClick={() => start(install)}>
                 {install.isPending ? (
                   <>
-                    <Loader className="animate-spin" aria-hidden="true" />
+                    <Icon name="refresh" size={14} className="animate-spin" />
                     Starting…
                   </>
                 ) : (
                   <>
-                    <CloudDownload aria-hidden="true" />
+                    <Icon name="download" size={14} />
                     Install ClamAV
                   </>
                 )}
               </Button>
             </div>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-fu-muted text-xs">
               Installs {a.packages.join(", ")} with apt, downloads the first virus signatures (around 300 MB), then
               starts the daemon and the updater. The daemon keeps the signatures in memory, about 1 GB.
             </p>
@@ -169,7 +169,7 @@ function ClamavCardBody({ a }: { a: ClamavAvailability }) {
           </p>
         )}
         {(install.data?.job || uninstall.data?.job) && (
-          <p className="text-muted-foreground text-xs" role="status">
+          <p className="text-fu-muted text-xs" role="status">
             The job is running. Its output is in Jobs.
           </p>
         )}

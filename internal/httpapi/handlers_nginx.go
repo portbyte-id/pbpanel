@@ -260,15 +260,17 @@ func routeInputs(in []proxyRouteJSON) []sites.ProxyRoute {
 }
 
 type createSiteRequest struct {
-	Domain      string           `json:"domain"`
-	Aliases     []string         `json:"aliases"`
-	Kind        string           `json:"kind"`
-	Root        string           `json:"root"`
-	ProxyRoutes []proxyRouteJSON `json:"proxy_routes"`
-	ProxyTarget string           `json:"proxy_target"`
-	PHPVersion  string           `json:"php_version"`
-	PHPInfo     bool             `json:"phpinfo"`
-	Rewrite     string           `json:"rewrite"`
+	Domain       string           `json:"domain"`
+	Aliases      []string         `json:"aliases"`
+	Kind         string           `json:"kind"`
+	Root         string           `json:"root"`
+	ProxyRoutes  []proxyRouteJSON `json:"proxy_routes"`
+	ProxyTarget  string           `json:"proxy_target"`
+	PHPVersion   string           `json:"php_version"`
+	PHPInfo      bool             `json:"phpinfo"`
+	Rewrite      string           `json:"rewrite"`
+	Disabled     bool             `json:"disabled"`
+	DisabledPage string           `json:"disabled_page"`
 }
 
 type siteResponse struct {
@@ -286,7 +288,8 @@ func (s *server) handleCreateSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 		Domain: req.Domain, Aliases: req.Aliases, Kind: sites.Kind(req.Kind),
 		Root: req.Root, ProxyRoutes: routeInputs(req.ProxyRoutes), ProxyTarget: req.ProxyTarget,
 		PHPVersion: req.PHPVersion, PHPInfo: req.PHPInfo,
-		Rewrite: sites.Rewrite(req.Rewrite),
+		Rewrite: sites.Rewrite(req.Rewrite), Disabled: req.Disabled,
+		DisabledPage: req.DisabledPage,
 	})
 	if err != nil {
 		s.writeNginxError(w, r, err)
@@ -307,10 +310,12 @@ func (s *server) handleGetSite(n *NginxDeps, w http.ResponseWriter, r *http.Requ
 // updateSiteRequest uses pointers so an absent field is left alone and an empty
 // list clears the aliases or the proxy routes.
 type updateSiteRequest struct {
-	Aliases     *[]string         `json:"aliases"`
-	ProxyRoutes *[]proxyRouteJSON `json:"proxy_routes"`
-	ProxyTarget *string           `json:"proxy_target"`
-	Rewrite     *string           `json:"rewrite"`
+	Aliases      *[]string         `json:"aliases"`
+	ProxyRoutes  *[]proxyRouteJSON `json:"proxy_routes"`
+	ProxyTarget  *string           `json:"proxy_target"`
+	Rewrite      *string           `json:"rewrite"`
+	Disabled     *bool             `json:"disabled"`
+	DisabledPage *string           `json:"disabled_page"`
 }
 
 func (s *server) handleUpdateSite(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
@@ -328,6 +333,8 @@ func (s *server) handleUpdateSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 		rw := sites.Rewrite(*req.Rewrite)
 		in.Rewrite = &rw
 	}
+	in.Disabled = req.Disabled
+	in.DisabledPage = req.DisabledPage
 	res, err := n.Sites.Update(r.Context(), r.PathValue("domain"), in)
 	if err != nil {
 		s.writeNginxError(w, r, err)

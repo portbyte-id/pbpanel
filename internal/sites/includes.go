@@ -86,10 +86,11 @@ func (m *Manager) featuresOf(s Site) []Feature {
 	f := []Feature{FeatureListen, FeatureNames, FeatureACME, FeatureTLS}
 	// The proxy include exists for every site now, but only a site with routes
 	// has anything in it to keep honest.
-	if len(s.ProxyRoutes) > 0 {
+	// A disabled site's file has no PHP or proxy part, so neither is expected.
+	if len(s.ProxyRoutes) > 0 && !s.Disabled {
 		f = append(f, FeatureProxy)
 	}
-	if s.PHPVersion != nil {
+	if s.PHPVersion != nil && !s.Disabled {
 		f = append(f, FeaturePHP)
 	}
 	return f
@@ -154,6 +155,10 @@ type UpdateInput struct {
 	ProxyTarget *string
 	// Rewrite changes a PHP site's URL-rewrite preset; it re-renders php.conf.
 	Rewrite *Rewrite
+	// Disabled turns the "site is disabled" page on or off.
+	Disabled *bool
+	// DisabledPage replaces the page's HTML; an empty string restores the built-in page.
+	DisabledPage *string
 }
 
 // UpdateResult is what Update did.
@@ -167,7 +172,7 @@ type UpdateResult struct {
 // detached is refused with a DetachedError instead of being written into a file
 // nothing reads.
 func (m *Manager) Update(ctx context.Context, domain string, in UpdateInput) (UpdateResult, error) {
-	if in.Aliases == nil && in.ProxyRoutes == nil && in.ProxyTarget == nil && in.Rewrite == nil {
+	if in.Aliases == nil && in.ProxyRoutes == nil && in.ProxyTarget == nil && in.Rewrite == nil && in.Disabled == nil && in.DisabledPage == nil {
 		return UpdateResult{}, invalid("body", "nothing to change")
 	}
 	if in.ProxyRoutes != nil && in.ProxyTarget != nil {
@@ -264,10 +269,30 @@ func (m *Manager) Update(ctx context.Context, domain string, in UpdateInput) (Up
 		patch.set(FeaturePHP, b)
 	}
 
+	if in.Disabled != nil {
+		next.Disabled = *in.Disabled
+	}
+	if in.DisabledPage != nil {
+		if err := nginx.CheckDisabledPage(*in.DisabledPage); err != nil {
+			return UpdateResult{}, invalid("disabled_page", "%v", err)
+		}
+		next.DisabledPage = *in.DisabledPage
+	}
+
 	if err := m.store(ctx, next); err != nil {
 		return UpdateResult{}, err
 	}
 	files := patch.files()
+	// A disabled site's file is rendered whole: the page replaces the parts a
+	// patch edits in place, so the file is rebuilt from the database, as Regenerate
+	// does. The same goes for leaving the disabled state.
+	if in.Disabled != nil || in.DisabledPage != nil || prev.Disabled {
+		all, err := m.allFiles(ctx, next)
+		if err != nil {
+			return UpdateResult{}, err
+		}
+		files = all
+	}
 	services := []confedit.Service{m.svc}
 	// An alias is a name the site answers to, and the open-appsec policy names
 	// every one of them, so a change to the names re-renders the policy in the
@@ -312,7 +337,7 @@ func (m *Manager) store(ctx context.Context, s Site) error {
 		} else if taken {
 			return fmt.Errorf("%w: %s", ErrConflict, name)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sites SET rewrite = ? WHERE domain = ?`, string(s.Rewrite), s.Domain); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE sites SET rewrite = ?, disabled = ?, disabled_page = ? WHERE domain = ?`, string(s.Rewrite), boolInt(s.Disabled), s.DisabledPage, s.Domain); err != nil {
 			return fmt.Errorf("sites: update %s: %w", s.Domain, err)
 		}
 		if err := setProxyRoutes(ctx, tx, s.Domain, s.ProxyRoutes); err != nil {

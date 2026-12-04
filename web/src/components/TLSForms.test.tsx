@@ -87,6 +87,28 @@ describe("IssueCertForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Choose a DNS provider")
   })
 
+  it("sends no key type when the setting is left in charge", async () => {
+    const user = userEvent.setup()
+    const onSubmit = setup()
+    expect(screen.getByLabelText("Private key")).toHaveValue("setting")
+    await user.click(screen.getByRole("button", { name: "Request certificate" }))
+
+    expect(onSubmit).toHaveBeenCalledWith({ method: "http01", names: ["a.test", "www.a.test"] })
+  })
+
+  it("sends the key type chosen for this one order", async () => {
+    const user = userEvent.setup()
+    const onSubmit = setup()
+    await user.selectOptions(screen.getByLabelText("Private key"), "ec521")
+    await user.click(screen.getByRole("button", { name: "Request certificate" }))
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      method: "http01",
+      names: ["a.test", "www.a.test"],
+      key_type: "ec521",
+    })
+  })
+
   it("requires a name", async () => {
     const user = userEvent.setup()
     const onSubmit = setup()

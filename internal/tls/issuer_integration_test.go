@@ -165,7 +165,7 @@ func TestPebbleHTTP01(t *testing.T) {
 	serveWebroot(t, i)
 	ctx := context.Background()
 
-	first, err := i.IssueHTTP01(ctx, "pb-http01.example.com", []string{"pb-http01.example.com", "www.pb-http01.example.com"}, "ops@example.com")
+	first, err := i.IssueHTTP01(ctx, "pb-http01.example.com", []string{"pb-http01.example.com", "www.pb-http01.example.com"}, "", "ops@example.com")
 	if err != nil {
 		t.Fatalf("IssueHTTP01: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestPebbleHTTP01(t *testing.T) {
 	}
 
 	// Renewal: same account, new key and serial.
-	second, err := i.IssueHTTP01(ctx, "pb-http01.example.com", []string{"pb-http01.example.com", "www.pb-http01.example.com"}, "ops@example.com")
+	second, err := i.IssueHTTP01(ctx, "pb-http01.example.com", []string{"pb-http01.example.com", "www.pb-http01.example.com"}, "", "ops@example.com")
 	if err != nil {
 		t.Fatalf("second IssueHTTP01: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestPebbleHTTP01(t *testing.T) {
 	}
 
 	// A wildcard never reaches the CA over HTTP-01.
-	if _, err := i.IssueHTTP01(ctx, "pb-http01.example.com", []string{"*.pb-http01.example.com"}, ""); err == nil {
+	if _, err := i.IssueHTTP01(ctx, "pb-http01.example.com", []string{"*.pb-http01.example.com"}, "", ""); err == nil {
 		t.Error("wildcard over HTTP-01 was accepted")
 	}
 	// Nothing of the challenge is left in the webroot.
@@ -217,7 +217,7 @@ func TestPebbleDNS01Wildcard(t *testing.T) {
 	}
 
 	names := []string{"pb-dns01.example.com", "*.pb-dns01.example.com"}
-	res, err := i.IssueDNS01(ctx, "pb-dns01.example.com", names, "fake", "ops@example.com")
+	res, err := i.IssueDNS01(ctx, "pb-dns01.example.com", names, "", "fake", "ops@example.com")
 	if err != nil {
 		t.Fatalf("IssueDNS01: %v", err)
 	}

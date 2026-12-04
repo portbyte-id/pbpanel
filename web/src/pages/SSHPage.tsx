@@ -1,4 +1,4 @@
-import { Download, Pause, Play, ShieldAlert } from "lucide-react"
+import { Icon, type IconName } from "@/components/ingot/icons"
 import { useId, useMemo, useState } from "react"
 
 import { ErrorState } from "@/components/ErrorState"
@@ -74,7 +74,7 @@ export function SSHPage() {
   const unavailable = isSSHUnavailable(query.error)
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-range`}>Period</Label>
@@ -130,13 +130,12 @@ export function SSHPage() {
           disabled={unavailable}
           onClick={() => setPaused((p) => !p)}
         >
-          {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
           {paused ? "Resume" : "Pause"}
         </Button>
         {!unavailable && (
           <Button asChild variant="outline">
             <a href={api.sshAbuseIPDBUrl(range)} download>
-              <Download aria-hidden="true" />
+              <Icon name="download" aria-hidden="true" />
               Download for AbuseIPDB
             </a>
           </Button>
@@ -166,7 +165,7 @@ export function SSHPage() {
 function UnavailableState({ error }: { error: ApiError }) {
   return (
     <Callout tone="warning" role="alert" className="flex gap-3">
-      <ShieldAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon name="shield" className="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium">The SSH monitor is not available on this host.</p>
         <p className="text-muted-foreground text-sm">
@@ -179,11 +178,31 @@ function UnavailableState({ error }: { error: ApiError }) {
   )
 }
 
-function Tile({ label, value, tone }: { label: string; value: string; tone?: "destructive" }) {
+function Tile({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: IconName
+  label: string
+  value: string
+  tone?: "destructive"
+}) {
   return (
-    <div className="bg-card flex flex-col gap-1 rounded-lg border p-3">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className={"text-2xl font-semibold tabular-nums " + (tone === "destructive" ? "text-destructive" : "")}>
+    <div className="border-fu-line bg-fu-surface shadow-fu-card flex flex-col gap-3 rounded-fu-lg border p-3">
+      <dt className="text-fu-body flex items-center gap-2 text-[13px] font-medium">
+        <span className="bg-fu-hover text-fu-muted flex size-6 items-center justify-center rounded-fu-xs">
+          <Icon name={icon} size={15} />
+        </span>
+        {label}
+      </dt>
+      <dd
+        className={
+          "text-xl font-medium tracking-[-0.02em] tabular-nums " +
+          (tone === "destructive" ? "text-destructive" : "text-fu-ink")
+        }
+      >
         {value}
       </dd>
     </div>
@@ -196,13 +215,14 @@ function SummaryStrip({ summary }: { summary: SSHSummary }) {
     <section aria-label="Summary for the period" className="flex flex-col gap-4">
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile
+          icon="shield"
           label="Failed attempts"
           value={summary.failed.toLocaleString()}
           tone={summary.failed > 0 ? "destructive" : undefined}
         />
-        <Tile label="Succeeded" value={summary.succeeded.toLocaleString()} />
-        <Tile label="Distinct IPs" value={summary.distinct_ips.toLocaleString()} />
-        <Tile label="Distinct users" value={summary.distinct_users.toLocaleString()} />
+        <Tile icon="check" label="Succeeded" value={summary.succeeded.toLocaleString()} />
+        <Tile icon="globe" label="Distinct IPs" value={summary.distinct_ips.toLocaleString()} />
+        <Tile icon="users" label="Distinct users" value={summary.distinct_users.toLocaleString()} />
       </dl>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -246,7 +266,7 @@ function TopList({
             searchLabel={`Search ${title.toLowerCase()}`}
             placeholder={`Search ${firstHeading.toLowerCase()}`}
           />
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-fu-sm border">
             <table className="w-full text-sm">
               <caption className="sr-only">{title}</caption>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -310,7 +330,7 @@ function AttemptTable({
       </p>
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm" role="status">
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm" role="status">
           No attempts match. Widen the period or clear a filter.
         </p>
       ) : (
@@ -322,7 +342,7 @@ function AttemptTable({
             placeholder="Search IP, username, port or method…"
           />
           <div
-            className="focus-visible:ring-ring relative max-h-[36rem] overflow-auto rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-ring relative max-h-[36rem] overflow-auto rounded-fu-sm border focus-visible:ring-2 focus-visible:outline-none"
             tabIndex={0}
           >
             <table className="w-full text-sm">

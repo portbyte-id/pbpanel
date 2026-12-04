@@ -146,7 +146,7 @@ export function nodeMajors(installed: NodeVersion[], current = ""): string[] {
 
 const textarea =
   "border-input bg-transparent shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 " +
-  "aria-invalid:border-destructive min-h-20 w-full rounded-md border px-3 py-2 font-mono text-sm " +
+  "aria-invalid:border-destructive min-h-20 w-full rounded-fu-xs border px-3 py-2 font-mono text-sm " +
   "outline-none focus-visible:ring-[3px]"
 
 /**
@@ -595,7 +595,7 @@ export function AppForm({
       )}
 
       {!onSettings && (
-        <fieldset className="border-input flex flex-col gap-3 rounded-md border p-3">
+        <fieldset className="border-input flex flex-col gap-3 rounded-fu-xs border p-3">
           <legend className="px-1 text-sm font-medium">Domain</legend>
           <p className="text-muted-foreground text-xs">
             Optional. nginx answers for the domain and passes requests to the app's port, which is set
@@ -861,7 +861,7 @@ export function AppDialog({
                 aria-current={s.active ? "page" : undefined}
                 onClick={s.onSelect}
                 className={cn(
-                  "focus-visible:ring-ring rounded-md px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
+                  "focus-visible:ring-ring rounded-fu-xs px-3 py-2 text-left text-sm whitespace-nowrap outline-none focus-visible:ring-2",
                   s.active
                     ? "bg-accent text-foreground font-medium"
                     : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",

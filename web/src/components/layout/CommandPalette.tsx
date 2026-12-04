@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router"
-import { CornerDownLeft, Globe, Search } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
+import { Icon } from "@/components/ingot/icons"
 import { builtSections, type NavItem } from "@/components/layout/nav"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useSites } from "@/lib/queries"
@@ -27,7 +27,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const entries = useMemo<NavItem[]>(() => {
     const siteEntries: NavItem[] = (sites.data ?? []).map((s) => ({
       label: s.domain,
-      icon: Globe,
+      icon: "globe",
       path: `/sites/${s.domain}`,
       description: "Site",
       keywords: s.aliases.join(" "),
@@ -53,8 +53,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       <DialogContent showCloseButton={false} className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogTitle className="sr-only">Go to page</DialogTitle>
         <DialogDescription className="sr-only">Type to filter pages, arrow keys to choose, Enter to open.</DialogDescription>
-        <div className="border-border flex items-center gap-2 border-b px-3">
-          <Search className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+        <div className="border-fu-line flex items-center gap-2.5 border-b px-4">
+          <Icon name="search" size={16} className="text-fu-muted shrink-0" />
           <input
             autoFocus={canAutoFocus()}
             value={query}
@@ -76,7 +76,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             }}
             placeholder="Go to a page or site…"
             aria-label="Search pages and sites"
-            className="placeholder:text-muted-foreground h-10 w-full bg-transparent text-sm outline-none"
+            className="placeholder:text-fu-faint text-fu-ink h-11 w-full bg-transparent text-sm outline-none"
           />
         </div>
         <ul className="max-h-72 overflow-y-auto overscroll-contain p-1" role="listbox" aria-label="Pages and sites">
@@ -88,14 +88,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 onClick={() => go(item.path)}
                 onMouseMove={() => setActive(i)}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm",
-                  i === active ? "bg-accent text-accent-foreground" : "text-foreground",
+                  "flex w-full items-center gap-2.5 rounded-fu-xs px-2.5 py-2 text-left text-sm",
+                  i === active ? "bg-fu-accent-soft text-fu-accent-text" : "text-fu-ink",
                 )}
               >
-                <item.icon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                <Icon name={item.icon} size={16} className="text-fu-muted shrink-0" />
                 <span className="font-medium">{item.label}</span>
-                <span className="text-muted-foreground truncate text-xs">{item.description}</span>
-                {i === active && <CornerDownLeft className="text-muted-foreground ml-auto size-3.5 shrink-0" aria-hidden="true" />}
+                <span className="text-fu-muted truncate text-xs">{item.description}</span>
+                {i === active && <span className="text-fu-muted ml-auto text-xs">Enter</span>}
               </button>
             </li>
           ))}

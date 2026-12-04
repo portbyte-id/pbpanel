@@ -1,8 +1,8 @@
 import { canAutoFocus } from "@/lib/utils"
 import { useNavigate, useSearch } from "@tanstack/react-router"
-import { Eye, EyeOff } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 
+import { Icon } from "@/components/ingot/icons"
 import { LoginCheck } from "@/components/LoginCheck"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -78,11 +78,16 @@ export function LoginPage() {
   const error = login.error instanceof ApiError ? login.error.detail : null
 
   return (
-    <main className="bg-background flex min-h-svh items-center justify-center px-4">
-      <div className="bg-card w-full max-w-sm rounded-xl border p-8 shadow-lg">
-        <div className="mb-6 flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight">Server Panel</h1>
-          <p className="text-muted-foreground text-sm">Sign in to manage this server.</p>
+    <main className="bg-background flex min-h-svh items-center justify-center px-4 py-10">
+      <div className="flex w-full max-w-sm flex-col gap-8 rounded-fu-lg border border-fu-line bg-fu-surface p-8 shadow-fu-overlay">
+        <div className="flex flex-col items-start gap-4">
+          <span className="flex size-11 items-center justify-center rounded-fu-md bg-fu-accent-soft text-fu-accent-text">
+            <Icon name="server" size={22} />
+          </span>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-semibold tracking-tight text-fu-ink">Server Panel</h1>
+            <p className="text-sm text-fu-muted">Sign in to manage this server.</p>
+          </div>
         </div>
 
         <form onSubmit={submit} className="flex flex-col gap-4">
@@ -117,9 +122,9 @@ export function LoginPage() {
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="text-muted-foreground hover:text-foreground absolute top-0 right-0 grid h-9 w-9 place-items-center rounded-md pointer-coarse:h-10"
+                className="absolute top-1/2 right-1 flex h-8 -translate-y-1/2 items-center rounded-fu-xs px-2.5 text-xs font-medium text-fu-muted hover:bg-fu-hover hover:text-fu-ink pointer-coarse:h-10"
               >
-                {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                {showPassword ? "Hide" : "Show"}
               </button>
             </div>
           </div>
@@ -127,7 +132,7 @@ export function LoginPage() {
           {checkRequired && <LoginCheck key={attempt} onSolved={setSolved} />}
 
           {error && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-sm text-fu-negative-text">
               {error}
             </p>
           )}

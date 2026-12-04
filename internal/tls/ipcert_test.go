@@ -77,7 +77,7 @@ func TestCheckNamesAcceptsAnIPv4Name(t *testing.T) {
 
 func TestIssueDNS01RefusesAnIP(t *testing.T) {
 	i := &Issuer{}
-	_, err := i.IssueDNS01(t.Context(), "45.76.10.4", []string{"45.76.10.4"}, "cf", "")
+	_, err := i.IssueDNS01(t.Context(), "45.76.10.4", []string{"45.76.10.4"}, "", "cf", "")
 	if err == nil {
 		t.Fatal("DNS-01 accepted an IP name")
 	}

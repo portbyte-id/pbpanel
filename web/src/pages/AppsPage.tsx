@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router"
-import { Plus } from "lucide-react"
 import { useState } from "react"
 
 import { AppDialog, type AppSection, type AppSiteNav } from "@/components/AppDialog"
@@ -7,6 +6,8 @@ import { AppLogs } from "@/components/AppLogs"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { CreateSiteDialog } from "@/components/CreateSiteDialog"
 import { TLSCell } from "@/components/TLSCell"
+import { Icon } from "@/components/ingot/icons"
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
@@ -179,7 +180,7 @@ export function AppsTable({
                   Sites that pass requests to this app{app.port == null ? "" : ` on port ${app.port}`}.
                 </p>
                 <Button size="sm" disabled={app.proxy_url === ""} onClick={() => setAddingDomainTo(app)}>
-                  <Plus aria-hidden /> Add domain
+                  <Icon name="plus" size={16} /> Add domain
                 </Button>
               </div>
               {app.proxy_url === "" && (
@@ -189,12 +190,12 @@ export function AppsTable({
               )}
               {mine.length === 0 ? (
                 app.proxy_url !== "" && (
-                  <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm">
+                  <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm">
                     No domain points at this app yet.
                   </p>
                 )
               ) : (
-                <ul className="divide-border border-border divide-y rounded-md border">
+                <ul className="divide-border border-border divide-y rounded-fu-xs border">
                   {mine.map((s) => (
                     <li key={s.domain}>
                       <button
@@ -294,7 +295,7 @@ export function AppsTable({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-muted-foreground max-w-2xl text-sm">{intro}</p>
         <Button onClick={() => setManaging({ name: null, section: "settings" })}>
-          <Plus aria-hidden /> Add app
+          <Icon name="plus" size={16} /> Add app
         </Button>
       </div>
 
@@ -305,9 +306,19 @@ export function AppsTable({
       )}
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-md border border-dashed p-6 text-sm">{empty}</p>
+        <p className="text-muted-foreground border-border rounded-fu-xs border border-dashed p-4 text-sm">{empty}</p>
       ) : (
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard label="Apps" value={String(rows.length)} icon="box" />
+            <KpiCard
+              label="Running now"
+              value={`${rows.filter(isRunning).length} of ${rows.length}`}
+              icon="activity"
+              tone={rows.some((a) => !isRunning(a)) ? "neutral" : "positive"}
+            />
+            <KpiCard label="Domains in front" value={String(new Set(rows.flatMap((a) => domainsOf(a, sites))).size)} icon="globe" />
+          </div>
           <TableToolbar search={filter} onSearchChange={setFilter} searchLabel="Filter apps" placeholder="Filter apps…">
             <TableFilter
               label="State"
@@ -324,10 +335,10 @@ export function AppsTable({
               No rows match the filters.
             </p>
           ) : (
-        <div className="border-border overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-fu-lg border border-fu-line bg-fu-surface shadow-fu-card">
           <table className="w-full text-sm">
             <caption className="sr-only">Apps of this type and the domains in front of them</caption>
-            <thead className="bg-muted text-muted-foreground text-left text-xs">
+            <thead className="bg-fu-sunken text-muted-foreground text-left text-xs">
               <tr>
                 <th scope="col" className="px-3 py-1.5 font-medium">Name</th>
                 <th scope="col" className="px-3 py-1.5 font-medium">Kind</th>

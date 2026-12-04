@@ -1,6 +1,6 @@
-import { RotateCcw } from "lucide-react"
 import { useId, useState } from "react"
 
+import { Icon } from "@/components/ingot/icons"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -53,13 +53,13 @@ export function SettingField({
               aria-label={`Reset ${setting.name} to its default`}
               onClick={() => onChange(setting.default)}
             >
-              <RotateCcw className="size-3.5" />
+              <Icon name="refresh" size={14} />
             </Button>
           )}
         </div>
       </div>
 
-      <p className="text-muted-foreground text-xs">{setting.description}</p>
+      <p className="text-fu-muted text-xs leading-relaxed">{setting.description}</p>
 
       <SettingControl
         id={id}
@@ -163,7 +163,7 @@ function SettingControl({
             spellCheck={false}
             className="w-full font-mono"
           />
-          <span className="text-muted-foreground text-xs">e.g. 90s, 30m, 2h</span>
+          <span className="text-fu-muted text-xs">e.g. 90s, 30m, 2h</span>
         </div>
       )
 

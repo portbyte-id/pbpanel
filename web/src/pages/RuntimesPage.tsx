@@ -1,6 +1,7 @@
 import { SkeletonRows } from "@/components/ui/skeleton"
 import { useId, useState } from "react"
 
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -82,6 +83,15 @@ function NodePanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <KpiCard label="Versions installed" value={String(data.node.length)} icon="box" />
+        <KpiCard
+          label="Versions in use"
+          value={String(data.node.filter((n) => n.used_by.length > 0).length)}
+          icon="activity"
+        />
+        <KpiCard label="nvm" value={data.nvm_installed ? data.nvm_tag : "Not yet installed"} icon="code" />
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>Install Node.js</CardTitle>

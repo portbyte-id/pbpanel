@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
-import { CloudDownload, Loader, Trash2 } from "lucide-react"
 import { useId, useState } from "react"
+
+import { Icon } from "@/components/ingot/icons"
 
 import { AppsecWarning } from "@/components/AppsecWarning"
 import { ErrorState } from "@/components/ErrorState"
@@ -152,12 +153,12 @@ function AppsecCardBody({ a }: { a: AppsecAvailability }) {
               <Button type="button" disabled={!acknowledged || busy} onClick={startInstall}>
                 {install.isPending ? (
                   <>
-                    <Loader className="animate-spin" aria-hidden="true" />
+                    <Icon name="refresh" className="animate-spin" aria-hidden="true" />
                     Starting…
                   </>
                 ) : (
                   <>
-                    <CloudDownload aria-hidden="true" />
+                    <Icon name="download" aria-hidden="true" />
                     Install open-appsec {a.pinned_version || ""}
                   </>
                 )}
@@ -183,12 +184,12 @@ function AppsecCardBody({ a }: { a: AppsecAvailability }) {
             >
               {uninstall.isPending ? (
                 <>
-                  <Loader className="animate-spin" aria-hidden="true" />
+                  <Icon name="refresh" className="animate-spin" aria-hidden="true" />
                   Starting…
                 </>
               ) : (
                 <>
-                  <Trash2 aria-hidden="true" />
+                  <Icon name="trash" aria-hidden="true" />
                   Uninstall the agent
                 </>
               )}

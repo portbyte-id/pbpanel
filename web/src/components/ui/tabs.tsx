@@ -50,7 +50,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
       data-slot="tabs-trigger"
       className={cn(
         "text-muted-foreground hover:text-foreground -mb-px border-b-2 border-transparent px-2.5 py-1.5 pointer-coarse:py-3 text-sm font-medium outline-none",
-        "focus-visible:ring-ring/50 rounded-t-md focus-visible:ring-[3px]",
+        "focus-visible:ring-ring/50 rounded-t-fu-xs focus-visible:ring-[3px]",
         "data-[state=active]:border-primary data-[state=active]:text-foreground",
         className,
       )}

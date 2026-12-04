@@ -37,19 +37,59 @@ describe("CreateSiteForm", () => {
     return onSubmit
   }
 
-  it("submits a site with neither PHP nor routes", async () => {
+  it("takes the domains one per line: the first is the site, the rest are aliases", async () => {
     const user = userEvent.setup()
     const onSubmit = renderForm()
 
-    await user.type(screen.getByLabelText("Domain"), " a.test ")
-    await user.type(screen.getByLabelText("Other domains"), "www.a.test, b.test")
+    await user.type(screen.getByLabelText("Domains"), " a.test \nwww.a.test, b.test")
     await user.click(screen.getByRole("button", { name: "Create site" }))
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "a.test",
-      aliases: ["www.a.test", "b.test"],
-      kind: "static",
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      { domain: "a.test", aliases: ["www.a.test", "b.test"], kind: "static" },
+      { autoSSL: false },
+    )
+  })
+
+  it("starts on static files & PHP, with a folder and no routes", () => {
+    renderForm()
+    expect(screen.getByLabelText("Site type")).toHaveValue("web")
+    expect(screen.getByLabelText("Folder")).toBeInTheDocument()
+    expect(screen.getByText("No routes yet.", { exact: false })).toBeInTheDocument()
+  })
+
+  it("sends the auto SSL choice with the site, off by default", async () => {
+    const user = userEvent.setup()
+    const onSubmit = renderForm()
+    const ssl = screen.getByRole("checkbox", { name: /Create an SSL certificate automatically/ })
+    expect(ssl).not.toBeChecked()
+
+    await user.type(screen.getByLabelText("Domains"), "a.test")
+    await user.click(ssl)
+    await user.click(screen.getByRole("button", { name: "Create site" }))
+    expect(onSubmit).toHaveBeenCalledWith({ domain: "a.test", aliases: [], kind: "static" }, { autoSSL: true })
+  })
+
+  it("starts a site disabled only when the disabled-page box is ticked", async () => {
+    const user = userEvent.setup()
+    const onSubmit = renderForm()
+    const page = screen.getByRole("checkbox", { name: /Start disabled: show a/ })
+    expect(page).not.toBeChecked()
+
+    await user.type(screen.getByLabelText("Domains"), "a.test")
+    await user.click(page)
+    await user.click(screen.getByRole("button", { name: "Create site" }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      { domain: "a.test", aliases: [], kind: "static", disabled: true },
+      { autoSSL: false },
+    )
+  })
+
+  it("leaves the disabled flag out of a site that starts enabled", async () => {
+    const user = userEvent.setup()
+    const onSubmit = renderForm()
+    await user.type(screen.getByLabelText("Domains"), "a.test")
+    await user.click(screen.getByRole("button", { name: "Create site" }))
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("disabled")
   })
 
   it("requires a PHP version only when PHP is switched on", async () => {
@@ -58,24 +98,22 @@ describe("CreateSiteForm", () => {
 
     // Off by default: no version picker, and the create is not blocked by it.
     expect(screen.queryByLabelText("PHP version")).not.toBeInTheDocument()
-    await user.type(screen.getByLabelText("Domain"), "a.test")
+    await user.type(screen.getByLabelText("Domains"), "a.test")
     expect(screen.getByRole("button", { name: "Create site" })).toBeEnabled()
 
     await user.click(screen.getByRole("checkbox", { name: /Run PHP on this site/ }))
     expect(screen.getByLabelText("PHP version")).toHaveValue("8.4")
     await user.click(screen.getByRole("button", { name: "Create site" }))
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "a.test",
-      aliases: [],
-      kind: "php",
-      php_version: "8.4",
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      { domain: "a.test", aliases: [], kind: "php", php_version: "8.4" },
+      { autoSSL: false },
+    )
   })
 
   it("says how to get PHP when switching it on with none installed", async () => {
     const user = userEvent.setup()
     renderForm(null, { phpVersions: [] })
-    await user.type(screen.getByLabelText("Domain"), "a.test")
+    await user.type(screen.getByLabelText("Domains"), "a.test")
     await user.click(screen.getByRole("checkbox", { name: /Run PHP on this site/ }))
     expect(screen.getByText(/No PHP version is installed yet/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Create site" })).toBeDisabled()
@@ -85,56 +123,85 @@ describe("CreateSiteForm", () => {
     const user = userEvent.setup()
     const onSubmit = renderForm(null, { phpVersions: ["8.3"] })
 
-    await user.type(screen.getByLabelText("Domain"), "app.test")
+    await user.type(screen.getByLabelText("Domains"), "app.test")
     await user.click(screen.getByRole("checkbox", { name: /Run PHP on this site/ }))
     await user.click(screen.getByRole("button", { name: "Add route" }))
     await user.type(screen.getByLabelText("Path"), "/api")
     await user.type(screen.getByLabelText("Pass requests to"), "http://127.0.0.1:8080")
     await user.click(screen.getByRole("button", { name: "Create site" }))
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "app.test",
-      aliases: [],
-      kind: "php",
-      php_version: "8.3",
-      proxy_routes: [{ path: "/api", target: "http://127.0.0.1:8080", strip_prefix: true }],
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        domain: "app.test",
+        aliases: [],
+        kind: "php",
+        php_version: "8.3",
+        proxy_routes: [{ path: "/api", target: "http://127.0.0.1:8080", strip_prefix: true }],
+      },
+      { autoSSL: false },
+    )
   })
 
-  it("creates a pure proxy site when the folder is off", async () => {
+  it("a reverse proxy starts with / and http:// ready to fill in", async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.selectOptions(screen.getByLabelText("Site type"), "proxy")
+
+    expect(screen.queryByLabelText("Folder")).not.toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: /Run PHP on this site/ })).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Path")).toHaveValue("/")
+    expect(screen.getByLabelText("Pass requests to")).toHaveValue("http://")
+  })
+
+  it("creates a reverse proxy site from its root route", async () => {
     const user = userEvent.setup()
     const onSubmit = renderForm()
 
-    await user.type(screen.getByLabelText("Domain"), "api.test")
-    await user.click(screen.getByRole("checkbox", { name: /Serve files from a folder/ }))
-    await user.click(screen.getByRole("button", { name: "Add route" }))
-    await user.type(screen.getByLabelText("Path"), "/")
-    await user.type(screen.getByLabelText("Pass requests to"), "http://127.0.0.1:3000")
+    await user.type(screen.getByLabelText("Domains"), "api.test")
+    await user.selectOptions(screen.getByLabelText("Site type"), "proxy")
+    const target = screen.getByLabelText("Pass requests to")
+    await user.clear(target)
+    await user.type(target, "http://127.0.0.1:3000")
     await user.click(screen.getByLabelText(/Strip the prefix/))
     await user.click(screen.getByRole("button", { name: "Create site" }))
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "api.test",
-      aliases: [],
-      kind: "proxy",
-      proxy_routes: [{ path: "/", target: "http://127.0.0.1:3000", strip_prefix: false }],
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        domain: "api.test",
+        aliases: [],
+        kind: "proxy",
+        proxy_routes: [{ path: "/", target: "http://127.0.0.1:3000", strip_prefix: false }],
+      },
+      { autoSSL: false },
+    )
   })
 
-  it("seeds a route from an app's proxy link as a subpath", async () => {
+  it("a reverse proxy cannot be created without a route", async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(screen.getByLabelText("Domains"), "api.test")
+    await user.selectOptions(screen.getByLabelText("Site type"), "proxy")
+    await user.click(screen.getByRole("button", { name: "Remove route /" }))
+    expect(screen.getByRole("button", { name: "Create site" })).toBeDisabled()
+  })
+
+  it("seeds a route from an app's proxy link as the whole site", async () => {
     const user = userEvent.setup()
     const onSubmit = renderForm(null, { initial: { target: "http://127.0.0.1:3011" } })
-    // A seeded route is a subpath, not "/", which would fight the folder.
-    expect(screen.getByLabelText("Path")).toHaveValue("/api")
+    expect(screen.getByLabelText("Site type")).toHaveValue("proxy")
+    expect(screen.getByLabelText("Path")).toHaveValue("/")
     expect(screen.getByLabelText("Pass requests to")).toHaveValue("http://127.0.0.1:3011")
-    await user.type(screen.getByLabelText("Domain"), "a.test")
+    await user.type(screen.getByLabelText("Domains"), "a.test")
     await user.click(screen.getByRole("button", { name: "Create site" }))
-    expect(onSubmit).toHaveBeenCalledWith({
-      domain: "a.test",
-      aliases: [],
-      kind: "static",
-      proxy_routes: [{ path: "/api", target: "http://127.0.0.1:3011", strip_prefix: true }],
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        domain: "a.test",
+        aliases: [],
+        kind: "proxy",
+        proxy_routes: [{ path: "/", target: "http://127.0.0.1:3011", strip_prefix: true }],
+      },
+      { autoSSL: false },
+    )
   })
 
   it("cannot be submitted without a domain", () => {
@@ -152,7 +219,7 @@ describe("CreateSiteForm", () => {
         { field: "proxy_routes" },
       ),
     )
-    await user.type(screen.getByLabelText("Domain"), "a.test")
+    await user.type(screen.getByLabelText("Domains"), "a.test")
     await user.click(screen.getByRole("button", { name: "Add route" }))
     await user.type(screen.getByLabelText("Path"), "/")
     await user.type(screen.getByLabelText("Pass requests to"), "http://127.0.0.1:3000")
@@ -170,7 +237,7 @@ describe("CreateSiteForm", () => {
         field: "domain",
       }),
     )
-    const input = screen.getByLabelText("Domain")
+    const input = screen.getByLabelText("Domains")
     expect(input).toHaveAttribute("aria-invalid", "true")
     const alert = screen.getByRole("alert")
     expect(alert).toHaveTextContent("wildcards are not supported yet")

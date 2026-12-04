@@ -78,7 +78,7 @@ export function AppLogs({ name }: { name: string }) {
         ref={view}
         tabIndex={0}
         aria-label={`Log of ${name}`}
-        className="bg-muted h-96 overflow-auto rounded-md p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap"
+        className="bg-muted h-96 overflow-auto rounded-fu-xs p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap"
       >
         {text === "" ? "No output yet." : text}
       </pre>

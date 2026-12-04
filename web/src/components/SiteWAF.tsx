@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router"
-import { X } from "lucide-react"
 import { useId, useState } from "react"
 
 import { AppsecWarning } from "@/components/AppsecWarning"
+import { Icon } from "@/components/ingot/icons"
 import { ApplyError, ApplyWarnings } from "@/components/ApplyError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { ErrorState } from "@/components/ErrorState"
@@ -235,7 +235,7 @@ function WafForm({
                   return (
                     <label
                       key={m}
-                      className="has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-ring/50 has-[:disabled]:opacity-50 border-input cursor-pointer rounded-md border px-3 py-1.5 text-sm has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-[3px]"
+                      className="has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-ring/50 has-[:disabled]:opacity-50 border-input cursor-pointer rounded-fu-xs border px-3 py-1.5 text-sm has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-[3px]"
                     >
                       <input
                         type="radio"
@@ -511,7 +511,7 @@ function WafForm({
             </p>
             {/* The sentence itself, not only the tab: a disabled Save with no
                 reason is the thing this form is meant not to do. */}
-            <ul className="flex list-disc flex-col gap-0.5 pl-4">
+            <ul className="flex list-none flex-col gap-0.5 pl-4">
               {problemList.map((p) => (
                 <li key={p}>{p}</li>
               ))}
@@ -605,7 +605,7 @@ function EnginePicker({
             <div
               key={e}
               className={
-                "border-input flex flex-col gap-2 rounded-md border p-3 " +
+                "border-input flex flex-col gap-2 rounded-fu-xs border p-3 " +
                 (chosen ? "border-primary/60 bg-primary/5" : "")
               }
             >
@@ -747,7 +747,7 @@ function ExceptionEditor({
       {exceptions.length === 0 ? (
         <p className="text-muted-foreground text-sm">No exceptions.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">open-appsec exceptions</caption>
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -797,7 +797,7 @@ function ExceptionEditor({
 
       <fieldset
         disabled={disabled}
-        className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2"
+        className="grid gap-3 rounded-fu-sm border p-3 sm:grid-cols-2"
         aria-label="Add an open-appsec exception"
       >
         <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -930,7 +930,7 @@ function ChallengeSection({
           {(["pow", "turnstile"] as ChallengeProvider[]).map((p) => (
             <label
               key={p}
-              className="has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-ring/50 has-[:disabled]:opacity-50 border-input cursor-pointer rounded-md border px-3 py-1.5 text-sm has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-[3px]"
+              className="has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-ring/50 has-[:disabled]:opacity-50 border-input cursor-pointer rounded-fu-xs border px-3 py-1.5 text-sm has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-[3px]"
             >
               <input
                 type="radio"
@@ -1127,7 +1127,7 @@ function ListEditor({
           {items.map((item) => (
             <li
               key={item}
-              className="bg-muted flex items-center gap-1 rounded-md py-0.5 pr-0.5 pl-2 font-mono text-xs"
+              className="bg-muted flex items-center gap-1 rounded-fu-xs py-0.5 pr-0.5 pl-2 font-mono text-xs"
             >
               <span className="break-all">{item}</span>
               <button
@@ -1136,7 +1136,7 @@ function ListEditor({
                 onClick={() => onChange(items.filter((i) => i !== item))}
                 className="hover:bg-accent focus-visible:ring-ring/50 rounded p-1 outline-none focus-visible:ring-[3px]"
               >
-                <X className="size-3" aria-hidden="true" />
+                <Icon name="x" size={12} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -1188,7 +1188,7 @@ function ExclusionTable({
       {matching.length === 0 ? (
         <p className="text-muted-foreground text-sm">No exclusion matches the filters.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-fu-sm border">
           <table className="w-full text-sm">
             <caption className="sr-only">Rule exclusions</caption>
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
@@ -1310,7 +1310,7 @@ function ExclusionEditor({
 
       <fieldset
         disabled={disabled}
-        className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2"
+        className="grid gap-3 rounded-fu-sm border p-3 sm:grid-cols-2"
         aria-label="Add a rule exclusion"
       >
         <div className="flex flex-col gap-1.5 sm:col-span-2">

@@ -93,10 +93,10 @@ func TestRenewAdapterTurnsARecordedFailureIntoAnError(t *testing.T) {
 
 type failingIssuer struct{ err error }
 
-func (f failingIssuer) IssueHTTP01(context.Context, string, []string, string) (tls.Result, error) {
+func (f failingIssuer) IssueHTTP01(context.Context, string, []string, string, string) (tls.Result, error) {
 	return tls.Result{}, f.err
 }
 
-func (f failingIssuer) IssueDNS01(context.Context, string, []string, string, string) (tls.Result, error) {
+func (f failingIssuer) IssueDNS01(context.Context, string, []string, string, string, string) (tls.Result, error) {
 	return tls.Result{}, f.err
 }

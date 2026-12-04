@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react"
 import { ApplyError } from "@/components/ApplyError"
 import { ConfigFilePanel } from "@/components/ConfigFilePanel"
 import { BuildHistory, formatBuildTime } from "@/components/ImageBuilds"
+import { KpiCard } from "@/components/ingot/kpi-card"
 import { JobsDrawer } from "@/components/JobsDrawer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -154,7 +155,7 @@ function StatusBody({ status }: { status: NginxServiceStatus }) {
       {!r.done ? (
         <p className="text-muted-foreground">The panel is still setting nginx up after its start.</p>
       ) : r.ok ? null : (
-        <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-md border p-3">
+        <div role="alert" className="border-destructive/40 bg-destructive/5 rounded-fu-xs border p-3">
           <p className="text-destructive font-medium">
             The panel could not bring nginx up when it started.
           </p>
@@ -224,6 +225,11 @@ export function BuildCard() {
           </p>
         ) : (
           <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <KpiCard label="Builds kept" value={String(data.builds.length)} icon="layers" />
+              <KpiCard label="Previous build" value={data.previous ? "Kept" : "None"} icon="refresh" />
+              <KpiCard label="Rebuild" value={data.busy ? "In progress" : "Idle"} icon="sparkle" tone={data.busy ? "accent" : "neutral"} />
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <Badge variant={data.present ? "secondary" : "destructive"}>
                 {data.present ? "present" : "missing"}
@@ -455,14 +461,14 @@ function SettingsForm() {
       </CardHeader>
       <CardContent>
         <form
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
             save.mutate(draft, { onSuccess: () => setSaved(true) })
           }}
         >
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-workers`}>Worker processes</Label>
               <Input
@@ -495,7 +501,7 @@ function SettingsForm() {
 
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-3 text-sm font-medium">Timeouts, in seconds</legend>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               {timeouts.map(({ key, label, hint }) => (
                 <div key={key} className="flex flex-col gap-1.5">
                   <Label htmlFor={`${id}-${key}`}>{label}</Label>

@@ -35,8 +35,8 @@ var ErrNotRenewable = errors.New("tls: certificate was uploaded and cannot be re
 
 // CertIssuer is the part of *Issuer the renewer needs.
 type CertIssuer interface {
-	IssueHTTP01(ctx context.Context, domain string, names []string, email string) (Result, error)
-	IssueDNS01(ctx context.Context, domain string, names []string, providerName, email string) (Result, error)
+	IssueHTTP01(ctx context.Context, domain string, names []string, keyType, email string) (Result, error)
+	IssueDNS01(ctx context.Context, domain string, names []string, keyType, providerName, email string) (Result, error)
 }
 
 // RenewerOptions configures a Renewer.
@@ -207,16 +207,27 @@ func (r *Renewer) scan(ctx context.Context, c Cert) Outcome {
 }
 
 // renew orders the certificate again and installs it.
+//
+// A certificate whose key was chosen for it keeps that key. One that took the
+// tls.acme.key_type setting takes it again, so changing the setting re-keys the
+// certificates already in place on their next renewal rather than waiting for
+// each to be issued by hand.
 func (r *Renewer) renew(ctx context.Context, c Cert) Outcome {
+	// Empty means the setting. An uploaded label ("rsa", "ed25519") is not an
+	// order's key type either, and an upload is never renewed anyway.
+	keyType := c.KeyTypeOverride
+	if CheckKeyType(keyType) != nil {
+		keyType = ""
+	}
 	var err error
 	switch c.Source {
 	case SourceHTTP01:
-		_, err = r.issuer.IssueHTTP01(ctx, c.Domain, c.Names, r.contact())
+		_, err = r.issuer.IssueHTTP01(ctx, c.Domain, c.Names, keyType, r.contact())
 	case SourceDNS01:
 		if c.Provider == "" {
 			err = errors.New("no DNS provider is recorded for this certificate; issue it again from the site's TLS tab")
 		} else {
-			_, err = r.issuer.IssueDNS01(ctx, c.Domain, c.Names, c.Provider, r.contact())
+			_, err = r.issuer.IssueDNS01(ctx, c.Domain, c.Names, keyType, c.Provider, r.contact())
 		}
 	default:
 		err = fmt.Errorf("unknown certificate source %q", c.Source)

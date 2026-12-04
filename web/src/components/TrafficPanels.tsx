@@ -1,6 +1,6 @@
-import { ShieldAlert, ShieldCheck, ShieldOff } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { Icon } from "@/components/ingot/icons"
 import { Badge } from "@/components/ui/badge"
 import { CLASS_SERIES } from "@/components/TrafficChart"
 import {
@@ -44,9 +44,12 @@ export function posture(sites: WafOverviewSite[]): Posture {
 
 export function Panel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="bg-card flex min-w-0 flex-col gap-3 rounded-lg border p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <section
+      aria-label={title}
+      className="border-fu-line bg-fu-surface shadow-fu-card flex min-w-0 flex-col gap-3 rounded-fu-lg border p-4"
+    >
+      <div className="flex items-center justify-between gap-2 border-fu-line border-b pb-2.5">
+        <h2 className="text-fu-ink text-sm font-medium">{title}</h2>
         {aside && <div className="text-muted-foreground text-xs">{aside}</div>}
       </div>
       {children}
@@ -65,8 +68,8 @@ export function PostureBar({ overview, site }: { overview: WafOverview; site: st
 
   if (!overview.available) {
     return (
-      <div role="status" className="border-warning/50 bg-warning/10 flex items-start gap-3 rounded-lg border p-3 text-sm">
-        <ShieldOff className="text-warning mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <div role="status" className="border-warning/50 bg-warning/10 flex items-start gap-3 rounded-fu-sm border p-3 text-sm">
+        <Icon name="alert" size={20} className="text-warning mt-0.5 shrink-0" aria-hidden="true" />
         <div>
           <p className="font-medium">The firewall engine is not available</p>
           <p className="text-muted-foreground text-xs">
@@ -78,7 +81,7 @@ export function PostureBar({ overview, site }: { overview: WafOverview; site: st
   }
 
   const exposed = p.off > 0
-  const Icon = p.total === 0 ? ShieldOff : exposed ? ShieldAlert : ShieldCheck
+  const stateName = exposed ? "alert" : "shield"
   const headline =
     p.total === 0
       ? "No sites yet"
@@ -92,41 +95,43 @@ export function PostureBar({ overview, site }: { overview: WafOverview; site: st
     <section
       aria-label="Protection"
       className={
-        "flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border p-3 " +
+        "flex flex-wrap items-center gap-x-6 gap-y-2 rounded-fu-sm border p-3 " +
         (exposed ? "border-destructive/40 bg-destructive/5" : "bg-card")
       }
     >
       <div className="flex items-center gap-3">
         <Icon
-          className={"size-6 shrink-0 " + (exposed ? "text-destructive" : p.total === 0 ? "text-muted-foreground" : "text-success")}
+          name={stateName}
+          size={24}
+          className={"shrink-0 " + (exposed ? "text-destructive" : p.total === 0 ? "text-muted-foreground" : "text-success")}
           aria-hidden="true"
         />
         <div>
           <p className="text-sm font-semibold">{headline}</p>
           <p className="text-muted-foreground text-xs">
             {overview.flavor === "pqc" ? "ModSecurity with OWASP CRS" : "ModSecurity"}
-            {site === "" ? "" : ` · ${site}`}
+            {site === "" ? "" : `, ${site}`}
           </p>
         </div>
       </div>
       <ul aria-label="Protection by feature" className="flex flex-wrap gap-2 text-xs">
         <li>
-          <Badge variant={p.blocking > 0 ? "success" : "outline"}>Blocking · {p.blocking}</Badge>
+          <Badge variant={p.blocking > 0 ? "success" : "outline"}>Blocking, {p.blocking}</Badge>
         </li>
         <li>
-          <Badge variant={p.detecting > 0 ? "info" : "outline"}>Detection only · {p.detecting}</Badge>
+          <Badge variant={p.detecting > 0 ? "info" : "outline"}>Detection only, {p.detecting}</Badge>
         </li>
         <li>
-          <Badge variant={p.off > 0 ? "destructive" : "outline"}>Off · {p.off}</Badge>
+          <Badge variant={p.off > 0 ? "destructive" : "outline"}>Off, {p.off}</Badge>
         </li>
         <li>
-          <Badge variant="outline">Rate limit · {p.rateLimited}</Badge>
+          <Badge variant="outline">Rate limit, {p.rateLimited}</Badge>
         </li>
         <li>
-          <Badge variant="outline">Challenge · {p.challenged}</Badge>
+          <Badge variant="outline">Challenge, {p.challenged}</Badge>
         </li>
         <li>
-          <Badge variant="outline">Rule exclusions · {p.exclusions}</Badge>
+          <Badge variant="outline">Rule exclusions, {p.exclusions}</Badge>
         </li>
       </ul>
     </section>
@@ -159,7 +164,7 @@ export function ResponseMix({ totals }: { totals: TrafficTotals }) {
       <ul className="flex flex-col gap-1.5 text-sm">
         {rows.map((r) => (
           <li key={r.key} className="flex items-center gap-2">
-            <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
+            <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-fu-xs" style={{ background: r.color }} />
             <span className="flex-1">{r.label}</span>
             <span className="tabular-nums">{r.value.toLocaleString()}</span>
             <span className="text-muted-foreground w-12 text-right text-xs tabular-nums">{percent(r.value, totals.requests)}</span>
@@ -220,11 +225,11 @@ export function FirewallActivity({
       />
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-destructive inline-block size-2.5 rounded-sm" />
+          <span aria-hidden="true" className="bg-destructive inline-block size-2.5 rounded-fu-xs" />
           <span className="tabular-nums font-medium">{blocked.toLocaleString()}</span> blocked
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-warning inline-block size-2.5 rounded-sm" />
+          <span aria-hidden="true" className="bg-warning inline-block size-2.5 rounded-fu-xs" />
           <span className="tabular-nums font-medium">{detected.toLocaleString()}</span> detected only
         </span>
       </div>
