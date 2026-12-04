@@ -25,7 +25,7 @@ import {
   useTLSProviders,
   useUploadSiteCert,
 } from "@/lib/queries"
-import { canRenew, expiryText, expiryTone, formatDate, sourceLabel } from "@/lib/tls"
+import { canRenew, expiryText, expiryTone, formatDate, keyTypeLabel, sourceLabel } from "@/lib/tls"
 
 /** The expiry as a badge: amber inside 14 days, red once expired. */
 export function ExpiryBadge({ daysLeft }: { daysLeft: number }) {
@@ -143,6 +143,8 @@ function Current({ domain, cert }: { domain: string; cert: CertView | null }) {
             </dd>
             <dt className="text-muted-foreground">Issuer</dt>
             <dd className="break-all">{cert.issuer}</dd>
+            <dt className="text-muted-foreground">Private key</dt>
+            <dd>{keyTypeLabel(cert.key_type)}</dd>
             <dt className="text-muted-foreground">Names</dt>
             <dd className="font-mono text-xs break-all">{cert.names.join(", ")}</dd>
             <dt className="text-muted-foreground">Valid from</dt>

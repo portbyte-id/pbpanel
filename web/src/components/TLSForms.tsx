@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type {
   DNSProvider,
   IssueCertInput,
+  IssueKeyType,
   IssueMethod,
   IssuePanelCertInput,
   TLSWarning,
@@ -109,6 +110,39 @@ function MethodFields({
   )
 }
 
+/** The private key the certificate is made with: the setting, or one choice for this order. */
+function KeyTypeField({
+  id,
+  value,
+  onChange,
+}: {
+  id: string
+  value: IssueKeyType
+  onChange: (k: IssueKeyType) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={`${id}-keytype`}>Private key</Label>
+      <Select
+        id={`${id}-keytype`}
+        value={value}
+        onChange={(e) => onChange(e.target.value as IssueKeyType)}
+        aria-describedby={`${id}-keytype-hint`}
+      >
+        <option value="setting">As set in Settings</option>
+        <option value="ec256">ECDSA P-256 (fastest)</option>
+        <option value="ec384">ECDSA P-384</option>
+        <option value="rsa2048">RSA 2048 (oldest clients)</option>
+        <option value="rsa4096">RSA 4096 (slowest handshakes)</option>
+      </Select>
+      <p id={`${id}-keytype-hint`} className="text-muted-foreground text-xs">
+        Applies to this certificate only, and its renewals keep it. With &quot;As set in
+        Settings&quot;, a change to the default reaches this certificate on its next renewal.
+      </p>
+    </div>
+  )
+}
+
 /** Issue a certificate for one site's names. */
 export function IssueCertForm({
   domain,
@@ -131,6 +165,7 @@ export function IssueCertForm({
   const [wildcard, setWildcard] = useState(false)
   const [provider, setProvider] = useState(providers[0]?.name ?? "")
   const [email, setEmail] = useState("")
+  const [keyType, setKeyType] = useState<IssueKeyType>("setting")
   const [problem, setProblem] = useState<string | null>(null)
 
   const submit = (e: React.FormEvent) => {
@@ -143,6 +178,7 @@ export function IssueCertForm({
     const input: IssueCertInput = { method, names }
     if (method === "dns01") input.provider = provider
     if (email.trim() !== "") input.email = email.trim()
+    if (keyType !== "setting") input.key_type = keyType
     onSubmit(input)
   }
 
@@ -194,6 +230,8 @@ export function IssueCertForm({
           </p>
         )}
       </div>
+
+      <KeyTypeField id={id} value={keyType} onChange={setKeyType} />
 
       <ApplyError error={error} fallback="The certificate could not be requested." />
 
@@ -463,6 +501,7 @@ export function PanelIssueForm({
   const [method, setMethod] = useState<IssueMethod>("http01")
   const [provider, setProvider] = useState(providers[0]?.name ?? "")
   const [email, setEmail] = useState("")
+  const [keyType, setKeyType] = useState<IssueKeyType>("setting")
   const [problem, setProblem] = useState<string | null>(null)
 
   const submit = (e: React.FormEvent) => {
@@ -475,6 +514,7 @@ export function PanelIssueForm({
     const input: IssuePanelCertInput = { hostname: names[0], method }
     if (method === "dns01") input.provider = provider
     if (email.trim() !== "") input.email = email.trim()
+    if (keyType !== "setting") input.key_type = keyType
     onSubmit(input)
   }
 
@@ -521,6 +561,8 @@ export function PanelIssueForm({
           has to exist on this server first. If there is none, use DNS-01.
         </p>
       )}
+
+      <KeyTypeField id={id} value={keyType} onChange={setKeyType} />
 
       <ApplyError error={error} fallback="The certificate could not be requested." />
 

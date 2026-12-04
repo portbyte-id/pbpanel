@@ -40,7 +40,7 @@ import {
   useTLSProviders,
   useUploadTLSCert,
 } from "@/lib/queries"
-import { formatDate, renewalStatus, sortCertsBySoonest, sourceLabel } from "@/lib/tls"
+import { formatDate, keyTypeLabel, renewalStatus, sortCertsBySoonest, sourceLabel } from "@/lib/tls"
 
 // The panel's own certificate lives under Settings now; the summary stays
 // exported from here for the tests that already import it.
@@ -458,6 +458,8 @@ function CertificateDialog({
               <dd>{formatDate(cert.not_before)}</dd>
               <dt className="text-muted-foreground">Issuer</dt>
               <dd className="break-words">{cert.issuer || "—"}</dd>
+              <dt className="text-muted-foreground">Private key</dt>
+              <dd>{keyTypeLabel(cert.key_type)}</dd>
               <dt className="text-muted-foreground">Serial</dt>
               <dd className="font-mono text-xs break-all">{cert.serial || "—"}</dd>
               <dt className="text-muted-foreground">Source</dt>

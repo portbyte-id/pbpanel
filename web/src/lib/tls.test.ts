@@ -7,6 +7,7 @@ import {
   expiryTone,
   hasPEM,
   issueProblem,
+  keyTypeLabel,
   renewalStatus,
   sortCertsBySoonest,
   splitNames,
@@ -26,6 +27,7 @@ const cert = (over: Partial<CertView> = {}): CertView => ({
   last_renewal_error: "",
   redirect_http: false,
   provider: "",
+  key_type: "ec256",
   ...over,
 })
 
@@ -91,6 +93,27 @@ describe("renewal", () => {
     expect(renewalStatus(cert({ last_renewal_result: "failed" }))).toBe("Last renewal failed")
     expect(renewalStatus(cert({ last_renewal_result: "ok" }))).toBe("Renewed")
     expect(renewalStatus(cert())).toBe("Not renewed yet")
+  })
+})
+
+describe("keyTypeLabel", () => {
+  it("names the key an order asked for", () => {
+    expect(keyTypeLabel("ec256")).toBe("ECDSA P-256")
+    expect(keyTypeLabel("ec384")).toBe("ECDSA P-384")
+    expect(keyTypeLabel("rsa2048")).toBe("RSA 2048")
+    expect(keyTypeLabel("rsa4096")).toBe("RSA 4096")
+  })
+
+  it("names an uploaded key by its algorithm", () => {
+    expect(keyTypeLabel("rsa")).toBe("RSA")
+    expect(keyTypeLabel("ecdsa")).toBe("ECDSA")
+    expect(keyTypeLabel("ed25519")).toBe("Ed25519")
+  })
+
+  // Rows written before the panel recorded the key were all EC P-256, so an
+  // empty value must not read as an unknown key.
+  it("treats an empty value as the key every old row used", () => {
+    expect(keyTypeLabel("")).toBe("ECDSA P-256")
   })
 })
 

@@ -84,6 +84,14 @@ func newTLS(st *store.Store, reg *settings.Registry, layout install.Layout, audi
 			hmacKey, _ := reg.Str(ctx, settings.KeyTLSACMEEABHMACKey)
 			return kid, hmacKey
 		},
+		// Read on every order, renewals included, so a change of the key size
+		// applies to the next certificate without a restart.
+		KeyType: func() string {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			v, _ := reg.Str(ctx, settings.KeyTLSACMEKeyType)
+			return v
+		},
 	})
 	if err != nil {
 		return nil, err

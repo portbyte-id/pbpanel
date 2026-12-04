@@ -334,6 +334,8 @@ export interface CertView {
   last_renewal_error: string
   redirect_http: boolean
   provider: string
+  /** The key on disk: ec256/ec384/rsa2048/rsa4096 when issued, rsa/ecdsa/ed25519 when uploaded. */
+  key_type: string
 }
 
 export interface TLSWarning {
@@ -349,11 +351,19 @@ export interface UploadCertInput {
 
 export type IssueMethod = "http01" | "dns01"
 
+/**
+ * The private key an order is certified with. "setting" is the
+ * tls.acme.key_type default and is not sent; the rest override it for this one
+ * certificate.
+ */
+export type IssueKeyType = "setting" | "ec256" | "ec384" | "rsa2048" | "rsa4096"
+
 export interface IssueCertInput {
   method: IssueMethod
   names: string[]
   provider?: string
   email?: string
+  key_type?: Exclude<IssueKeyType, "setting">
 }
 
 export interface DNSProvider {
@@ -388,6 +398,7 @@ export interface IssuePanelCertInput {
   method: IssueMethod
   provider?: string
   email?: string
+  key_type?: Exclude<IssueKeyType, "setting">
 }
 
 /* --- Apps and runtimes (M5)--------------------------------------------- */

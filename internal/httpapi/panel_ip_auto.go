@@ -68,7 +68,7 @@ func (t *TLSDeps) AutoIssuePanelIP(ctx context.Context, detect func() (string, b
 	}
 	defer t.end(ip)
 
-	if _, err := t.Issuer.IssueHTTP01(ctx, ip, []string{ip}, email); err != nil {
+	if _, err := t.Issuer.IssueHTTP01(ctx, ip, []string{ip}, "", email); err != nil {
 		return AutoIPResult{Outcome: AutoIPFailed, IP: ip, Reason: trimTLS(err)}
 	}
 	if err := t.setPanelDomain(ip); err != nil {

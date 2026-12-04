@@ -54,9 +54,18 @@ type Cert struct {
 	RedirectHTTP bool
 	// Provider is the DNS provider a dns01 certificate was issued through; empty
 	// for other sources. Renewal orders again with it.
-	Provider  string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Provider string
+	// KeyType is the private key the certificate was made with (ec256, ec384,
+	// rsa2048 or rsa4096). An uploaded certificate carries the algorithm of the
+	// key that was pasted instead.
+	KeyType string
+	// KeyTypeOverride is the key chosen for this one certificate, when the order
+	// named one. Empty means the order took the tls.acme.key_type setting, and a
+	// renewal takes it again: changing the setting re-keys the certificates that
+	// did not override it. A certificate that did keeps its own key.
+	KeyTypeOverride string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Account is an ACME account at one CA. Key and Registration are plaintext here
@@ -121,7 +130,8 @@ func formatTime(t time.Time) string { return t.UTC().Format(timeLayout) }
 func parseTime(s string) (time.Time, error) { return time.Parse(timeLayout, s) }
 
 const certColumns = `id, domain, source, names, not_before, not_after, issuer, serial,
-	last_renewal_at, last_renewal_result, last_renewal_error, redirect_http, provider, created_at, updated_at`
+	last_renewal_at, last_renewal_result, last_renewal_error, redirect_http, provider, key_type,
+	key_type_override, created_at, updated_at`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -132,9 +142,11 @@ func scanCert(r scanner) (Cert, error) {
 		nb, na, created, updated string
 		renewedAt                sql.NullString
 		redirect                 int
+		override                 string
 	)
 	if err := r.Scan(&c.ID, &c.Domain, &c.Source, &names, &nb, &na, &c.Issuer, &c.Serial,
-		&renewedAt, &c.LastRenewalResult, &c.LastRenewalError, &redirect, &c.Provider, &created, &updated); err != nil {
+		&renewedAt, &c.LastRenewalResult, &c.LastRenewalError, &redirect, &c.Provider, &c.KeyType,
+		&override, &created, &updated); err != nil {
 		return Cert{}, err
 	}
 	if err := json.Unmarshal([]byte(names), &c.Names); err != nil {
@@ -159,6 +171,7 @@ func scanCert(r scanner) (Cert, error) {
 		return Cert{}, fmt.Errorf("updated_at of %s: %w", c.Domain, err)
 	}
 	c.RedirectHTTP = redirect != 0
+	c.KeyTypeOverride = override
 	return c, nil
 }
 
@@ -194,6 +207,23 @@ func (s *Store) ListCerts(ctx context.Context) ([]Cert, error) {
 		return nil, fmt.Errorf("tls: list certificates: %w", err)
 	}
 	return out, nil
+}
+
+// normalizeKeyType keeps the column to a value the panel knows. An empty one is
+// the default, since every certificate issued before the choice existed was made
+// with EC P-256; an upload's own label ("rsa", "ed25519") is kept as it is, as it
+// is what is on disk and no order will ever be made with it.
+func normalizeKeyType(keyType string) string {
+	switch keyType {
+	case "":
+		return DefaultKeyType
+	case "rsa", "ecdsa", "ed25519", "unknown":
+		return keyType
+	}
+	if CheckKeyType(keyType) == nil {
+		return keyType
+	}
+	return DefaultKeyType
 }
 
 // PutCert inserts the certificate of c.Domain or replaces the existing one: a
@@ -235,8 +265,9 @@ func (s *Store) PutCert(ctx context.Context, c Cert) error {
 	now := formatTime(s.now())
 	_, err = s.db.ExecContext(ctx, `
 		INSERT INTO certs (domain, source, names, not_before, not_after, issuer, serial,
-			last_renewal_at, last_renewal_result, last_renewal_error, redirect_http, provider, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			last_renewal_at, last_renewal_result, last_renewal_error, redirect_http, provider, key_type,
+			key_type_override, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (domain) DO UPDATE SET
 			source = excluded.source, names = excluded.names,
 			not_before = excluded.not_before, not_after = excluded.not_after,
@@ -245,9 +276,11 @@ func (s *Store) PutCert(ctx context.Context, c Cert) error {
 			last_renewal_result = excluded.last_renewal_result,
 			last_renewal_error = excluded.last_renewal_error,
 			redirect_http = excluded.redirect_http, provider = excluded.provider,
+			key_type = excluded.key_type, key_type_override = excluded.key_type_override,
 			updated_at = excluded.updated_at`,
 		c.Domain, c.Source, string(namesJSON), formatTime(c.NotBefore), formatTime(c.NotAfter),
-		c.Issuer, c.Serial, renewedAt, c.LastRenewalResult, c.LastRenewalError, redirect, c.Provider, now, now)
+		c.Issuer, c.Serial, renewedAt, c.LastRenewalResult, c.LastRenewalError, redirect, c.Provider,
+		normalizeKeyType(c.KeyType), c.KeyTypeOverride, now, now)
 	if err != nil {
 		return fmt.Errorf("tls: put certificate: %w", err)
 	}

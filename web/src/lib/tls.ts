@@ -36,6 +36,32 @@ export function sourceLabel(source: CertView["source"]): string {
   }
 }
 
+/**
+ * A readable name for the private key a certificate carries. An empty value is
+ * a row written before the panel recorded the key; those were all ECDSA P-256.
+ */
+export function keyTypeLabel(keyType: string): string {
+  switch (keyType) {
+    case "ec256":
+      return "ECDSA P-256"
+    case "ec384":
+      return "ECDSA P-384"
+    case "rsa2048":
+      return "RSA 2048"
+    case "rsa4096":
+      return "RSA 4096"
+    case "rsa":
+      return "RSA"
+    case "ecdsa":
+      return "ECDSA"
+    case "ed25519":
+      return "Ed25519"
+    case "":
+      return "ECDSA P-256"
+  }
+  return keyType
+}
+
 /** Uploaded certificates are the operator's to replace; the panel only renews what it issued. */
 export function canRenew(cert: Pick<CertView, "source">): boolean {
   return cert.source !== "upload"

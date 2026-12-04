@@ -470,6 +470,32 @@ func TestTLSNeverUsesReuseport(t *testing.T) {
 	}
 }
 
+// The default TLS block puts ChaCha20 first for both protocol versions. TLS 1.2
+// and 1.3 take their order from different directives, so a change that keeps
+// only one of them would silently fall back to the client's order.
+func TestTLSPrefersChaCha20(t *testing.T) {
+	b, err := testPaths.RenderTLS("a.test", &TLS{
+		CertFile: "/www/panel/ssl/sites/a.test/fullchain.pem",
+		KeyFile:  "/www/panel/ssl/sites/a.test/privkey.pem",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		// TLS 1.3 suites, ChaCha20 first.
+		"ssl_conf_command Ciphersuites TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;",
+		// TLS 1.2 suites, ChaCha20 first for both key exchanges.
+		"ssl_ciphers ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:",
+		// The server's order wins, which PrioritizeChaCha needs.
+		"ssl_prefer_server_ciphers on;",
+		"ssl_conf_command Options PrioritizeChaCha;",
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("tls.conf is missing %q:\n%s", want, b)
+		}
+	}
+}
+
 func TestRenderTLSRefusesFilesOutsideTheSiteCertDir(t *testing.T) {
 	ok := "/www/panel/ssl/sites/a.test/"
 	for _, c := range []TLS{

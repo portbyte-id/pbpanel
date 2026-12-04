@@ -97,6 +97,7 @@ func (s *server) tlsCertUpload(t *TLSDeps, w http.ResponseWriter, r *http.Reques
 	row := tlspkg.Cert{
 		Domain: domain, Source: tlspkg.SourceUpload, Names: parsed.Names,
 		NotBefore: parsed.NotBefore, NotAfter: parsed.NotAfter, Issuer: parsed.Issuer, Serial: parsed.Serial,
+		KeyType: parsed.KeyType,
 	}
 	if snap.row != nil {
 		row.RedirectHTTP = snap.row.RedirectHTTP
