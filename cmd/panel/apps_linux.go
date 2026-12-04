@@ -13,9 +13,8 @@ import (
 
 // prepareAppDir makes an app's working directory and hands a new one to the
 // account the app runs as. The account must exist: supervisord would otherwise
-// fail to start the program, and the operator would find out from a log instead
-// of from the form. A directory that already exists is the operator's and keeps
-// its owner.
+// fail to start the program. A directory that already exists is the operator's
+// and keeps its owner.
 func prepareAppDir(a apps.App) error {
 	u, err := user.Lookup(a.User)
 	if err != nil {

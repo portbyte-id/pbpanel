@@ -29,9 +29,8 @@ type usernameRequest struct {
 // handlePassword changes the admin password after re-checking the current one.
 //
 // SetPassword revokes every session, including the one making this request, so
-// the cookie is cleared and the client must log in again. That is the point of
-// decision 5: a replaced password must not leave old cookies working, and
-// silently sparing the caller's own session would break that promise.
+// the cookie is cleared and the client must log in again: a replaced password
+// must not leave old cookies working.
 func (s *server) handlePassword(w http.ResponseWriter, r *http.Request) {
 	var req passwordRequest
 	if err := decodeJSON(w, r, &req); err != nil {

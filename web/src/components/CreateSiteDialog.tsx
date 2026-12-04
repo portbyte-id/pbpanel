@@ -206,7 +206,7 @@ export interface CreateSiteOptions {
  * The create form, without the dialog or the request around it, so its behaviour
  * is tested as a form.
  *
- * The operator first picks the site type:
+ * Two site types:
  *   - "Static files & PHP": serves a folder; PHP may be switched on. Its optional
  *     reverse-proxy section passes subpaths (such as /api) elsewhere.
  *   - "Reverse proxy": no folder and no PHP. Every request goes to a route, and

@@ -263,9 +263,8 @@ func decodeEnvelope(t *testing.T, rec *httptest.ResponseRecorder) errorEnvelope 
 	return env
 }
 
-// TestClientIPIgnoresForwardedFor is the throttle-bypass guard from the plan's
-// security review: a client that sets X-Forwarded-For must not be able to pick a
-// fresh counter for every attempt.
+// TestClientIPIgnoresForwardedFor is the throttle-bypass guard: a client that
+// sets X-Forwarded-For must not be able to pick a fresh counter for every attempt.
 func TestClientIPIgnoresForwardedFor(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/login", nil)
 	req.RemoteAddr = "198.51.100.4:1234"

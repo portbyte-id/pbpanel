@@ -29,8 +29,8 @@ func ListenAndServeTLS(ctx context.Context, reg *settings.Registry, paths CertPa
 }
 
 // NewServer builds the listener and the http.Server without starting it, so the
-// caller can decide when to bind. Step 0.8 (a port change without lock-out)
-// needs exactly this: start the new listener, then close the old one.
+// caller can decide when to bind: a live port change starts the new listener
+// first, then closes the old one.
 //
 // The pair is served through TLSConfig.GetCertificate, which ListenAndServeTLS
 // accepts when both of its file arguments are empty. ListenAndServe would ignore

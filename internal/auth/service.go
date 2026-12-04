@@ -38,12 +38,9 @@ func (e *LockoutError) Unwrap() error { return ErrLockedOut }
 func lockoutError(retryAt time.Time) error { return &LockoutError{RetryAt: retryAt} }
 
 // dummyHash is verified against when the username does not match, so an unknown
-// user costs the same argon2 work as a known one.
-//
-// It is built lazily rather than in an init function: an init panic would take
-// down commands that never authenticate (`panel --version`), and paying for one
-// argon2 derivation at every CLI start to answer a version flag is waste. The
-// password is random and thrown away, so nothing can log in as it.
+// user costs the same argon2 work as a known one. It is built lazily, not in an
+// init function: an init panic would take down commands that never authenticate.
+// The password is random and thrown away, so nothing can log in as it.
 var dummyHash = sync.OnceValues(func() (string, error) {
 	secret, err := randomToken(32)
 	if err != nil {
@@ -94,12 +91,7 @@ func NewService(st *store.Store, clock Clock, idle func() time.Duration, maxAtte
 // OfflineService builds the service the CLI uses: `panel install` creating the
 // first account and `panel reset-password` replacing it. Only SetPassword,
 // HasAdmin and Username are called on it, and all three work straight off the
-// store.
-//
-// The three login policy functions belong to login, which the CLI never
-// performs, so they return zero: a login attempted through this service fails
-// closed (a session created here would expire at once) rather than running with
-// limits nobody configured.
+// store. The login policy functions return zero, so a login here fails closed.
 func OfflineService(st *store.Store) *Service {
 	return NewService(st, SystemClock{},
 		func() time.Duration { return 0 },

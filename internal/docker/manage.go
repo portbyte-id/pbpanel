@@ -11,10 +11,8 @@ import (
 	"time"
 )
 
-// This file holds the read side and the lifecycle controls behind the Docker
-// page: listings, one-shot resource samples and process lists. Nothing here
-// creates a container; creation stays in Spec/Ensure, which owns the panel's
-// own containers.
+// This file holds the read side and lifecycle controls behind the Docker page:
+// listings, resource samples and process lists. Creation stays in Spec/Ensure.
 
 // EngineInfo is what the Docker page shows about the Engine itself.
 type EngineInfo struct {

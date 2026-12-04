@@ -20,8 +20,7 @@ const (
 // exercised on any OS; the real syscall path is covered in root_unix_test.go.
 var euid = os.Geteuid
 
-// command is one subcommand. Later steps replace run with a real implementation;
-// the parser, the root check and the usage rendering stay as they are.
+// command is one subcommand.
 type command struct {
 	name    string
 	summary string // one line, shown in the command list
@@ -154,10 +153,9 @@ func runWith(ctx context.Context, argv []string, cmds []*command, stdout, stderr
 	return exitOK
 }
 
-// printf writes a diagnostic to the terminal. The write error is deliberately
-// discarded: every call site is on the way out of the process, there is nothing
-// left to report a broken stderr to, and the exit code already carries the
-// outcome. It exists so errcheck does not have to be silenced per call.
+// printf writes a diagnostic to the terminal and discards the write error: every
+// call site is on the way out, and the exit code carries the outcome. It exists
+// so errcheck does not have to be silenced per call.
 func printf(w io.Writer, format string, args ...any) {
 	_, _ = fmt.Fprintf(w, format, args...)
 }

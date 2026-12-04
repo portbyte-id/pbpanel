@@ -59,9 +59,9 @@ type NginxDeps struct {
 	Prebuilt func(ctx context.Context) bool
 }
 
-// nginxRoutes registers the routes of development plan step 1.10. They are
-// registered even when Deps.Nginx is nil, so the UI gets a 503 that says why
-// instead of a 404 that looks like a missing feature.
+// nginxRoutes registers the nginx routes. They are registered even when
+// Deps.Nginx is nil, so the UI gets a 503 that says why instead of a 404 that
+// looks like a missing feature.
 func (s *server) nginxRoutes(mux *http.ServeMux) {
 	h := func(fn func(*NginxDeps, http.ResponseWriter, *http.Request)) http.Handler {
 		return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -212,8 +212,6 @@ func confirmed(w http.ResponseWriter, r *http.Request) bool {
 	}
 	return true
 }
-
-// --- sites -------------------------------------------------------------------
 
 func (s *server) handleListSites(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
 	list, err := n.Sites.List(r.Context())
@@ -460,8 +458,6 @@ func (s *server) handleRegenerateSite(n *NginxDeps, w http.ResponseWriter, r *ht
 	writeJSON(w, http.StatusOK, applyResponse{warningsOf(res)})
 }
 
-// --- global nginx config -----------------------------------------------------
-
 func (s *server) handleGetNginxSettings(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
 	st, err := n.Global.Settings(r.Context())
 	if err != nil {
@@ -519,8 +515,6 @@ func (s *server) handlePutNginxConf(n *NginxDeps, w http.ResponseWriter, r *http
 	}
 	writeJSON(w, http.StatusOK, applyResponse{warningsOf(res)})
 }
-
-// --- history -----------------------------------------------------------------
 
 // siteHistoryFile is `sites/<name>.conf` with exactly one path segment for the
 // name, so the key can never walk out of the sites directory.
@@ -621,8 +615,6 @@ func (s *server) handleHistoryRestore(n *NginxDeps, w http.ResponseWriter, r *ht
 	}
 	writeJSON(w, http.StatusOK, applyResponse{warningsOf(res)})
 }
-
-// --- service status ----------------------------------------------------------
 
 // containerJSON is a service's state as the API reports it. The name is from when
 // nginx ran in a container, and PHP-FPM still does; for nginx, Exists means systemd

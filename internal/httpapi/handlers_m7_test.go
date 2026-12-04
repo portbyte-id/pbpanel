@@ -19,8 +19,6 @@ import (
 	"github.com/portbyte-id/server-panel/internal/sysinfo"
 )
 
-// --- fakes -------------------------------------------------------------------
-
 type fakeSysinfo struct {
 	mu       sync.Mutex
 	history  []sysinfo.Snapshot
@@ -289,8 +287,6 @@ func waitClosed(t *testing.T, ch <-chan struct{}, what string) {
 	}
 }
 
-// --- sysinfo and services ------------------------------------------------------
-
 func TestM7RoutesUnavailableWithoutDeps(t *testing.T) {
 	h := newHarness(t)
 	s := h.login()
@@ -469,8 +465,6 @@ func TestServicesControlAuditsAndMaps(t *testing.T) {
 	}
 }
 
-// --- logs ---------------------------------------------------------------------
-
 func twoSources() []logs.Source {
 	return []logs.Source{
 		{ID: "panel:audit", Label: "Panel audit trail", Kind: logs.KindAudit, Path: "/www/panel/logs/audit.log"},
@@ -629,8 +623,6 @@ func TestLogsSearchErrors(t *testing.T) {
 		t.Errorf("unavailable: %d", rec.Code)
 	}
 }
-
-// --- cron ----------------------------------------------------------------------
 
 func cronFixture() *fakeCron {
 	started := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)

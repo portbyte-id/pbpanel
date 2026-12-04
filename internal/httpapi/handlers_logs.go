@@ -32,7 +32,7 @@ const (
 	searchFlushEvery = 64
 )
 
-// logsRoutes registers the log viewer routes of development plan step 7.7.
+// logsRoutes registers the log viewer routes.
 func (s *server) logsRoutes(mux *http.ServeMux) {
 	h := func(fn func(LogsService, http.ResponseWriter, *http.Request)) http.Handler {
 		return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

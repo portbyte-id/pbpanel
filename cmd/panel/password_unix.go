@@ -24,8 +24,7 @@ var stdinLines = bufio.NewReader(os.Stdin)
 //
 // This is the part of golang.org/x/term's ReadPassword that install needs: check
 // that stdin is a terminal, turn ECHO off, read a line, restore the terminal even
-// on error. The panel already depends on golang.org/x/sys, and adding a module
-// for one function would be a dependency for twenty lines of ioctl.
+// on error. A module for twenty lines of ioctl is not worth the dependency.
 //
 // A non-terminal returns ok=false without reading, which is what makes a piped
 // or scripted install fall through to the generated password instead of

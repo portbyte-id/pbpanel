@@ -204,7 +204,7 @@ func TestIssueCancelledContext(t *testing.T) {
 	}
 }
 
-// --- pre-flight ---
+// Pre-flight.
 
 type probeRig struct {
 	i      *Issuer

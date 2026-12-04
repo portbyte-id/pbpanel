@@ -28,9 +28,8 @@ import (
 
 const (
 	// NVMTag is the pinned nvm release and NVMCommit the commit it must resolve to.
-	// The tag names what to clone; the commit is the pin: git verifies the objects it
-	// fetches, and a tag that was moved to another commit is caught by comparing
-	// HEAD with NVMCommit after the clone. The clone is shallow.
+	// The commit is the pin: a tag moved to another commit is caught by comparing
+	// HEAD with NVMCommit after the shallow clone.
 	NVMTag    = "v0.40.3"
 	NVMCommit = "977563e97ddc66facf3a8e31c6cff01d236f09bd"
 	NVMRepo   = "https://github.com/nvm-sh/nvm.git"

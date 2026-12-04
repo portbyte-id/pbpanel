@@ -97,11 +97,9 @@ type UpgradeResult struct {
 // old one, rename it into place, restart, wait for health, and roll back if the
 // new binary does not answer.
 //
-// The order matters. The migration check runs first because a migration that
-// fails must fail while the old binary is still installed; the restart happens
-// after the rename because systemd execs the path, not an inode; and the health
-// window runs after the restart because that is the only moment the new binary
-// can prove it works.
+// The order matters: migrations are checked while the old binary is still
+// installed, the restart follows the rename because systemd execs the path, not
+// an inode, and health runs last, when the new binary can prove it works.
 func (u *Upgrader) Upgrade(ctx context.Context) (UpgradeResult, error) {
 	var result UpgradeResult
 
@@ -178,11 +176,9 @@ func (u *Upgrader) Upgrade(ctx context.Context) (UpgradeResult, error) {
 		return result, fmt.Errorf("upgrade: install the new binary: %w", err)
 	}
 
-	// A host installed under the old binary name still has that name in
-	// ExecStart: restarting first would put the new binary in place while the
-	// unit went on pointing at the old path, and the next boot would run
-	// whatever is left there. The unit is prepared before the restart so that
-	// the restart is the one the health check covers.
+	// Rewrite the units before the restart: a host installed under the old
+	// binary name still has it in ExecStart, so restarting first would run the
+	// old path.
 	if err := u.reconcileUnits(ctx); err != nil {
 		return result, u.rollback(previous, live, err, &result)
 	}
@@ -208,12 +204,10 @@ func (u *Upgrader) Upgrade(ctx context.Context) (UpgradeResult, error) {
 }
 
 // reconcileUnits rewrites the systemd units when their ExecStart no longer
-// names the installed binary, which is the rename from panel to pbp on a host
-// installed before it. It reloads systemd but never restarts a unit: the
-// caller restarts panel.service once, over the unit as rewritten here.
-//
-// The firewall unit is rewritten but never restarted: it is a oneshot that only
-// matters at the next boot.
+// names the installed binary (the rename from panel to pbp). It reloads systemd
+// but never restarts a unit: the caller restarts panel.service once, over the
+// unit as rewritten here. The firewall unit is a oneshot that only matters at the
+// next boot, so it is rewritten and never restarted.
 func (u *Upgrader) reconcileUnits(ctx context.Context) error {
 	changed, err := reconcileFile(u.Layout.UnitPath, UnitFile(u.Layout.BinaryPath()))
 	if err != nil {
@@ -333,11 +327,9 @@ func (u *Upgrader) sourcePath() (string, error) {
 
 // probeHealth asks the panel's own listener whether it is serving.
 //
-// The certificate is the one install generated, so it is self-signed: the probe
-// verifies nothing rather than trusting the system roots, which is what makes it
-// work on a host whose certificate has never been trusted by anything. The probe
-// proves "a panel is answering on this address", and the daemon restart is what
-// proves "it is the new binary".
+// The certificate is install's own, so it is self-signed: the probe verifies
+// nothing rather than trusting the system roots. It proves a panel answers on
+// this address; the restart is what proves it is the new binary.
 func (u *Upgrader) probeHealth(ctx context.Context) error {
 	addr, err := u.listenAddr(ctx)
 	if err != nil {

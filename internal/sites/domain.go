@@ -31,7 +31,7 @@ var idnaProfile = idna.New(
 
 // NormalizeDomain returns the punycode, lowercase form of a domain, or an error
 // saying what is wrong. Wildcards are refused: they need DNS-01 certificates,
-// which arrive with TLS in M6.
+// which the panel does not issue.
 func NormalizeDomain(field, raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	switch {

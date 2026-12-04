@@ -198,9 +198,8 @@ func TestRenewExpiredCertAndDNSProvider(t *testing.T) {
 	}
 }
 
-// A certificate whose key was chosen for it keeps that key on renewal; one that
-// took the setting takes the setting again, so a changed default re-keys it. An
-// upload's label is not an order's key type and is never passed to the issuer.
+// A certificate that chose its own key keeps it on renewal; one that took the
+// setting takes it again. An upload's label is never passed to the issuer.
 func TestRenewResolvesTheKeyType(t *testing.T) {
 	for _, c := range []struct {
 		name     string

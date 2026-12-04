@@ -56,14 +56,10 @@ func main() {
 	}
 }
 
-// --- a stand-in for nginx ------------------------------------------------------
-//
 // The journey needs sites and a config that can be rejected, and the machine
-// running it may have no Docker. So the HTTP layer and the sites model are the
-// real ones, and what sits behind them is this: files in memory, and a
-// "validator" that refuses any file containing `bogus_directive` with a message
-// shaped like nginx's. What real nginx does with a config is covered by the
-// integration test in internal/sites and by scripts/smoke/1-nginx-sites.sh.
+// running it may have no Docker, so files live in memory and the validator
+// refuses any file containing `bogus_directive` with an nginx-shaped message.
+// Real nginx is covered by internal/sites and scripts/smoke/1-nginx-sites.sh.
 
 type memFS struct {
 	mu    sync.Mutex
@@ -223,13 +219,10 @@ func fakeNginxDeps(st *store.Store) (*httpapi.NginxDeps, error) {
 	}, nil
 }
 
-// --- a stand-in for PHP --------------------------------------------------------
-//
 // One version, 8.3, always ready, with all its files on disk as far as anyone
-// asks. The e2e machine has no PHP build, and the journey needs the site dialog
-// to accept a PHP version: the pool file, the socket and the fastcgi_pass line
-// are rendered for real, so the site file the browser reads has the PHP block
-// exactly as a host would get it. Nothing is installed or started.
+// asks. The pool file, the socket and the fastcgi_pass line are rendered for
+// real, so the site file the browser reads matches what a host would get.
+// Nothing is installed or started.
 type fakePHP struct{ paths php.Paths }
 
 func (f *fakePHP) Paths() php.Paths { return f.paths }

@@ -68,8 +68,7 @@ func (s *Service) Name() string { return ServiceName(s.ver) }
 
 // iniTrouble matches what PHP prints when php.ini or a conf.d file does not
 // parse or names an extension it cannot load. Both commands of Validate report
-// those and still exit 0 (confirmed against php:8.3-fpm and a native 8.3 build),
-// so the exit code alone would let a broken ini go live.
+// those and still exit 0, so the exit code alone would let a broken ini go live.
 var iniTrouble = regexp.MustCompile(`PHP:\s+syntax error|PHP Startup:|PHP (Warning|Fatal error|Parse error)|\b(ERROR|ALERT):`)
 
 // Validate checks the files on disk with two commands run on the host: `php-fpm

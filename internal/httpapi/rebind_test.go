@@ -42,8 +42,8 @@ func TestPortChangeRebindsThenStores(t *testing.T) {
 	}
 }
 
-// TestFailedRebindLeavesThePortSettingUnchanged is the 0.8 requirement: when the
-// new port cannot be bound the write is refused and nothing is stored.
+// TestFailedRebindLeavesThePortSettingUnchanged covers the lock-out case: when
+// the new port cannot be bound the write is refused and nothing is stored.
 func TestFailedRebindLeavesThePortSettingUnchanged(t *testing.T) {
 	h := harnessWithRebind(t, func(int) error { return errors.New("address already in use") })
 	s := h.login()

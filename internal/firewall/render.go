@@ -174,11 +174,10 @@ func commentArg(c string) string {
 	return fmt.Sprintf(" -m comment --comment \"%s\"", c)
 }
 
-// renderForward fills ChainForward, which sees only forwarded traffic. Published
-// container ports are reachable by DNAT, so a connection that was DNATed is judged by
-// the port the client dialled (conntrack's original destination port), with the same
-// allow, block and port rules as the host. Traffic that was not DNATed, such as
-// container to container or a container's own outbound traffic, returns untouched.
+// renderForward fills ChainForward, which sees only forwarded traffic. A connection
+// that was DNATed is judged by the port the client dialled (conntrack's original
+// destination port), with the same allow, block and port rules as the host. Traffic
+// that was not DNATed, such as container to container, returns untouched.
 func renderForward(in RenderInput, f family, line func(string, ...any)) {
 	c := ChainForward
 	line("-A %s -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN", c)

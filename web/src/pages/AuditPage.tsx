@@ -30,10 +30,9 @@ interface Paging {
  * time. Paging is by cursor, not offset, so a write that lands while the reader
  * is on an older page does not shift the rows they are reading.
  *
- * The action column is the HTTP method and path the middleware recorded, so a
- * reader can tell a failed login attempt from a rejected settings write without
- * opening the detail. The detail itself is shown as compact JSON because it is
- * free-form by design and the writer has already redacted it.
+ * The action column is the HTTP method and path the middleware recorded; the
+ * detail is shown as compact JSON because it is free-form by design and the
+ * writer has already redacted it.
  */
 export function AuditPage() {
   const sizeId = useId()

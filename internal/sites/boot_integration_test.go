@@ -13,10 +13,10 @@ import (
 	"github.com/portbyte-id/server-panel/internal/nginx"
 )
 
-// TestRealNginxEndToEnd runs the whole of steps 1.5 to 1.9 against the native
-// nginx: a rendered config passes `nginx -t` and serves a site, a bad raw edit is
-// rolled back with nginx still serving, a crash is restarted by systemd, and a
-// stop by hand is undone by the next reconcile. It needs port 80 free on the host.
+// TestRealNginxEndToEnd runs the native nginx end to end: a rendered config
+// passes `nginx -t` and serves a site, a bad raw edit is rolled back with nginx
+// still serving, a crash is restarted by systemd, and a stop by hand is undone by
+// the next reconcile. It needs port 80 free on the host.
 func TestRealNginxEndToEnd(t *testing.T) {
 	eng := requireNativeHost(t)
 	bg := context.Background()
@@ -45,7 +45,7 @@ func TestRealNginxEndToEnd(t *testing.T) {
 		t.Errorf("unclaimed host: HTTP %d, want the landing page", code)
 	}
 
-	// 1.8: a bad raw edit is rolled back and nginx keeps serving.
+	// A bad raw edit is rolled back and nginx keeps serving.
 	good, err := h.global.ReadConf(bg)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestRealNginxEndToEnd(t *testing.T) {
 		t.Errorf("nginx stopped serving after a rejected edit: %d", code)
 	}
 
-	// 1.8: a good settings change applies and is reflected on disk.
+	// A good settings change applies and is reflected on disk.
 	s := nginx.DefaultHTTPSettings()
 	s.ClientMaxBodySize = "7m"
 	if _, err := h.global.SetSettings(bg, s); err != nil {
@@ -73,7 +73,7 @@ func TestRealNginxEndToEnd(t *testing.T) {
 		t.Errorf("panel-http.conf = %s", b)
 	}
 
-	// 1.9a: nginx crashes. systemd restarts it with no panel involved.
+	// Nginx crashes. systemd restarts it with no panel involved.
 	oldPID := nginxMainPID(t)
 	nginxCrash(t)
 	waitFor(t, "systemd to restart nginx", func() bool { return nginxActive() && nginxMainPID(t) != oldPID })
@@ -82,7 +82,7 @@ func TestRealNginxEndToEnd(t *testing.T) {
 		return code == 200
 	})
 
-	// 1.9b: nginx is stopped by hand. The site is down until the next reconcile.
+	// Nginx is stopped by hand. The site is down until the next reconcile.
 	nginxStop(t)
 	if code, _ := get(t, "a.test"); code == 200 {
 		t.Fatal("the site still answers after nginx was stopped")

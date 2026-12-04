@@ -8,9 +8,7 @@ import (
 )
 
 // dirStore is images.Engine over one version's build directories: a build
-// "exists" while its directory holds an FPM master. It is what lets the shared
-// catalogue, which was written for Docker images, keep a version's builds
-// without knowing they are no longer images.
+// "exists" while its directory holds an FPM master.
 type dirStore struct {
 	p   Paths
 	ver string

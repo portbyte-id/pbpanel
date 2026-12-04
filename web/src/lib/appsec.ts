@@ -3,9 +3,8 @@
  * firewall pages read, and the acknowledgement an install must carry.
  *
  * The tracking warning is never written here. It is one constant on the server
- * (`internal/appsec.Warning`) and the panel renders it verbatim from the API, so
- * the sentence the operator agreed to is the sentence on screen — a copy in this
- * file could drift from it without anyone noticing.
+ * (`internal/appsec.Warning`), rendered verbatim from the API so the sentence
+ * the operator agreed to is the sentence on screen.
  */
 
 /** What the host can do with the engine, and what the agent is doing. */

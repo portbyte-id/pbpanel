@@ -35,10 +35,9 @@ var hardDeny = []string{
 var readOnlyTrees = []string{"/proc", "/sys", "/dev"}
 
 // Policy is the single gate every file operation passes (development plan
-// step 3.1). It is a pure value: no filesystem access, so the same table runs
-// on any host. Symlink resolution is the caller's job (see FS.resolve), which
-// then hands the resolved path back to Check* so a link to /etc is judged as
-// /etc.
+// step 3.1). It is a pure value: no filesystem access. Symlink resolution is the
+// caller's job, which then hands the resolved path back to Check* so a link to
+// /etc is judged as /etc.
 type Policy struct {
 	deny []string
 }

@@ -47,12 +47,9 @@ func (c *Client) ImageInspect(ctx context.Context, ref string) (Image, error) {
 	return img, err
 }
 
-// ImagePull pulls a reference and returns the image it resolved to.
-//
-// The Engine answers 200 and reports a failed pull as a line inside the stream;
-// that line is turned into the returned error. The result is then inspected
-// rather than inferred from the stream ending, so "the stream ended" is never
-// mistaken for "the image is here".
+// ImagePull pulls a reference and returns the image it resolved to. The Engine
+// answers 200 and reports failure inside the stream, so the tag is inspected
+// afterwards rather than trusting the stream ending.
 func (c *Client) ImagePull(ctx context.Context, ref string, progress Progress) (Image, error) {
 	if err := checkRef(ref); err != nil {
 		return Image{}, err
@@ -126,11 +123,9 @@ type BuildOptions struct {
 	Labels map[string]string
 }
 
-// ImageBuild builds an image from a Dockerfile and returns it.
-//
-// As with a pull, a failed build is a 200 with an error line in the stream.
-// The stream alone is not trusted either way (risk 11): the tag is inspected
-// after the stream ends and its absence is a failure.
+// ImageBuild builds an image from a Dockerfile and returns it. As with a pull,
+// a failed build is a 200 with an error line, so the tag is inspected after the
+// stream ends and its absence is a failure.
 func (c *Client) ImageBuild(ctx context.Context, opts BuildOptions, progress Progress) (Image, error) {
 	if err := checkRef(opts.Tag); err != nil {
 		return Image{}, err

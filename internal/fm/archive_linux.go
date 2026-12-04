@@ -302,7 +302,7 @@ func (s *Service) CreateArchive(ctx context.Context, dir string, names []string,
 	return nil
 }
 
-// --- extraction -----------------------------------------------------------
+// Extraction.
 
 type archiveKind int
 
@@ -692,12 +692,11 @@ func statComps(root int, comps []string) (unix.Stat_t, error) {
 	return st, err
 }
 
-// Extract unpacks archive into the directory dest. It reads the archive twice:
-// a first pass writes nothing and rejects any entry that is unsafe, over the
-// limits or colliding, a second pass extracts. A hostile archive is therefore
-// refused before it has written a byte. Every write goes through descriptors
-// opened O_NOFOLLOW, so it cannot leave dest even if the first pass missed a
-// case.
+// Extract unpacks archive into the directory dest. A first pass writes nothing
+// and rejects any entry that is unsafe, over the limits or colliding, so a
+// hostile archive is refused before a byte is written. Every write in the second
+// pass goes through O_NOFOLLOW descriptors, so it cannot leave dest even if the
+// first pass missed a case.
 func (s *Service) Extract(ctx context.Context, archive, dest string, overwrite bool, progress Progress) error {
 	carch, err := s.pol.Clean(archive)
 	if err != nil {

@@ -18,9 +18,9 @@ import (
 //   - a main-context file that loads the attachment module, and the per-server
 //     `cp-nano-nginx-attachment on;` that makes a site inspected. The directive is
 //     unknown to nginx unless the module is loaded (plan §0.5), so the two are
-//     always written and removed in the same change. That is why the module is
-//     loaded only while at least one site uses the engine: every other site then
-//     needs no directive at all, and there is no second state to keep in step.
+//     always written and removed in the same change. The module is loaded only
+//     while at least one site uses the engine, so every other site needs no
+//     directive and there is no second state to keep in step.
 //   - the agent's local policy, which names every open-appsec site by host.
 const (
 	// OpenAppsecModuleFile is the attachment module, as `load_module` takes it:
@@ -93,16 +93,13 @@ type OpenAppsecPolicy struct {
 // without them is accepted by --apply-policy and then silently discarded; see
 // docs/design/open-appsec-step4-findings.md §A.
 //
-// Exceptions are deliberately not rendered. No exception key is proven to work
-// on this agent: path exceptions have no working key at all (plan §6.1), and the
-// named-exception form compiled empty in step 4's probes (§C, same file). A
-// control that silently does nothing is worse than one that is absent, so the
-// policy carries none.
+// Exceptions are deliberately not rendered: no exception key is proven to work on
+// this agent (plan §6.1, step 4 §C), and a control that silently does nothing is
+// worse than one that is absent.
 func RenderOpenAppsecPolicy(sites []OpenAppsecPolicy) []byte {
 	// A site with no host names would render a rule with an empty host, which the
-	// agent compiles into a match on nothing; and a specificRules with no entries
-	// at all is not YAML. Both are dropped here, which also makes the empty case
-	// the `specificRules: []` below.
+	// agent compiles into a match on nothing, and a specificRules with no entries
+	// is not YAML. Both are dropped here.
 	ordered := make([]OpenAppsecPolicy, 0, len(sites))
 	for _, s := range sites {
 		if len(s.Hosts) > 0 {

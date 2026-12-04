@@ -43,10 +43,9 @@ func databasePath() string {
 	return filepath.Join(defaultDataDir, "panel.db")
 }
 
-// openStore opens the database for a one-shot command. A path that does not
-// exist is an error rather than something to create: `panel set` before
-// `pbp install` must not leave an empty database behind for install to trip
-// over later.
+// openStore opens the database for a one-shot command. A missing path is an
+// error rather than something to create: `panel set` before `pbp install` must
+// not leave an empty database behind.
 func openStore(path string) (*store.Store, error) {
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -127,9 +126,7 @@ func info(ctx context.Context, w io.Writer, path string) error {
 // newAuthService builds the auth service the recovery commands use. Only
 // SetPassword and Username are called, and both work straight off the store. The
 // three policy functions belong to login, which the CLI never performs, so they
-// return zero: a login attempted through this service fails closed (a session
-// created here would expire at once) instead of running with limits nobody
-// configured.
+// return zero and a login here fails closed instead of running unconfigured.
 func newAuthService(st *store.Store) *auth.Service {
 	return auth.NewService(st, auth.SystemClock{},
 		func() time.Duration { return 0 },

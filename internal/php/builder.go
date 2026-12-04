@@ -88,10 +88,9 @@ func opcacheInCore(series string) bool {
 // invalidates every layer after an ARG whose value changes, so an argument would
 // recompile the core on every extension change (step 0 measured this).
 //
-// The core layers do still name the build's prefix, because PHP compiles its
-// extension_dir and scan dir in and they must point at the build that is loading
-// them. The price is that the core compile is not shared between builds; see
-// TestDockerfileForCompilesIntoTheBuildsOwnPrefix.
+// The core layers name the build's prefix too, so PHP's compiled-in extension_dir
+// and scan dir resolve on the host; the cost is that the core compile is not
+// shared between builds (TestDockerfileForCompilesIntoTheBuildsOwnPrefix).
 func DockerfileFor(base, id, version string, exts []Extension, p Paths) []byte {
 	prefix := p.BuildPrefix(Series(version), id)
 	return []byte(strings.NewReplacer(
@@ -110,10 +109,8 @@ func DockerfileFor(base, id, version string, exts []Extension, p Paths) []byte {
 
 // extensionRecipe is one layer per extension: its -dev packages, the compile, then
 // the conf.d file that enables it. A bundled extension builds from the PHP source
-// tree, which is what docker-php-ext-install did; a PECL one comes from pecl.
-//
-// Every name and flag here is a catalogue constant or a PECL name already checked
-// by ParseExtensions, never request input.
+// tree, as docker-php-ext-install did; a PECL one comes from pecl. Every name and
+// flag is a catalogue constant or a PECL name already checked by ParseExtensions.
 func extensionRecipe(series string, exts []Extension, prefix string) string {
 	var b strings.Builder
 	for _, e := range exts {

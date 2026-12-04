@@ -66,7 +66,7 @@ function LogFiles() {
   )
 }
 
-/* --- Sources ------------------------------------------------------------ */
+/* Sources */
 
 export function SourceList({
   sources,
@@ -134,7 +134,7 @@ export function SourceList({
   )
 }
 
-/* --- Viewer ------------------------------------------------------------- */
+/* Viewer */
 
 function LogViewer({ source }: { source: LogSource }) {
   return (
@@ -290,7 +290,7 @@ export function TailViewer({ source }: { source: LogSource }) {
   )
 }
 
-/* --- Search ------------------------------------------------------------- */
+/* Search */
 
 type SearchState =
   | { phase: "idle" }

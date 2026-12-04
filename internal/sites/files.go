@@ -156,9 +156,8 @@ func (m *Manager) ReadInclude(ctx context.Context, domain, name string) (Include
 
 // WriteInclude replaces one include file with the operator's text, through
 // confedit: nginx -t must accept it, or the old file is put back and the
-// validator's output comes back in the error. This is how a reverse-proxy
-// site's proxy.conf becomes editable without a panel control for every
-// directive.
+// validator's output comes back in the error. It is how proxy.conf becomes
+// editable without a panel control for every directive.
 func (m *Manager) WriteInclude(ctx context.Context, domain, name string, content []byte) (confedit.Result, error) {
 	if err := checkIncludeName(name); err != nil {
 		return confedit.Result{}, err

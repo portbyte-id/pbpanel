@@ -391,7 +391,7 @@ func TestCreatePHPSiteRejections(t *testing.T) {
 	}
 }
 
-// Step 2.4: two domains that map to one pool name cannot both exist.
+// Two domains that map to one pool name cannot both exist.
 func TestPoolNameCollisionIsRejected(t *testing.T) {
 	r := newPHPRig(t)
 	r.create(t, "a-b.test", "8.3")
@@ -479,7 +479,7 @@ func TestPoolOfANonPHPSite(t *testing.T) {
 	}
 }
 
-// Step 2.6: one apply, three files, new FPM then nginx then old FPM.
+// One apply, three files, new FPM then nginx then old FPM.
 func TestSwitchPHP(t *testing.T) {
 	r := newPHPRig(t)
 	r.create(t, "a.test", "8.3")
@@ -582,7 +582,7 @@ func TestSwitchPHPRejections(t *testing.T) {
 	}
 }
 
-// Step 2.7: deleting a site removes its pool and reloads FPM without stopping it.
+// Deleting a site removes its pool and reloads FPM without stopping it.
 func TestDeletePHPSite(t *testing.T) {
 	r := newPHPRig(t)
 	r.create(t, "a.test", "8.3")

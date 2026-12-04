@@ -92,9 +92,8 @@ export function SiteWAF({ domain, prefill }: { domain: string; prefill?: WafPref
       />
     )
   }
-  // A panel older than the challenge page sends no challenge; fill in the defaults.
-  // The engine and its settings are filled the same way, so a row stored before
-  // they existed reads as ModSecurity with the default confidence.
+  // A row stored before the challenge page or the engine field existed is filled
+  // with the defaults, so it reads as ModSecurity with the default confidence.
   const saved: WafConfig = {
     ...data.config,
     engine: engineOf(data.config),
@@ -197,7 +196,7 @@ function WafForm({
         {/* Panels stay mounted while another tab is shown, so an entry typed in one
             tab is still there when the operator comes back to it. */}
 
-        {/* --- The selected engine's mode and settings ------------------------- */}
+        {/* The selected engine's mode and settings */}
         <TabsContent value="mode" forceMount className="pt-2">
           <section aria-labelledby={`${id}-engine-settings`} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -333,7 +332,7 @@ function WafForm({
           </section>
         </TabsContent>
 
-        {/* --- Challenge page ------------------------------------------------- */}
+        {/* Challenge page */}
         <TabsContent value="challenge" forceMount className="pt-2">
           <ChallengeSection
             domain={domain}
@@ -344,7 +343,7 @@ function WafForm({
           />
         </TabsContent>
 
-        {/* --- Native protections: rate limit and paths ----------------------- */}
+        {/* Native protections: rate limit and paths */}
         <TabsContent value="rate" forceMount className="pt-2">
           <section aria-labelledby={`${id}-native`} className="flex flex-col gap-5">
             <div className="flex flex-col gap-0.5">
@@ -440,7 +439,7 @@ function WafForm({
           </section>
         </TabsContent>
 
-        {/* --- Native protections: IP rules ----------------------------------- */}
+        {/* Native protections: IP rules */}
         <TabsContent value="ip" forceMount className="pt-2">
           <section aria-labelledby={`${id}-ip`} className="flex flex-col gap-5">
             <div className="flex flex-col gap-0.5">
@@ -481,7 +480,7 @@ function WafForm({
           </section>
         </TabsContent>
 
-        {/* --- Exclusions ----------------------------------------------------- */}
+        {/* Exclusions */}
         <TabsContent value="exclusions" forceMount className="pt-2">
           {engine === "open-appsec" ? (
             <ExceptionEditor
@@ -500,7 +499,7 @@ function WafForm({
         </TabsContent>
       </Tabs>
 
-      {/* --- Save ------------------------------------------------------------ */}
+      {/* Save */}
       <div className="bg-background/95 sticky bottom-0 -mx-4 flex flex-col gap-3 border-t px-4 py-3 backdrop-blur-sm">
         <ApplyError error={save.error} fallback="The firewall settings could not be saved." />
         {problemList.length > 0 && (
@@ -566,12 +565,10 @@ function WafForm({
 /**
  * The engine picker: which engine inspects this site's requests.
  *
- * open-appsec is never offered without its tracking statement. The D5 decision
- * (docs/design/open-appsec-plan.md §6.1) is that using this engine can subject
- * the host to Check Point's tracking, and the warning is rendered inline, under
- * the option itself, from the API's own `warning` string — so the choice cannot
- * be made without seeing it. An engine the host cannot run is disabled, says
- * why (the API's `reason`), and links to the Store to install what is missing.
+ * open-appsec is never offered without its tracking statement (the D5 decision,
+ * docs/design/open-appsec-plan.md §6.1), rendered inline from the API's own
+ * `warning` string. An engine the host cannot run is disabled with the API's
+ * `reason` and links to the Store to install what is missing.
  */
 function EnginePicker({
   id,
@@ -679,12 +676,10 @@ function EnginePicker({
 /**
  * The open-appsec exceptions in force, and the form that adds one.
  *
- * A **path** exception is not offered and cannot be added. Step 0 and step 4 both
- * measured that the agent's `urlPath` exception does not compile
- * (docs/design/open-appsec-step4-findings.md §C), so a control for it would do
- * nothing while looking like it did. A stored row that still carries the kind is
- * listed with that reason and can only be removed — the UI never pretends the
- * feature works.
+ * A **path** exception is not offered and cannot be added: the agent's `urlPath`
+ * exception does not compile (docs/design/open-appsec-step4-findings.md §C). A
+ * stored row that still carries the kind is listed with that reason and can
+ * only be removed.
  */
 function ExceptionEditor({
   exceptions,

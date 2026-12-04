@@ -31,8 +31,7 @@ import (
 )
 
 // openAppsecModule is the attachment's file name in a build's modules directory.
-// Step 1's build renames the vendor's libngx_module.so to this at install time
-// (§0.1), so this is what a build that carries the engine has.
+// Step 1's build renames the vendor's libngx_module.so to this at install time.
 const openAppsecModule = "ngx_cp_attachment_module.so"
 
 // wafAvailability says whether ModSecurity can run: every nginx build ships the
@@ -45,9 +44,8 @@ func wafAvailability(built bool) waf.Availability {
 }
 
 // openAppsecStatus reports whether the open-appsec agent is installed and
-// running: the control script exists and its unit is active. Step 2 owns the
-// install, the version and the Store card; this is the minimum a firewall change
-// needs to refuse loading a module whose agent is not there, and it is read on
+// running: the control script exists and its unit is active. A firewall change
+// needs it to refuse loading a module whose agent is not there; it is read on
 // every use so an agent installed later applies without a panel restart.
 func openAppsecStatus(run nginx.Runner) func(ctx context.Context) (bool, string) {
 	return func(ctx context.Context) (bool, string) {
@@ -195,7 +193,7 @@ func retirePHPContainer(ctx context.Context, ver string, eng containerRemover, l
 }
 
 // nginxStack is everything the nginx and sites features run on. The HTTP routes
-// of step 1.10 take it from here.
+// take it from here.
 type nginxStack struct {
 	Editor     *confedit.Editor
 	Service    *nginx.Service
@@ -303,7 +301,7 @@ func newNginxStack(st *store.Store, reg *settings.Registry, layout install.Layou
 	// The second engine: the serving build has to carry the attachment, and the
 	// agent has to be installed and running, before any site may pick it. The
 	// attachment lives in the build prefix beside nginx's own modules, so a build
-	// made before step 1 simply does not have it.
+	// from before it was added simply does not have it.
 	appsecMgr := appsec.New(appsec.Options{
 		ModulePresent: func(ctx context.Context) (bool, error) {
 			built, err := imgs.Present(ctx)
@@ -472,9 +470,8 @@ func (n *nginxStack) appsecAvailability(ctx context.Context) appsec.Availability
 // that names it leaves that site claiming to inspect requests while the
 // attachment fails open on every one of them.
 //
-// It reads the stored configs through the engine's own list, so a site's row is
-// the only thing consulted: a config that asks for the engine is what makes the
-// uninstall unsafe, whether or not its mode is currently inspecting.
+// It reads stored configs, so a config that asks for the engine is what makes
+// the uninstall unsafe, whether or not its mode is currently inspecting.
 func (n *nginxStack) openAppsecInUse(ctx context.Context) (bool, error) {
 	all, err := n.WAF.All(ctx)
 	if err != nil {

@@ -41,9 +41,8 @@ func (e *PreflightError) Error() string {
 func (e *PreflightError) Unwrap() error { return e.Err }
 
 // newProbeClient is the default pre-flight client. It dials the name the way a
-// CA's validator would, ignores proxy variables (a proxy would answer for a
-// server that is not reachable) and never follows a redirect: the challenge path
-// must answer on port 80 itself.
+// CA's validator would, ignores proxy variables and never follows a redirect:
+// the challenge path must answer on port 80 itself.
 func newProbeClient() *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = nil

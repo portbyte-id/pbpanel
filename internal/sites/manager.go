@@ -199,9 +199,8 @@ type Options struct {
 	// written, rather than loading a module whose agent is not there.
 	//
 	// When it is set, every change to an open-appsec site lists it after nginx,
-	// so an apply writes the nginx files and the policy, validates both, reloads
-	// nginx, then hands the policy to the agent — and a failure at any point
-	// rolls all of it back.
+	// so the policy reaches the agent only once nginx has the new config; a
+	// failure at any point rolls all of it back.
 	Appsec confedit.Service
 	// Settings renders panel-main.conf and panel-http.conf. The first firewall
 	// change on a host that predates the firewall uses it to bring them current,
@@ -628,8 +627,7 @@ func (m *Manager) allFiles(ctx context.Context, s Site) ([]confedit.File, error)
 // DeleteResult says what Delete left behind.
 type DeleteResult struct {
 	Apply confedit.Result
-	// WebRoot is the static site's web root, which is kept: moving it to the
-	// trash arrives with M3.
+	// WebRoot is the static site's web root, which is kept rather than removed.
 	WebRoot string
 }
 
@@ -678,8 +676,8 @@ func (m *Manager) Delete(ctx context.Context, domain string) (DeleteResult, erro
 		}
 	}
 	if s.PHPVersion != nil && m.php != nil && s.PHPPool != "" {
-		// nginx lets go of the socket first, then FPM drops the pool. The
-		// master stays up even when this was its last site (step 2.7).
+		// nginx lets go of the socket first, then FPM drops the pool. The master
+		// stays up even when this was its last site.
 		files = append(files, confedit.File{Path: m.php.Paths().PoolFile(*s.PHPVersion, s.PHPPool), Delete: true})
 		services = append(services, m.php.Service(*s.PHPVersion, false))
 	}

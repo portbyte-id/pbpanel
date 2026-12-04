@@ -97,13 +97,13 @@ const (
 )
 
 // The open-appsec attachment, the nginx dynamic module of the second firewall
-// engine. It is a separate repository with no tags and no releases, so a commit is
-// pinned rather than a version, and the archive GitHub makes of that commit is
-// checked against its digest: the same commit always yields the same tarball.
+// engine. The repository has no tags or releases, so a commit is pinned and the
+// archive GitHub makes of it checked against its digest: the same commit always
+// yields the same tarball.
 //
 // The module pairs with an agent release over a versioned IPC protocol (see
-// docs/design/open-appsec-plan.md), so moving this commit is a deliberate change
-// that has to consider the agent pin too.
+// docs/design/open-appsec-plan.md), so moving this commit has to consider the
+// agent pin too.
 const (
 	// openAppsecAttachmentVersion is the attachment commit.
 	openAppsecAttachmentVersion = "4c88f6389e301fd1958b0448f0e0ce01888a20c5"
@@ -134,7 +134,7 @@ func parseHost(r io.Reader) (Host, error) { return native.ParseHost(r, product) 
 
 // BuilderImage is the image a build compiles on: the same distro and release as
 // the host, so the binary links the host's own glibc. The EL family is not built
-// yet (development plan M9: it needs a dnf builder and SELinux labels).
+// yet: it needs a dnf builder and SELinux labels.
 func BuilderImage(h Host) (string, error) { return native.BuilderImage(h, product) }
 
 // DockerfileFor is the build recipe for one build ID on a builder image, for a

@@ -3,10 +3,9 @@ import { ApiError } from "@/lib/api"
 /**
  * A failed config change.
  *
- * When nginx rejected the change the server sends its output verbatim, and it
- * is shown verbatim: the file and line nginx names are what the operator needs
- * to fix, and a paraphrase would lose them. The sentence above it says what
- * state things are in, which nginx's text does not.
+ * When nginx rejected the change, its output is shown verbatim: the file and
+ * line it names are what the operator needs. The sentence above it says what
+ * state things are in.
  */
 export function ApplyError({ error, fallback }: { error: unknown; fallback: string }) {
   if (!error) return null

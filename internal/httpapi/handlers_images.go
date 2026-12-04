@@ -189,9 +189,7 @@ func (s *server) handleActivatePHPBuild(n *NginxDeps, w http.ResponseWriter, r *
 	}{job})
 }
 
-// --- nginx image ---------------------------------------------------------------
-
-// nginxImageRoutes registers the nginx image routes of development plan step 8.6.
+// nginxImageRoutes registers the nginx image routes.
 func (s *server) nginxImageRoutes(mux *http.ServeMux, h func(func(*NginxDeps, http.ResponseWriter, *http.Request)) http.Handler) {
 	mux.Handle("GET /api/nginx/image", h(s.handleGetNginxImage))
 	mux.Handle("POST /api/nginx/image/update", h(s.handleUpdateNginxImage))

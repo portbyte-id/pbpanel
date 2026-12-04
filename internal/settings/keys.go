@@ -75,7 +75,7 @@ const (
 	KeyWAFTurnstileSecret = "waf.turnstile.secret"
 )
 
-// Cron and log settings (development plan M7).
+// Cron and log settings.
 const (
 	// KeyCronAllowShell permits cron jobs of kind "shell". It is read on every
 	// create, update and run, so it applies without a restart.
@@ -92,7 +92,7 @@ const (
 	KeyLogsRotateRetainAge = "logs.rotate.retain_age"
 )
 
-// File manager settings (development plan M3). Sizes are bytes.
+// File manager settings. Sizes are bytes.
 const (
 	KeyFMEditorMaxBytes     = "fm.editor.max_bytes"
 	KeyFMChunkMaxBytes      = "fm.upload.chunk_max_bytes"
@@ -103,9 +103,8 @@ const (
 	KeyFMArchiveMaxEntries  = "fm.archive.max_entries"
 )
 
-// TLS settings (development plan M6). The certificate issuer and the renewal
-// job read them; the defaults are chosen so a fresh install cannot burn the
-// production rate limits.
+// TLS settings. The certificate issuer and the renewal job read them; the
+// defaults cannot burn the production rate limits on a fresh install.
 const (
 	// KeyTLSACMEDirectory is the ACME directory URL new orders go to.
 	KeyTLSACMEDirectory = "tls.acme.directory"
@@ -124,7 +123,7 @@ const (
 
 	// KeyTLSACMEKeyType is the private key every new certificate is made with.
 	// It is read on each order, renewals included, so a change applies to the
-	// next renewal: a site keeps its current key until it is issued again.
+	// next renewal.
 	KeyTLSACMEKeyType = "tls.acme.key_type"
 
 	// DefaultACMEDirectory is Let's Encrypt staging. Staging certificates are
@@ -171,11 +170,10 @@ var acmeDirectoryLabels = map[string]string{
 	ACMEDirectoryGoogleStaging: "Google Public CA (staging, needs EAB)",
 }
 
-// acmeKeyTypes is what tls.acme.key_type offers, in the order the Settings page
-// lists it, and acmeKeyTypeLabels names each one there. The values are the ones
-// internal/tls accepts, spelled out rather than imported: the settings package
-// must not depend on the ACME client, and a test in internal/tls checks that the
-// two lists agree.
+// acmeKeyTypes is what tls.acme.key_type offers, in Settings page order, and
+// acmeKeyTypeLabels names each one. The values are spelled out rather than
+// imported: settings must not depend on the ACME client. A test in internal/tls
+// keeps the two lists in agreement.
 var (
 	acmeKeyTypes = []string{"ec256", "ec384", "ec521", "rsa2048", "rsa4096"}
 
@@ -207,10 +205,9 @@ func validatePHPVersions(value string) error {
 // is why the registry's subscribers apply it (see cmd/panel).
 const KeySitesWebRoots = "sites.web_roots"
 
-// webRootsInstallRoot is the install root the allowlist is checked against. The
-// settings package cannot import install (install imports it), so it is written
-// out here; install.DefaultRoot is the same value. The apply path checks again
-// against the root the panel was installed with.
+// webRootsInstallRoot is the install root the allowlist is checked against,
+// written out because install imports settings. install.DefaultRoot is the same
+// value; the apply path checks again against the installed root.
 const webRootsInstallRoot = "/www"
 
 func validateWebRoots(value string) error {

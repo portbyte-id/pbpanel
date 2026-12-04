@@ -107,7 +107,7 @@ func TestRealPHPEndToEnd(t *testing.T) {
 		t.Fatalf("nginx reconcile: %+v", st)
 	}
 
-	// 2.1: a site cannot use a version that was not installed; an install makes it ready.
+	// A site cannot use a version that was not installed; an install makes it ready.
 	_, err = mgr.Create(bg, CreateInput{Domain: "a.test", Kind: KindPHP, PHPVersion: verA, PHPInfo: true})
 	var ve *ValidationError
 	if !errors.As(err, &ve) {
@@ -126,7 +126,7 @@ func TestRealPHPEndToEnd(t *testing.T) {
 		}
 	}
 
-	// 2.7: no unit runs until a site uses the version.
+	// No unit runs until a site uses the version.
 	if st, found, _ := phpMgr.Status(bg, verA); found && st.Active {
 		t.Fatal("the PHP unit runs before any site uses it")
 	}
@@ -140,7 +140,7 @@ func TestRealPHPEndToEnd(t *testing.T) {
 		t.Fatal("the site serves but panel-php-" + verA + ".service is not active")
 	}
 
-	// 2.2: nothing listens on TCP 9000; the pool is a socket owned by www.
+	// Nothing listens on TCP 9000; the pool is a socket owned by www.
 	if c, err := net.DialTimeout("tcp", "127.0.0.1:9000", time.Second); err == nil {
 		_ = c.Close()
 		t.Error("something listens on TCP 9000")
@@ -160,7 +160,7 @@ func TestRealPHPEndToEnd(t *testing.T) {
 		return strings.Contains(body, "333M")
 	})
 
-	// 2.4: a pool change is accepted by php-fpm -t and the site keeps serving.
+	// A pool change is accepted by php-fpm -t and the site keeps serving.
 	if _, _, err := mgr.SetPool(bg, "a.test", php.PoolSettings{PM: "ondemand", MaxChildren: 3, MaxRequests: 100, IdleTimeout: 5}); err != nil {
 		t.Fatalf("pool: %v", err)
 	}
@@ -199,12 +199,12 @@ func TestRealPHPEndToEnd(t *testing.T) {
 	if _, err := os.Stat(phpPaths.PoolFile(verA, "a_test")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the old pool file is still there: %v", err)
 	}
-	// 2.7: the old version lost its last site and keeps running.
+	// The old version lost its last site and keeps running.
 	if !unitActive(verA) {
 		t.Error("the old version's unit was stopped when its last site left")
 	}
 
-	// 2.7: a unit stopped on the host comes back on the boot reconcile. It is
+	// A unit stopped on the host comes back on the boot reconcile. It is
 	// systemctl that stops it, not the panel, so the flag that keeps a version
 	// down is not set and the reconcile restores it.
 	if out, err := (php.ExecRunner{}).Run(bg, "systemctl", "stop", php.UnitName(verB)); err != nil {

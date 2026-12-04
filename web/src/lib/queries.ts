@@ -655,7 +655,7 @@ export function useDisableFirewall() {
   return useMutation({ meta: { success: "Firewall disabled" }, mutationFn: () => api.disableFirewall(), onSuccess: invalidate })
 }
 
-/* --- Apps and runtimes (M5) ----------------------------------------------- */
+/* Apps and runtimes (M5) */
 
 /** The list polls: an app's state changes under it (a crash, a restart) with no request. */
 export function useApps() {
@@ -717,7 +717,7 @@ export function useUninstallNode() {
   })
 }
 
-/* --- TLS (M6) ------------------------------------------------------------ */
+/* TLS (M6) */
 
 /** A certificate change on one site also changes the all-certificates list. */
 function invalidateSiteTLS(client: QueryClient, domain: string) {
@@ -862,7 +862,7 @@ export function useIssuePanelIPCert() {
   return useMutation({ mutationFn: (input: { ip: string; email?: string }) => api.issuePanelIPCert(input) })
 }
 
-/* --- Dashboard, logs and cron (M7) -------------------------------------- */
+/* Dashboard, logs and cron (M7) */
 
 /**
  * The metrics: the history from `/api/sysinfo` plus each snapshot the stream
@@ -947,7 +947,7 @@ export function useLogSources() {
   return useQuery({ queryKey: queryKeys.logSources, queryFn: () => api.logSources() })
 }
 
-/* --- Updates ------------------------------------------------------------- */
+/* Updates */
 
 /**
  * The running version and the newest release. The server caches GitHub for six
@@ -1000,7 +1000,7 @@ export function useStartUpgrade() {
   })
 }
 
-/* --- Docker -------------------------------------------------------------- */
+/* Docker */
 
 /** Engine facts and counts. A stopped daemon answers 503, which retrying will not fix. */
 export function useDockerInfo() {
@@ -1176,7 +1176,7 @@ export function useCronRun(id: number, runId: number | null) {
   })
 }
 
-/* --- SSH login attempts -------------------------------------------------- */
+/* SSH login attempts */
 
 /**
  * The same value after it has stopped changing for `ms`, so typing into a filter

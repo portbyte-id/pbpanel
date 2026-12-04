@@ -21,10 +21,9 @@ const (
 	// DefaultSocket is where Docker Engine listens on every supported host.
 	DefaultSocket = "/var/run/docker.sock"
 
-	// apiVersion is pinned in every request path. An unversioned path would
-	// mean "whatever the daemon's newest is", so an Engine upgrade could change
-	// the meaning of a request the panel has not changed. 1.44 is the floor
-	// current Engines still accept and the first with the fields used here.
+	// apiVersion is pinned in every request path so an Engine upgrade cannot
+	// change the meaning of a request the panel has not changed. 1.44 is the
+	// floor current Engines still accept and the first with the fields used here.
 	apiVersion = "1.44"
 
 	// maxErrorBody bounds how much of an error response is read. Engine errors
@@ -253,9 +252,8 @@ func parseVersion(s string) ([2]int, error) {
 }
 
 // Names and references end up in request paths, so they are checked against
-// the grammar Docker itself uses before any request is built. That is not
-// defence against the operator (who is root) but against a bug upstream that
-// would otherwise turn into a request for a different resource.
+// the grammar Docker itself uses. That guards against an upstream bug, not the
+// operator, who is root.
 var (
 	nameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 	refRe  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$`)

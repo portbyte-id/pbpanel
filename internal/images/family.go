@@ -363,9 +363,6 @@ func (f *Family) Remove(ctx context.Context, stop func(ctx context.Context) erro
 // Reconcile corrects the catalogue at daemon start. A build left running is
 // failed. A current build whose image has gone is dropped from the pointers. It
 // reports whether a current build serves.
-//
-// There is no legacy image to adopt any more: a build is a directory on the host
-// (or an image with an ID), so an image from before builds had IDs is not one.
 func (f *Family) Reconcile(ctx context.Context) (bool, error) {
 	if err := f.acquire(); err != nil {
 		return false, err

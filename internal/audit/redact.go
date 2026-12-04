@@ -12,8 +12,7 @@ const Redacted = "[redacted]"
 
 // secretKeyFragments are matched case-insensitively as substrings of the detail
 // key, so new_password, csrf_token and X-Api-Key are covered without a list that
-// has to grow every time a caller names a field. Over-redacting is the safe
-// direction: a leaked secret cannot be undone, a hidden field can be renamed.
+// has to grow. Over-redacting is the safe direction.
 var secretKeyFragments = []string{
 	"password",
 	"secret",

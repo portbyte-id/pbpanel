@@ -23,9 +23,8 @@ var ErrSameVersion = errors.New("nginx: that version already serves")
 // The bookkeeping (build IDs, which one is current, which was previous, pruning)
 // is package images, shared with PHP. What differs is what a build is: here a
 // directory made by the builder, and "serving" means the CurrentLink symlink names
-// it and the unit has been restarted onto it.
-//
-// There is one family of builds per nginx version, and one version is active.
+// it and the unit has been restarted onto it. There is one family of builds per
+// nginx version, and one version is active.
 type Images struct {
 	p   Paths
 	run Runner
@@ -72,14 +71,10 @@ func (i *Images) family(version string) (*images.Family, error) {
 				return i.b.Build(ctx, b.ID, version, progress)
 			},
 			Check: func(ctx context.Context, b images.Build, serving bool) (string, error) {
-				// The first build is made while the panel is still writing nginx's
-				// config files, so `nginx -t` would fail on files that do not exist
-				// yet. On a host upgraded from the container runtime the files exist
-				// but still name paths that only the image had; the reconcile
-				// rewrites them after this build, and the validation that follows
-				// the rewrite is the first real test. Once a native build serves, the
-				// live configuration is checked against every candidate, whether or
-				// not its family serves: that is what makes a version switch safe.
+				// The first build runs while the panel is still writing nginx's
+				// config files, so there is nothing valid to check it against yet;
+				// the reconcile validates after writing them. Once a build serves,
+				// every candidate is checked against the live configuration.
 				if !serving && (!i.configPresent() || !i.anyServes()) {
 					return "", nil
 				}
@@ -187,11 +182,10 @@ func (i *Images) Activate(ctx context.Context, id string) (images.Build, error) 
 // SetVersion makes another nginx version serve. A version that was built before
 // and whose files are still here is reused; otherwise it is compiled. Either way
 // the live configuration is checked against it before nginx is touched, and a
-// failed swap puts the old build back. The new version is recorded only once it
-// serves.
+// failed swap puts the old build back.
 //
-// version may be a series (1.30) or one release of it (1.30.1). A series takes the
-// newest patch nginx.org has at build time; a release pins that one.
+// version may be a series (1.30) or one release (1.30.1): a series takes the
+// newest patch nginx.org has at build time, a release pins that one.
 func (i *Images) SetVersion(ctx context.Context, version string, progress docker.Progress) (images.Build, error) {
 	if err := CheckVersion(version); err != nil {
 		return images.Build{}, err
@@ -271,10 +265,8 @@ func (i *Images) Reconcile(ctx context.Context) (bool, error) {
 
 // swap makes nginx run the build `to`. `from` is the build serving now, or "" when
 // none does. The link is switched first; a running nginx is then restarted onto
-// it, since a binary cannot be swapped under a reload. A nginx that is not
-// running has nothing to restart: the boot reconcile starts it on the new link.
-// When the restart does not hold, the link is put back and nginx restarted on the
-// old build, so a failed swap leaves what served before serving.
+// it, since a binary cannot be swapped under a reload. When the restart does not
+// hold, the link is put back and nginx restarted on the old build.
 func (i *Images) swap(ctx context.Context, from, to string) error {
 	toID, err := idOfTag(to)
 	if err != nil {

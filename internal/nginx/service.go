@@ -197,10 +197,9 @@ type Runtime struct {
 }
 
 // WithRetire sets what runs right before nginx is first started by the unit: it
-// removes whatever else holds nginx's ports. A host upgraded from the container
-// runtime still has the panel-nginx container serving on 80 and 443, and the
-// native nginx cannot bind them until it is gone. It does not run when nginx is
-// already running under systemd.
+// removes whatever else holds nginx's ports, such as the panel-nginx container a
+// host upgraded from the container runtime still runs. It does not run when nginx
+// is already running under systemd.
 func (r *Runtime) WithRetire(f func(ctx context.Context) error) *Runtime {
 	r.retire = f
 	return r

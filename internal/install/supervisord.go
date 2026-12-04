@@ -205,7 +205,7 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// --- install steps -------------------------------------------------------------
+// Install steps
 
 func (s *runState) supervisordRelease() (SupervisordRelease, error) {
 	if s.Supervisord != nil {

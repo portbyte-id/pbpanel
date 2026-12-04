@@ -21,7 +21,7 @@ const (
 	// archive) from being loaded into memory and copied into the history.
 	MaxFileBytes = 2 << 20
 
-	// HistoryVersions is how many versions of each file are kept (plan.md §3.1).
+	// HistoryVersions is how many versions of each file are kept.
 	HistoryVersions = 10
 
 	// defaultFileMode is for a file an apply creates. Config files are read by

@@ -34,9 +34,8 @@ const DefaultCertDir = "/www/panel/ssl"
 // dir means DefaultCertDir.
 //
 // path.Join, not filepath.Join: these are Linux paths, and filepath.Join would
-// rewrite them with backslashes on the Windows dev machine the tests run on,
-// producing a path the daemon would never use. The settings registry's path
-// validator makes the same choice for the same reason.
+// rewrite them with backslashes on a Windows dev machine, producing a path the
+// daemon would never use.
 func DefaultCertPaths(dir string) CertPaths {
 	if dir == "" {
 		dir = DefaultCertDir

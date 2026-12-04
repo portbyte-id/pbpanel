@@ -19,18 +19,18 @@ import (
 )
 
 // FS performs file operations relative to directory descriptors (development
-// plan step 3.2). A path is split into a parent directory and a final name.
-// The parent is opened once, and everything after that is done through the
-// descriptor with the final component never followed, so a symlink swapped in
-// between the check and the use cannot redirect the operation. Recursive walks
-// open every directory with O_NOFOLLOW and so never follow a link either.
+// plan step 3.2). A path is split into a parent directory and a final name; the
+// parent is opened once and everything after that goes through the descriptor
+// with the final component never followed, so a symlink swapped in between the
+// check and the use cannot redirect the operation. Recursive walks open every
+// directory with O_NOFOLLOW and never follow a link either.
 type FS struct {
 	pol Policy
 
 	// guard, when set, refuses a destination the embedding Service keeps to
-	// itself (the trash and uploads trees). It runs on the resolved real path
-	// of a create target or a move/copy destination, and nowhere else: the
-	// Trash and Upload APIs write into those trees on purpose.
+	// itself (the trash and uploads trees). It runs on the resolved real path of
+	// a create target or a move/copy destination; the Trash and Upload APIs
+	// write into those trees on purpose.
 	guard func(real string) error
 
 	mu     sync.Mutex
@@ -66,9 +66,8 @@ func (p *parent) full() string {
 }
 
 // parentOf opens the directory that holds clean. Symlinks in the directory part
-// are followed, because the operator navigated there on purpose; the real path
-// is read back from the descriptor so the policy judges where the operation
-// will actually land, not what the client typed.
+// are followed, but the real path is read back from the descriptor so the policy
+// judges where the operation will land, not what the client typed.
 func (f *FS) parentOf(clean string) (*parent, error) {
 	dir, base := path.Split(clean)
 	if clean == "/" {

@@ -43,10 +43,8 @@ type journalManifest struct {
 }
 
 // writeJournal persists the pre-apply state and returns the journal directory.
-//
-// The manifest is written last and atomically, so its presence means the
-// journal is complete. A journal without one belongs to an apply that died
-// before it wrote any managed file, and Recover simply discards it.
+// The manifest is written last and atomically, so its presence means the journal
+// is complete; one without it is discarded by Recover.
 func (e *Editor) writeJournal(snaps []snapshot, newDirs []string) (string, error) {
 	var idBytes [8]byte
 	if _, err := rand.Read(idBytes[:]); err != nil {
@@ -114,9 +112,8 @@ func readJournal(dir string) ([]snapshot, []string, error) {
 
 // Recover undoes every apply that was in flight when the daemon last stopped,
 // and returns the paths it put back. Call it once at boot, before any service
-// is reloaded: a file from an unfinished apply was never validated.
-//
-// It reloads nothing. Boot reconciliation reloads each service once after it.
+// is reloaded: a file from an unfinished apply was never validated. It reloads
+// nothing; boot reconciliation reloads each service once after it.
 func (e *Editor) Recover() ([]string, error) {
 	root := filepath.Join(e.historyDir, pendingDir)
 	entries, err := os.ReadDir(root)

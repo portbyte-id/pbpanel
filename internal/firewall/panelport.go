@@ -17,8 +17,8 @@ const PanelPortComment = "panel:open"
 // uses. It deletes any earlier PanelPortComment rule first, so a port change replaces
 // the old rule and repeated calls leave exactly one rule per family.
 //
-// A fresh install starts with the managed firewall disabled, and many hosts reject
-// new inbound connections by default. Without this rule the panel is unreachable
+// A fresh install starts with the managed firewall disabled and many hosts reject
+// new inbound connections by default; without this rule the panel is unreachable
 // until someone enables the firewall, and the UI that does that is behind the port.
 func OpenPanelPort(ctx context.Context, cmd Cmd, port int, ipv6 bool) error {
 	if port < 1 || port > 65535 {

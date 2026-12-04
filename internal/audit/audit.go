@@ -75,10 +75,9 @@ func New(db *sql.DB, opts ...Option) *Writer {
 	return w
 }
 
-// Write records one entry. The row is written first: if the database rejects the
-// entry the caller gets an error and no mirror line is emitted, so the file can
-// never claim something the database does not have. A mirror failure is logged and
-// does not affect the return value.
+// Write records one entry. The row is written first, so the mirror file can
+// never claim something the database does not have. A mirror failure is logged
+// and does not affect the return value.
 func (w *Writer) Write(ctx context.Context, e Entry) error {
 	if e.Action == "" {
 		return fmt.Errorf("%w: action is empty", ErrInvalidEntry)

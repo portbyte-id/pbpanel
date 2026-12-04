@@ -469,8 +469,6 @@ func (c *Collector) pollAppsec() []string {
 			delete(c.appsecTails, path)
 		}
 	}
-	// The numbering is the vendor's rotation scheme, so a lower-numbered file is
-	// not necessarily older; the ring is ordered by each event's own eventTime.
 	// The sort is stable so events of equal time keep their file and line order.
 	sort.SliceStable(parsed, func(i, j int) bool { return parsed[i].Time.Before(parsed[j].Time) })
 	return c.ingestAppsec(parsed)

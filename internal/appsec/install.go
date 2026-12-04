@@ -152,14 +152,9 @@ func (m *Manager) writeDefaultPolicy(_ context.Context, say func(string)) error 
 	return nil
 }
 
-// applyPolicy applies the policy and checks the agent's own verdict.
-//
-// The check is on the verdict rather than the exit status because the vendor's
-// script exits 1 on success: `open-appsec-ctl --apply-policy` ends with `exit 1`
-// after printing "New policy applied." in 1.1.37. Trusting the exit code would
-// report every successful apply as a failure; trusting only the text would accept
-// a script that failed before it printed anything. So the text is required and the
-// code is not.
+// applyPolicy applies the policy and checks the agent's own verdict. The vendor's
+// script exits 1 on success, so the "New policy applied" text is required and the
+// exit code is not.
 func (m *Manager) applyPolicy(ctx context.Context, say func(string)) error {
 	say("applying the policy")
 	out, runErr := m.run.Run(ctx, m.ApplyPolicyCommand(m.PolicyPath()))

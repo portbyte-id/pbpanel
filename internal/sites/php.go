@@ -312,12 +312,11 @@ type PHPStep struct {
 	Detail  string `json:"detail"`
 }
 
-// ReconcilePHP extends the boot reconcile to PHP (step 2.7): for every version
-// that has sites, the panel-owned files (php-fpm.conf, the form's ini, each
-// site's pool) are rewritten where they differ, validated, and the version's
-// unit is brought up. A version with no site is left as it is: it starts with
-// its first site and is never stopped here. php.ini is the operator's and is not
-// touched.
+// ReconcilePHP extends the boot reconcile to PHP: for every version that has
+// sites, the panel-owned files (php-fpm.conf, the form's ini, each site's pool)
+// are rewritten where they differ, validated, and the version's unit is brought
+// up. A version with no site is left as it is. php.ini is the operator's and is
+// not touched.
 func (m *Manager) ReconcilePHP(ctx context.Context) []PHPStep {
 	if m.php == nil {
 		return nil

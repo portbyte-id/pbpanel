@@ -34,8 +34,8 @@ const (
 // must not leave a container stopped.
 const serviceControlTimeout = 60 * time.Second
 
-// sysinfoRoutes registers the routes of development plan step 7.7. They are
-// registered even when Deps.Sysinfo is nil, so the UI gets a 503 that says why.
+// sysinfoRoutes registers the sysinfo routes. They are registered even when
+// Deps.Sysinfo is nil, so the UI gets a 503 that says why.
 func (s *server) sysinfoRoutes(mux *http.ServeMux) {
 	h := func(fn func(SysinfoService, http.ResponseWriter, *http.Request)) http.Handler {
 		return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

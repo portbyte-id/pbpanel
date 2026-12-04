@@ -37,9 +37,8 @@ type cloudflareCredentials struct {
 }
 
 // Cloudflare is a DNS-01 provider for Cloudflare zones. It is a direct client of
-// the v4 API rather than lego's provider: lego's takes its token from process
-// environment variables, which are global to the daemon, and a panel with two
-// Cloudflare accounts would race on them.
+// the v4 API because lego's provider reads its token from process environment
+// variables, which two Cloudflare accounts would race on.
 type Cloudflare struct {
 	token string
 	base  string

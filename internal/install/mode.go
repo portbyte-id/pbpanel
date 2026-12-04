@@ -12,8 +12,7 @@ import (
 // operator tightened further is fine, one they loosened is not. The owner must
 // keep every bit that is wanted (a directory the panel cannot write is not
 // "tighter", it is broken), and group and other may hold no bit that is not
-// wanted. So 0700 satisfies 0700 and 0750 satisfies 0755, but 0755 does not
-// satisfy 0700.
+// wanted.
 //
 // On Windows the permission bits are not meaningful and os.FileMode carries
 // only the read-only attribute; there the mode check is skipped. That is the

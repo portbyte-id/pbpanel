@@ -162,7 +162,7 @@ func TestGenerateSelfSignedRequiresPaths(t *testing.T) {
 }
 
 // TestDefaultCertPaths proves the production path is a default the caller opts
-// into, and that it names the files the plan documents.
+// into, and that it names the expected files.
 func TestDefaultCertPaths(t *testing.T) {
 	got := DefaultCertPaths("")
 	want := CertPaths{

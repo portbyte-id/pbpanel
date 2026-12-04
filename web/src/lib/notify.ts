@@ -1,7 +1,6 @@
 /**
  * The notification client: the events list behind the bell, the channels and
- * the delivery log (docs/design/notifications-plan.md §4.5). Every call goes
- * through the shared ApiClient, so the CSRF token and the 401 redirect apply.
+ * the delivery log (docs/design/notifications-plan.md §4.5).
  *
  * Secrets never come back from the server. A channel carries `secret_set`,
  * which names the secret fields that are stored. A write omits a field to keep

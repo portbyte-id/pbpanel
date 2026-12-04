@@ -106,13 +106,10 @@ func TestDockerfileForFillsEveryPlaceholder(t *testing.T) {
 
 // The prefix is the build's own directory in every layer, not a staging path
 // copied at the end: PHP compiles extension_dir and the config scan dir in, and
-// those strings have to resolve on the host. A build staged at a fixed path
-// passes its own checks inside the container and then loads no shared extension
-// on the host, because the compiled-in directory does not exist there.
+// those strings have to resolve on the host, or no shared extension loads there.
 //
-// The cost is that the core layers name the build ID, so the core compile is not
-// shared between builds. Both properties cannot hold at once: one binary has one
-// compiled-in prefix.
+// The cost is that the core compile is not shared between builds: one binary has
+// one compiled-in prefix.
 func TestDockerfileForCompilesIntoTheBuildsOwnPrefix(t *testing.T) {
 	d := string(DockerfileFor("ubuntu:26.04", testID, "8.3", minimalExtensions(t), testPaths))
 	prefix := "/www/panel/php/8.3/versions/" + testID
@@ -245,7 +242,7 @@ func TestBuildVersionHandling(t *testing.T) {
 	}
 }
 
-// --- the build ---------------------------------------------------------------
+// The build
 
 // fakeBuildEngine is the Docker side of a build: it records what was made and
 // removed, and serves an archive of a finished build.

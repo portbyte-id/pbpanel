@@ -256,8 +256,8 @@ func TestUpgradeAcceptsTheArgumentsThePanelPasses(t *testing.T) {
 	}
 }
 
-// TestFirewallCommandsAreNotStubs pins that M4 landed: both commands must reach
-// the database, which a fresh data directory does not have.
+// TestFirewallCommandsAreNotStubs pins that both commands reach the database,
+// which a fresh data directory does not have.
 func TestFirewallCommandsAreNotStubs(t *testing.T) {
 	cmds := commandSet(io.Discard)
 	t.Setenv(dataDirEnv, t.TempDir())
@@ -273,8 +273,8 @@ func TestFirewallCommandsAreNotStubs(t *testing.T) {
 	}
 }
 
-// TestRecoveryCommandsAreNotStubs pins that step 0.12 landed: the three recovery
-// commands must reach the database, not the not-implemented path.
+// TestRecoveryCommandsAreNotStubs pins that the three recovery commands reach
+// the database, not the not-implemented path.
 func TestRecoveryCommandsAreNotStubs(t *testing.T) {
 	cmds := commandSet(io.Discard)
 	t.Setenv(dataDirEnv, t.TempDir())

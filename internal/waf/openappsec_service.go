@@ -20,16 +20,12 @@ import (
 // For open-appsec the "reload" is `/etc/cp/scripts/open-appsec-ctl.sh
 // --apply-policy`, and the validate step is the part that matters — see below.
 //
-// **The agent cannot tell us it rejected a policy.** Step 0 measured that
-// --apply-policy prints "New policy applied" for a policy it then discards, and
-// step 4 measured that it exits 1 on success too, so neither the text nor the
-// status is a verdict (docs/design/open-appsec-step4-findings.md §A, §C). What
-// the policy is rejected by is a *shape* the panel controls completely: it
-// renders the whole document itself, from a template proven on the agent. So the
-// validate step checks that shape, and the apply step runs the command. A
-// rejection at that step — the agent missing, the command failing to run — is a
-// plain error, and confedit rolls the change back exactly as an `nginx -t`
-// failure does.
+// **The agent cannot tell us it rejected a policy.** --apply-policy prints "New
+// policy applied" for a policy it then discards and exits 1 on success, so
+// neither the text nor the status is a verdict (docs/design/open-appsec-step4-findings.md
+// §A, §C). What rejects a policy is a *shape* the panel controls completely, so
+// validate checks that shape and apply runs the command; a failure there is a
+// plain error confedit rolls back like a rejected `nginx -t`.
 const (
 	// OpenAppsecCtl is the vendor's control script.
 	OpenAppsecCtl = "/etc/cp/scripts/open-appsec-ctl.sh"

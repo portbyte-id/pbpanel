@@ -215,8 +215,8 @@ type tlsWarning struct {
 	Message string `json:"message"`
 }
 
-// tlsRoutes registers the routes of development plan step 6.8. They are
-// registered even when Deps.TLS is nil, so the UI gets a 503 that says why.
+// tlsRoutes registers the TLS routes. They are registered even when Deps.TLS is
+// nil, so the UI gets a 503 that says why.
 func (s *server) tlsRoutes(mux *http.ServeMux) {
 	h := func(fn func(*TLSDeps, http.ResponseWriter, *http.Request)) http.Handler {
 		return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -309,8 +309,6 @@ func applyFailureText(err error) (text string, output string) {
 		return err.Error(), ""
 	}
 }
-
-// --- per-site routes ---------------------------------------------------------
 
 func (s *server) tlsSiteGet(t *TLSDeps, site sites.Site, w http.ResponseWriter, r *http.Request) {
 	c, err := t.Store.GetCert(r.Context(), site.Domain)
@@ -901,8 +899,6 @@ func (s *server) tlsSiteDelete(t *TLSDeps, site sites.Site, w http.ResponseWrite
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// --- listings and providers --------------------------------------------------
-
 func (s *server) tlsCerts(t *TLSDeps, w http.ResponseWriter, r *http.Request) {
 	list, err := t.Store.ListCerts(r.Context())
 	if err != nil {
@@ -1149,8 +1145,6 @@ func (s *server) tlsProviderDelete(t *TLSDeps, w http.ResponseWriter, r *http.Re
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
-
-// --- the panel's own certificate ---------------------------------------------
 
 func (s *server) panelCerts(t *TLSDeps, w http.ResponseWriter) *CertReloader {
 	if t.PanelCerts != nil {

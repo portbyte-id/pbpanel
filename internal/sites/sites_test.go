@@ -737,8 +737,6 @@ func TestUpdateRejectsBadInput(t *testing.T) {
 	}
 }
 
-// --- reconcile -------------------------------------------------------------
-
 type fakeRuntime struct {
 	present  bool
 	action   nginx.EnsureAction

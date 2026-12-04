@@ -218,7 +218,7 @@ func (s *Service) ReconcileDocker(ctx context.Context) error {
 // ufw and firewalld stay masked.
 func (s *Service) Disable(ctx context.Context) error { return s.m.Disable(ctx) }
 
-// --- rules -------------------------------------------------------------------
+// Rules.
 
 // Rules lists the stored rules in the order they are evaluated.
 func (s *Service) Rules(ctx context.Context) ([]Rule, error) {
@@ -393,7 +393,7 @@ func b2i(b bool) int {
 	return 0
 }
 
-// --- disable, restore ----------------------------------------------------------
+// Disable and restore.
 
 // Disable cancels any pending apply, unhooks and flushes the owned chains in both
 // families, and forgets the confirmed ruleset so a reboot does not bring it back.
@@ -500,7 +500,7 @@ func HostHasIPv6() bool {
 	return err == nil
 }
 
-// --- Docker coexistence -----------------------------------------------------------
+// Docker coexistence.
 
 // PublishedPorts lists the ports non-panel containers publish. A failure to reach
 // Docker returns nil: the warning is advisory.

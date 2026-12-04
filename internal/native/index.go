@@ -16,10 +16,10 @@ func ManifestName(file string) string {
 //
 // Packages are grouped by product and series for one distro release, architecture
 // and install root. The newest keep of each group are published, newest first; the
-// rest are dropped, a package and its manifest each. A new recipe therefore
-// replaces the old one over time, while the build a host is likely to be serving
-// stays published. A package whose record is malformed is left out and never
-// dropped: it is not this code's to delete.
+// rest are dropped, a package and its manifest each, so a new recipe replaces the
+// old one over time while the build a host likely serves stays published. A
+// package whose record is malformed is left out and never dropped: it is not this
+// code's to delete.
 func BuildIndex(pkgs []Package, keep int) (Index, []string) {
 	if keep < 1 {
 		keep = 1

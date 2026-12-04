@@ -3,13 +3,11 @@
 // Two things make this more than http.FileServer:
 //
 //   - cache headers. Vite writes content-hashed files under assets/, so those
-//     can be cached forever; index.html names them, so it must never be cached
-//     or a browser keeps asking for a bundle that no longer exists.
-//   - the SPA fallback. /settings and /audit are client-side routes with no
-//     file behind them, so an unknown path that is not an asset returns
-//     index.html and lets the router decide. A path that looks like a missing
-//     asset gets a 404 instead, because answering a missing .js with HTML turns
-//     a build mistake into a syntax error in the console.
+//     can be cached forever; index.html names them, so it must never be cached.
+//   - the SPA fallback. An unknown path that is not an asset returns index.html
+//     and lets the router decide. A path that looks like a missing asset gets a
+//     404 instead, because answering a missing .js with HTML turns a build
+//     mistake into a syntax error in the console.
 package webui
 
 import (
@@ -74,9 +72,9 @@ func Handler(fsys fs.FS) (http.Handler, error) {
 // for a file rather than a client-side route.
 //
 // An extension alone does not say so: a site's page is /sites/example.com, and
-// every domain has a dot. What the build produces is files under assets/ and a
-// few at the top level (favicon.ico, robots.txt), so those two shapes are the
-// ones a missing file is reported for. Everything else is a route.
+// every domain has a dot. The build produces files under assets/ and a few at
+// the top level (favicon.ico, robots.txt), so only those two shapes are reported
+// as a missing file. Everything else is a route.
 func looksLikeAsset(name string) bool {
 	if strings.HasPrefix(name, hashedPrefix) {
 		return true

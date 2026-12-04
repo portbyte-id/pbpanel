@@ -9,10 +9,8 @@ import (
 
 // ContainerArchive streams a tar archive of path inside a container, which need
 // not be running. The archive holds the path's own base name as its top entry
-// (`path/to/dir` comes back as `dir/...`). The caller closes the reader.
-//
-// It is how the native nginx build leaves the builder image: the image is made
-// into a stopped container and the finished prefix is read out of it.
+// (`path/to/dir` comes back as `dir/...`). The caller closes the reader. It is
+// how the native nginx build reads its prefix out of a stopped builder image.
 func (c *Client) ContainerArchive(ctx context.Context, id, path string) (io.ReadCloser, error) {
 	if err := checkName("container", id); err != nil {
 		return nil, err

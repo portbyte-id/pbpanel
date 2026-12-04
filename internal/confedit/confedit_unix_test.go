@@ -11,7 +11,7 @@ import (
 )
 
 // File modes and symlinks mean something only on unix; on Windows these
-// assertions would pass with the code under test removed (development plan §1.4).
+// assertions would pass with the code under test removed.
 
 func mode(t *testing.T, path string) os.FileMode {
 	t.Helper()

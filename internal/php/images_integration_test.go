@@ -60,9 +60,7 @@ func requireBuildHost(t *testing.T, ver string) *docker.Client {
 //
 // It compiles the core twice, several minutes each, and needs Docker, network
 // access for the PHP sources and PECL, root, systemd and the www account.
-// PB_PHP_IT_VERSION picks the series (default 8.3). The test installs
-// panel-php-<ver>.service itself and removes it again, so a host whose panel
-// already runs that version skips instead.
+// PB_PHP_IT_VERSION picks the series (default 8.3).
 func TestRealBuildLifecycle(t *testing.T) {
 	ver := os.Getenv("PB_PHP_IT_VERSION")
 	if ver == "" {

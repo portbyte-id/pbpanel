@@ -42,10 +42,7 @@ type OS interface {
 }
 
 // Runner runs one external command. Implementations receive an argument vector and
-// never a shell line; the panel does not build shell strings (development plan §1.4).
-//
-// Every later step tests against this seam: a fake Runner records argv and asserts
-// the exact command an implementation emits.
+// never a shell line; the panel does not build shell strings.
 type Runner interface {
 	Run(ctx context.Context, name string, args ...string) error
 }

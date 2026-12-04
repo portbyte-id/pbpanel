@@ -9,10 +9,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// OpenDownload opens a regular file for reading. A final symlink is followed
-// (the operator clicked on it, and root may read everything by design), but a
-// FIFO, socket or device is refused: opening one could block the request, and
-// streaming a device is not a download.
+// OpenDownload opens a regular file for reading. A final symlink is followed,
+// but a FIFO, socket or device is refused: opening one could block the request.
 func (s *Service) OpenDownload(raw string) (*os.File, os.FileInfo, error) {
 	clean, err := s.pol.Clean(raw)
 	if err != nil {

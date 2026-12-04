@@ -59,7 +59,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-// TestChangePortServesNewThenClosesOld is the 0.8 integration test on two free
+// TestChangePortServesNewThenClosesOld runs a live port change on two free
 // ports: the new one answers at once, the old one stops after the grace period.
 func TestChangePortServesNewThenClosesOld(t *testing.T) {
 	l := newTestListener(t, 200*time.Millisecond)

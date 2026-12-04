@@ -122,10 +122,6 @@ func (m *Manager) WAFOverview(ctx context.Context) (WAFOverview, error) {
 	return out, nil
 }
 
-// SetWAF changes a site's firewall. The settings are stored, rendered into the
-// site's marked block and its firewall files, and applied through confedit like
-// every other change: `nginx -t` runs on the result before nginx reloads, and a
-// rejection puts every file and the stored settings back.
 // wafApplyTimeout bounds one firewall apply: the nginx reload plus the agent's
 // policy load, which is slow while the agent is busy.
 const wafApplyTimeout = 5 * time.Minute
@@ -138,6 +134,10 @@ func wafApplyContext(ctx context.Context) (context.Context, context.CancelFunc) 
 	return context.WithTimeout(context.WithoutCancel(ctx), wafApplyTimeout)
 }
 
+// SetWAF changes a site's firewall. The settings are stored, rendered into the
+// site's marked block and its firewall files, and applied through confedit like
+// every other change: `nginx -t` runs on the result before nginx reloads, and a
+// rejection puts every file and the stored settings back.
 func (m *Manager) SetWAF(ctx context.Context, domain string, in waf.Config) (WAFResult, error) {
 	if m.waf == nil {
 		return WAFResult{}, ErrNoWAF
@@ -244,11 +244,8 @@ func (m *Manager) SetWAF(ctx context.Context, domain string, in waf.Config) (WAF
 
 // wafServices is the services one firewall change has to drive: nginx first,
 // then the open-appsec agent when the change leaves a site inspecting with it.
-//
-// Order matters and is the one step 0 found: a lone agent restart silently stops
-// enforcement until nginx reloads (plan §0.4), so nginx is reloaded *before* the
-// agent is told about a policy, never after. The agent has no policy when no site
-// uses it, so it is left out of the change entirely.
+// A lone agent restart silently stops enforcement until nginx reloads (plan
+// §0.4), so nginx is reloaded before the agent is told about a policy.
 func (m *Manager) wafServices(ctx context.Context, except string, usesOpenAppsec bool) ([]confedit.Service, error) {
 	services := []confedit.Service{m.svc}
 	if !usesOpenAppsec || m.appsec == nil {
@@ -285,10 +282,10 @@ func wafInvalid(err error) error {
 }
 
 // staleSettingsFiles returns the panel-main.conf and panel-http.conf the
-// settings render, but only those that differ from what is on disk. A host
-// that predates the firewall has files without the include lines that read the
+// settings render, but only those that differ from what is on disk. A host that
+// predates the firewall has files without the include lines that read the
 // firewall's directories; the first firewall change brings them current in the
-// same validated apply, so a zone is never defined in a file nothing includes.
+// same validated apply.
 func (m *Manager) staleSettingsFiles(ctx context.Context) ([]confedit.File, error) {
 	if m.settings == nil {
 		return nil, nil
@@ -344,13 +341,10 @@ func (m *Manager) wafSiteFiles(ctx context.Context, domain string) (waf.Rendered
 	return r, true, err
 }
 
-// WAFSharedFiles are the firewall files no single site owns. The boot reconcile
-// writes them with the rest.
-//
-// The engine renders the module loaders and the block page; the open-appsec
-// policy is added here because it names hosts, which live in this package's
-// table. Every site with the engine on becomes one specificRules entry, with its
-// domain and aliases.
+// WAFSharedFiles are the firewall files no single site owns, written by the boot
+// reconcile with the rest. The engine renders the module loaders and the block
+// page; the open-appsec policy is added here because it names hosts, which live
+// in this package's table.
 func (m *Manager) WAFSharedFiles(ctx context.Context) ([]confedit.File, error) {
 	if m.waf == nil {
 		return nil, nil
@@ -369,10 +363,8 @@ func (m *Manager) WAFSharedFiles(ctx context.Context) ([]confedit.File, error) {
 // openAppsecPolicyFile renders the agent's local policy from every site that
 // inspects with open-appsec, a site named in except left out. It is a Delete
 // entry when no site uses the engine, so the file goes with the module that
-// needs it.
-//
-// The result is deterministic: the same sites render the same bytes, so an
-// unrelated change does not rewrite the policy and, with it, reload the agent.
+// needs it. The result is deterministic, so an unrelated change does not rewrite
+// the policy and reload the agent.
 func (m *Manager) openAppsecPolicyFile(ctx context.Context, except string) (confedit.File, error) {
 	file := confedit.File{Path: m.waf.OpenAppsecPolicyFile(), Delete: true}
 	any, err := m.waf.AnyOpenAppsec(ctx, except)

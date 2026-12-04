@@ -39,8 +39,7 @@ var (
 )
 
 // Private key types a certificate may be made with, the values of the
-// tls.acme.key_type setting. The algorithm and the size are one value, so an
-// operator who wants RSA 4096 asks for it by name instead of by two settings.
+// tls.acme.key_type setting. The algorithm and the size are one value.
 const (
 	KeyTypeEC256   = "ec256"
 	KeyTypeEC384   = "ec384"
@@ -50,9 +49,8 @@ const (
 )
 
 // DefaultKeyType is ECDSA P-256: the smallest key every CA and browser accepts,
-// and the cheapest to serve, because an EC handshake signs with a 256-bit key
-// instead of a 2048-bit one. Every certificate the panel issued before the
-// setting existed was made with it, so an unset value means it too.
+// and the cheapest to serve. Every certificate issued before the setting existed
+// used it, so an unset value means it too.
 const DefaultKeyType = KeyTypeEC256
 
 // CheckKeyType reports why an order may not use keyType. Empty is the default.
@@ -64,11 +62,10 @@ func CheckKeyType(keyType string) error {
 	return fmt.Errorf("%w: key type %q, want ec256, ec384, ec521, rsa2048 or rsa4096", ErrInvalid, keyType)
 }
 
-// generateKey makes the private key for an order. It does not go through
-// certcrypto.GeneratePrivateKey: lego has no P-521 type, and generating the key
-// here keeps one code path for every type the panel offers. A value this
-// package does not know is the default rather than an error: a setting damaged
-// by hand must not stop a renewal from going out.
+// generateKey makes the private key for an order. It bypasses
+// certcrypto.GeneratePrivateKey because lego has no P-521 type. A value this
+// package does not know is the default, not an error: a hand-edited setting must
+// not stop a renewal from going out.
 func generateKey(keyType string) (crypto.Signer, error) {
 	switch keyType {
 	case KeyTypeEC384:
@@ -84,10 +81,9 @@ func generateKey(keyType string) (crypto.Signer, error) {
 	}
 }
 
-// keyTypeOf names the key behind a certificate in the same vocabulary as the
-// setting, so the row says what is on disk rather than what was asked for. A key
-// the panel offers no order for (Ed25519) keeps its own label instead of a
-// wrong one.
+// keyTypeOf names the key behind a certificate in the setting's vocabulary, so
+// the row says what is on disk. A key the panel offers no order for (Ed25519)
+// keeps its own label.
 func keyTypeOf(pub crypto.PublicKey) string {
 	switch k := pub.(type) {
 	case *ecdsa.PublicKey:
@@ -126,10 +122,9 @@ type IssuerOptions struct {
 	// (renewals and the panel's own certificate). nil means no default.
 	Email func() string
 	// KeyType returns the private key new certificates are made with, one of
-	// the KeyType constants. It is a function so a change of the
-	// tls.acme.key_type setting applies to the next order, renewals included,
-	// without a restart. nil, or a value this package does not know, means
-	// DefaultKeyType.
+	// the KeyType constants. It is a function so a tls.acme.key_type change
+	// applies to the next order, renewals included, without a restart. nil, or
+	// a value this package does not know, means DefaultKeyType.
 	KeyType func() string
 	// HTTPClient talks to the CA. nil means a client with a two-minute timeout.
 	// Tests and Pebble inject one that trusts a private CA.
@@ -341,8 +336,7 @@ func (i *Issuer) issue(ctx context.Context, domain string, names []string, keyTy
 		return Result{}, fmt.Errorf("%w: contact email %q", ErrInvalid, email)
 	}
 	// The order's own choice wins; otherwise the setting, read now so a change
-	// reaches the next order without a restart. The choice is recorded either
-	// way, so a renewal knows whether to keep this key or take the setting again.
+	// reaches the next order without a restart.
 	override := strings.TrimSpace(keyType)
 	if override == "" && i.keyType != nil {
 		keyType = strings.TrimSpace(i.keyType())

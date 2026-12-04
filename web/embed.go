@@ -2,8 +2,8 @@
 //
 // The directive lives here, not in internal/webui, because go:embed cannot
 // reference a path outside its own directory and the build output is web/dist.
-// The serving policy (cache headers, SPA fallback) is in internal/webui, which
-// takes an fs.FS and so stays testable against a synthetic tree.
+// The serving policy lives in internal/webui, which takes an fs.FS and so stays
+// testable against a synthetic tree.
 package web
 
 import (
@@ -11,9 +11,8 @@ import (
 	"io/fs"
 )
 
-// dist is the Vite output directory. `all:` includes dotfiles, because Vite
-// emits none today but an asset named with a leading dot would otherwise
-// disappear from the binary without a word.
+// dist is the Vite output directory. `all:` includes dotfiles, so an asset named
+// with a leading dot does not disappear from the binary.
 //
 //go:embed all:dist
 var dist embed.FS

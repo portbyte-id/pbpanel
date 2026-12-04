@@ -34,7 +34,7 @@ type tlsStack struct {
 
 // newTLS builds the stack. Nothing here talks to a CA or to nginx. A host
 // whose data/secret.key is missing gets no stack: its TLS routes answer 503 and
-// its sites render without certificates, which is what they did before M6.
+// its sites render without certificates.
 //
 // The Deps' Sites and PanelCerts are filled in by the caller once the nginx
 // stack and the listener exist; the renewer's Apply reads them lazily.

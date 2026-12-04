@@ -418,7 +418,7 @@ func TestUploadStoresRendersAndWarns(t *testing.T) {
 	h := newTLSHarness(t)
 	h.mustCreate(map[string]any{"domain": "a.test", "kind": "static"})
 
-	// Expired: accepted with a warning, as the plan says.
+	// Expired: accepted with a warning.
 	c, k := siteCert(t, 5, []string{"a.test"}, time.Now().Add(-48*time.Hour), time.Now().Add(-time.Hour))
 	code, out := h.call(http.MethodPost, "/api/sites/a.test/tls/upload", map[string]any{"certificate": string(c), "private_key": string(k)})
 	if code != http.StatusOK {

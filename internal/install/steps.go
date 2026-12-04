@@ -85,9 +85,8 @@ type Installer struct {
 
 // step is one entry of the install list.
 //
-// done is the skip-if-done check. A step whose done returns true runs no command
-// and touches no file, which is what makes a second install silent: the
-// idempotency test asserts exactly that through the Runner.
+// done is the skip-if-done check: a step whose done returns true runs no command
+// and touches no file, which is what makes a second install silent.
 type step struct {
 	name string
 	done func(context.Context) (bool, error)
@@ -189,7 +188,7 @@ func (s *runState) steps() []step {
 // and the final print run on every install, and none of them mutates.
 func always(context.Context) (bool, error) { return false, nil }
 
-// --- root and distro -------------------------------------------------------
+// Root and distro
 
 func (s *runState) checkRoot(context.Context) error {
 	if uid := s.Euid(); uid != 0 {
@@ -207,7 +206,7 @@ func (s *runState) checkDistro(context.Context) error {
 	return nil
 }
 
-// --- directories -----------------------------------------------------------
+// Directories
 
 func (s *runState) dirsDone(context.Context) (bool, error) {
 	for _, d := range s.Layout.dirs() {
@@ -242,7 +241,7 @@ func (s *runState) createDirs(context.Context) error {
 	return nil
 }
 
-// --- www user --------------------------------------------------------------
+// WWW user
 
 // userDone asks the host whether the account already exists. It is a read
 // (getent), so running it on every install costs nothing and a second run issues
@@ -263,7 +262,7 @@ func userExists(ctx context.Context, r osdep.Runner, name string) (bool, error) 
 	return r.Run(ctx, "getent", "passwd", name) == nil, nil
 }
 
-// --- docker ----------------------------------------------------------------
+// Docker
 
 // dockerDone asks systemd whether the engine is already running. A probe that
 // cannot run is "not done", so install tries the real thing rather than skipping
@@ -276,7 +275,7 @@ func (s *runState) ensureDocker(ctx context.Context) error {
 	return s.OS.EnsureDocker(ctx)
 }
 
-// --- secret key ------------------------------------------------------------
+// Secret key
 
 func (s *runState) secretKeyDone(context.Context) (bool, error) {
 	info, err := os.Stat(s.Layout.SecretKeyPath())
@@ -312,7 +311,7 @@ func (s *runState) writeSecretKey(context.Context) error {
 	return os.Chmod(path, fileModeSecret)
 }
 
-// --- database --------------------------------------------------------------
+// Database
 
 func (s *runState) databaseDone(context.Context) (bool, error) {
 	if _, err := os.Stat(s.Layout.DBPath()); err != nil {
@@ -336,7 +335,7 @@ func (s *runState) initDatabase(context.Context) error {
 	return st.Close()
 }
 
-// --- admin password --------------------------------------------------------
+// Admin password
 
 func (s *runState) adminDone(ctx context.Context) (bool, error) {
 	if _, err := os.Stat(s.Layout.DBPath()); err != nil {
@@ -384,7 +383,7 @@ func (s *runState) createAdmin(ctx context.Context) error {
 	return nil
 }
 
-// --- certificate -----------------------------------------------------------
+// Certificate
 
 func (s *runState) certDone(context.Context) (bool, error) {
 	if _, err := tls.LoadX509KeyPair(s.Layout.CertPath(), s.Layout.KeyPath()); err != nil {
@@ -426,7 +425,7 @@ func (s *runState) certHosts(ctx context.Context) ([]string, error) {
 	return hosts, nil
 }
 
-// --- binary ----------------------------------------------------------------
+// Binary
 
 // binaryDone is true once a binary is installed. An existing one is never
 // replaced here: swapping a binary under a running service, with health check
@@ -469,7 +468,7 @@ func (s *runState) installBinary(context.Context) error {
 	return nil
 }
 
-// --- PATH entry ------------------------------------------------------------
+// PATH entry
 
 // linkDone is true when the PATH entry is a symlink that already resolves to the
 // installed binary. A Layout without a LinkPath has no PATH entry to make, so
@@ -519,7 +518,7 @@ func (s *runState) linkBinary(context.Context) error {
 	return nil
 }
 
-// --- unit file -------------------------------------------------------------
+// Unit file
 
 func (s *runState) unitDone(context.Context) (bool, error) {
 	have, err := os.ReadFile(s.Layout.UnitPath)
@@ -547,7 +546,7 @@ func (s *runState) writeUnit(ctx context.Context) error {
 	return s.Runner.Run(ctx, "systemctl", "daemon-reload")
 }
 
-// --- firewall restore unit -------------------------------------------------
+// Firewall restore unit
 
 func (s *runState) firewallUnitPath() string {
 	return filepath.Join(filepath.Dir(s.Layout.UnitPath), firewallUnitName)
@@ -582,7 +581,7 @@ func (s *runState) enableFirewallUnit(ctx context.Context) error {
 	return s.Runner.Run(ctx, "systemctl", "enable", firewallUnitName)
 }
 
-// --- panel port ------------------------------------------------------------
+// Panel port
 
 // panelPortDone skips the step when no opener is wired. Otherwise it always runs:
 // the opener replaces its own rule, so a second install converges to the same
@@ -604,7 +603,7 @@ func (s *runState) openPanelPort(ctx context.Context) error {
 	return s.PanelPortOpener(ctx, port)
 }
 
-// --- enable and start ------------------------------------------------------
+// Enable and start
 
 func (s *runState) enabledDone(ctx context.Context) (bool, error) {
 	return s.Runner.Run(ctx, "systemctl", "is-enabled", "--quiet", unitName) == nil, nil
@@ -628,7 +627,7 @@ func (s *runState) startService(ctx context.Context) error {
 	return s.Runner.Run(ctx, "systemctl", "restart", unitName)
 }
 
-// --- report ----------------------------------------------------------------
+// Report
 
 func (s *runState) printURL(ctx context.Context) error {
 	url, err := s.panelURL(ctx)
@@ -651,7 +650,7 @@ func (s *runState) printURL(ctx context.Context) error {
 	return nil
 }
 
-// --- database reads --------------------------------------------------------
+// Database reads
 
 func (s *runState) openRegistry(ctx context.Context) (*store.Store, *settings.Registry, error) {
 	st, err := store.Open(s.Layout.DBPath())

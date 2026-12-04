@@ -692,10 +692,9 @@ interface NavItem {
 
 /**
  * The add and manage dialog: a sidebar on the left, the section on the right.
- * An existing app's sidebar lists its sections. A new app's sidebar lists its kind
- * (Go or binary, Node.js, other command) and its Domain; the form shows the kind's
- * program settings, or the domain. Settings is the form; the other sections come
- * from `renderSection`. Closing it forgets a failed save.
+ * An existing app's sidebar lists its sections; a new app's lists its kind (Go or
+ * binary, Node.js, other command) and its Domain. Settings is the form; the other
+ * sections come from `renderSection`. Closing it forgets a failed save.
  */
 export function AppDialog({
   open,

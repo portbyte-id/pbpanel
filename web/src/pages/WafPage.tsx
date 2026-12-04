@@ -604,7 +604,7 @@ function TopTable({
   )
 }
 
-/* --- Live feed -------------------------------------------------------------- */
+/* Live feed */
 
 const STATUS_FILTERS = [
   { value: "", label: "All statuses" },

@@ -116,7 +116,7 @@ export function DockerPage() {
   )
 }
 
-/* --- Containers --------------------------------------------------------- */
+/* Containers */
 
 function ContainersTab() {
   const list = useDockerContainers()
@@ -413,7 +413,7 @@ function ProcessPane({ id }: { id: string | null }) {
   )
 }
 
-/* --- Monitor ------------------------------------------------------------ */
+/* Monitor */
 
 function Meter({ percent, label }: { percent: number; label: string }) {
   const value = Math.max(0, Math.min(100, percent))
@@ -505,7 +505,7 @@ function MonitorTab({ active }: { active: boolean }) {
   )
 }
 
-/* --- Images ------------------------------------------------------------- */
+/* Images */
 
 function ImagesTab() {
   const list = useDockerImages()
@@ -628,7 +628,7 @@ function ImagesTab() {
   )
 }
 
-/* --- Volumes ------------------------------------------------------------ */
+/* Volumes */
 
 function VolumesTab() {
   const list = useDockerVolumes()

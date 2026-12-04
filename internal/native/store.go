@@ -27,9 +27,8 @@ func IDOfTag(tag, product string) (string, error) {
 }
 
 // Store is images.Engine over directories: a build "exists" while its directory
-// holds a binary. It is what lets the shared catalogue, which was written for
-// Docker images, keep a product's builds without knowing they are no longer
-// images.
+// holds a binary. It is what lets the shared catalogue, written for Docker
+// images, keep a product's builds without knowing they are not images.
 type Store struct {
 	// VersionsDir holds one directory per build.
 	VersionsDir string

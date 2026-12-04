@@ -247,9 +247,7 @@ func (s *Services) List(ctx context.Context) []Service {
 }
 
 // allUnits is the fixed allowlist plus the units the provider names. A PHP
-// version's unit is shown under the service name `panel-php-<ver>` and is never
-// stopped from here: the PHP page records that the operator chose it, and a bare
-// systemctl stop would be undone by the next reconcile.
+// version's unit is shown as `panel-php-<ver>` and is never stopped from here.
 func (s *Services) allUnits(ctx context.Context) []unit {
 	out := append([]unit(nil), systemdUnits...)
 	if s.units == nil {

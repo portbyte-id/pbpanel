@@ -21,10 +21,9 @@ interface DrawerLine extends JobLine {
 /**
  * Streams one job's output in a dialog.
  *
- * The stream is opened when a job id arrives and closed when the drawer closes,
- * so a background job does not keep a connection open behind a page nobody is
- * looking at. `Last-Event-ID` resume is handled in `lib/jobs.ts`; this component
- * only keeps what the operator should see.
+ * The stream is opened when a job id arrives and closed when the drawer closes.
+ * `Last-Event-ID` resume is handled in `lib/jobs.ts`; this component only keeps
+ * what the operator should see.
  */
 export function JobsDrawer({
   jobId,

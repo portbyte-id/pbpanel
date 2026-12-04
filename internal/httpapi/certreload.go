@@ -120,13 +120,11 @@ func (r *CertReloader) install(cert tls.Certificate) error {
 // reloads. It refuses a key that does not match the certificate, and a leaf
 // that is expired or not yet valid at now(), before touching the disk.
 //
-// Crash safety: the pair being displaced is first copied to panel.crt.prev and
+// Crash safety: the displaced pair is first copied to panel.crt.prev and
 // panel.key.prev (key 0600), then the key and the certificate are renamed into
 // place one after the other. A crash between the two renames leaves a
-// mismatched pair on disk, which NewCertReloader detects at the next start and
-// repairs by restoring the rollback copy, so the panel comes back up on the
-// old certificate rather than failing to start. The running process is never
-// affected: it serves from memory.
+// mismatched pair that NewCertReloader repairs from the rollback copy at the
+// next start. The running process serves from memory and is never affected.
 func (r *CertReloader) Replace(certPEM, keyPEM []byte, now func() time.Time) error {
 	if now == nil {
 		now = time.Now

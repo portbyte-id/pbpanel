@@ -60,9 +60,8 @@ type Cert struct {
 	// of the key that was pasted instead.
 	KeyType string
 	// KeyTypeOverride is the key chosen for this one certificate, when the order
-	// named one. Empty means the order took the tls.acme.key_type setting, and a
-	// renewal takes it again: changing the setting re-keys the certificates that
-	// did not override it. A certificate that did keeps its own key.
+	// named one. Empty means it took tls.acme.key_type, which a renewal takes
+	// again; a certificate that chose its own key keeps it.
 	KeyTypeOverride string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -210,9 +209,8 @@ func (s *Store) ListCerts(ctx context.Context) ([]Cert, error) {
 }
 
 // normalizeKeyType keeps the column to a value the panel knows. An empty one is
-// the default, since every certificate issued before the choice existed was made
-// with EC P-256; an upload's own label ("rsa", "ed25519") is kept as it is, as it
-// is what is on disk and no order will ever be made with it.
+// the default; an upload's own label ("rsa", "ed25519") is kept as it is, since
+// that is what is on disk and no order will ever be made with it.
 func normalizeKeyType(keyType string) string {
 	switch keyType {
 	case "":

@@ -1,14 +1,13 @@
 /**
  * The job output stream: `GET /api/jobs/{id}/events` as Server-Sent Events.
  *
- * The server sends each line with its sequence number as the SSE `id`, and
- * resumes from `Last-Event-ID` (or `?last_event_id=`) on reconnect. The browser's
- * EventSource reconnects by itself and replays `Last-Event-ID` — but only while
- * the connection is open. The server also *ends* a stream deliberately:
+ * Each line carries its sequence number as the SSE `id`, and a reconnect resumes
+ * from `Last-Event-ID` (or `?last_event_id=`). The server also *ends* a stream
+ * deliberately:
  *
  *  - `end` when the job reached a terminal state: nothing more is coming;
  *  - `dropped` when this subscriber fell behind: the client must reconnect from
- *    the last sequence it saw, or it would stop reading a live job;
+ *    the last sequence it saw;
  *  - `truncated` when the replay starts mid-stream: earlier output is gone.
  *
  * EventSource does not retry a stream the server closed cleanly, so `dropped`

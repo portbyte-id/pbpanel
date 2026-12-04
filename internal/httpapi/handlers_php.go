@@ -41,8 +41,8 @@ type PHPManager interface {
 	Status(ctx context.Context, ver string) (native.Status, bool, error)
 }
 
-// phpRoutes registers the routes of development plan step 2.8. h is the
-// wrapper of nginxRoutes: PHP runs on the same stack, so the same 503 applies.
+// phpRoutes registers the PHP routes. h is the wrapper of nginxRoutes: PHP runs
+// on the same stack, so the same 503 applies.
 func (s *server) phpRoutes(mux *http.ServeMux, h func(func(*NginxDeps, http.ResponseWriter, *http.Request)) http.Handler) {
 	php := func(fn func(*NginxDeps, http.ResponseWriter, *http.Request)) http.Handler {
 		return h(func(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
@@ -275,8 +275,6 @@ func (s *server) handlePutPHPIni(n *NginxDeps, w http.ResponseWriter, r *http.Re
 	}
 	writeJSON(w, http.StatusOK, applyResponse{warningsOf(res)})
 }
-
-// --- per-site ----------------------------------------------------------------
 
 func (s *server) handleGetPool(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
 	p, err := n.Sites.Pool(r.Context(), r.PathValue("domain"))

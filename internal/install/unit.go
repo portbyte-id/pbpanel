@@ -43,10 +43,6 @@ func FirewallUnitFile(binaryPath string) string {
 
 // UnitFile renders the panel's systemd unit from plan.md §3.2.
 //
-// The hardening set is exactly that section: NoNewPrivileges, LockPersonality,
-// RestrictRealtime, ProtectClock, ProtectHostname, SystemCallArchitectures=native,
-// MemoryDenyWriteExecute and Restart=always.
-//
 // Filesystem protections (ProtectSystem, ProtectHome, ReadOnlyPaths) are left
 // out on purpose. The file manager has to write anywhere on the host, and a unit
 // that restricted it would turn every file operation outside /www into a
@@ -54,8 +50,8 @@ func FirewallUnitFile(binaryPath string) string {
 // limit, not an oversight: this unit narrows escalation paths, it does not
 // contain a compromised session, and authentication is the real boundary.
 //
-// Type=simple with Restart=always, because a panel that dies must come back on
-// its own: there is no supervisor above it.
+// Type=simple with Restart=always: nothing supervises the panel, so it has to
+// come back on its own.
 func UnitFile(binaryPath string) string {
 	var b strings.Builder
 

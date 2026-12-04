@@ -43,8 +43,8 @@ const legacyErrorLog = "error_log /dev/stderr warn;"
 // UpgradeMainConf brings a generated nginx.conf up to date: the old catch-all block
 // becomes the landing page, the media type table is read from the build instead
 // of the container image's /etc/nginx, and nginx's own errors go to a log file. The
-// bool reports whether it changed anything. nginx.conf is operator-owned, so a part
-// that no longer matches byte-for-byte is left as it is.
+// bool reports whether it changed anything; nginx.conf is operator-owned, so a
+// part that no longer matches byte-for-byte is left as it is.
 func UpgradeMainConf(content []byte, p Paths) ([]byte, bool) {
 	out, changed := content, false
 	if old := []byte(legacyErrorLog); bytes.Count(out, old) == 1 {

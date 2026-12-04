@@ -26,14 +26,12 @@ const abuseIPDBUsersShown = 10
 var abuseIPDBHeader = []string{"IP", "Categories", "ReportDate", "Comment"}
 
 // WriteAbuseIPDB writes the failed attempts as an AbuseIPDB bulk-report CSV: one
-// row per source address, not one per attempt, since AbuseIPDB refuses a second
-// report for the same address in a short span and a row per probe would be
-// rejected in bulk. The row carries the address's latest attempt as its date and
-// a comment with the count, the first and last time, and the usernames tried.
-//
-// Addresses that cannot be reported (private, loopback, link-local, or not an
-// address at all) are left out, since AbuseIPDB rejects them. The rows are
-// ordered by attempt count, most first, then by address, so the file is stable.
+// row per source address, since AbuseIPDB refuses a second report for the same
+// address in a short span. The row carries the address's latest attempt as its
+// date and a comment with the count, the first and last time, and the usernames
+// tried. Addresses that cannot be reported (private, loopback, link-local, or
+// not an address) are left out; rows are ordered by attempt count, most first,
+// then by address.
 func WriteAbuseIPDB(w io.Writer, failed []Attempt) error {
 	type group struct {
 		ip          string

@@ -31,12 +31,9 @@ import (
 
 const (
 	// rotateEvery is how often the panel-owned logs are checked against the
-	// rotation policy. One pass walks the tree twice (once for the live logs,
-	// once to prune the rotated ones) and reads only stat data, so an hourly
-	// check costs two directory walks an hour whatever the host's size. It is
-	// finer than it needs to be for a 7-day age threshold — a log can be up to
-	// an hour staler than logs.rotate.max_age — and coarse enough that the scan
-	// is never a load of its own.
+	// rotation policy. One pass walks the tree twice and reads only stat data,
+	// so an hourly check is never a load of its own; a log can be up to an hour
+	// staler than logs.rotate.max_age.
 	rotateEvery = time.Hour
 
 	// Fallbacks used only when a rotation setting cannot be read; they match the
@@ -52,8 +49,8 @@ const (
 	sampleErrEvery = 5 * time.Minute
 )
 
-// m7Stack is the dashboard, log viewer and cron features (development plan M7).
-// A component that could not be built is nil, and its routes answer 503.
+// m7Stack is the dashboard, log viewer and cron features. A component that
+// could not be built is nil, and its routes answer 503.
 type m7Stack struct {
 	Sysinfo httpapi.SysinfoService
 	Logs    httpapi.LogsService
@@ -265,8 +262,6 @@ func (a sysinfoApps) List(ctx context.Context) ([]sysinfo.AppState, error) {
 	return out, nil
 }
 
-// --- log sources -------------------------------------------------------------
-
 // newLogRegistry registers the panel's logs: the audit trail and supervisord's
 // own log as fixed files, and providers for the sources that come and go.
 //
@@ -420,8 +415,6 @@ func cronLogSources(ctx context.Context, c cronRunLister, root string) ([]logs.S
 	}
 	return out, nil
 }
-
-// --- docker logs and log reopening --------------------------------------------
 
 // containerLogReader is the part of *docker.Client the log adapter uses.
 type containerLogReader interface {

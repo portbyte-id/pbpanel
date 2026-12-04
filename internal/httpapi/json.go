@@ -82,8 +82,8 @@ func (s *server) writeInternal(w http.ResponseWriter, r *http.Request, err error
 
 // decodeJSON reads exactly one JSON value from the request body into v. It
 // rejects a body over maxBody, trailing data after the value, and an unknown
-// field, because a client sending a field this build does not know about has a
-// different contract in mind than the one being served.
+// field: a client sending a field this build does not know has a different
+// contract in mind.
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
 	return decodeJSONLimit(w, r, v, maxBody)
 }

@@ -120,7 +120,7 @@ func (r *Reconciler) run(ctx context.Context, st *Status) error {
 		}
 	}
 
-	// 1. An unfinished apply left unvalidated files on disk.
+	// An unfinished apply left unvalidated files on disk.
 	recovered, err := r.Recover()
 	if err := step("recover", fmt.Sprintf("%d file(s) restored from an unfinished apply", len(recovered)), err); err != nil {
 		return err
@@ -129,8 +129,8 @@ func (r *Reconciler) run(ctx context.Context, st *Status) error {
 		logf("restored files from an unfinished apply", "paths", recovered)
 	}
 
-	// 2. The build. A missing one is compiled as a job; reconciling does not
-	// download or compile on its own.
+	// A missing build is compiled as a job; reconciling does not compile on its
+	// own.
 	present, err := r.Runtime.BuildPresent(ctx)
 	if err != nil {
 		return step("build", "", err)
@@ -146,8 +146,8 @@ func (r *Reconciler) run(ctx context.Context, st *Status) error {
 		_ = step("build", "an nginx build is present", nil)
 	}
 
-	// 3. Panel-owned files, from the database. Only files that are missing or
-	// differ are written, so a daemon restart on a healthy host writes nothing.
+	// Panel-owned files, from the database. Only files that are missing or differ
+	// are written, so a daemon restart on a healthy host writes nothing.
 	want, err := r.desired(ctx)
 	if err != nil {
 		return step("render", "", err)
@@ -177,14 +177,13 @@ func (r *Reconciler) run(ctx context.Context, st *Status) error {
 		return step("service", "nginx was stopped from the panel and stays stopped; start it there", nil)
 	}
 
-	// 4. The service.
 	ens, err := r.Runtime.EnsureRunning(ctx)
 	if err := step("service", string(ens.Action)+": "+ens.Reason, err); err != nil {
 		return err
 	}
 
-	// 5. An nginx that was already running has not read the files just written;
-	// one that was started has.
+	// An nginx that was already running has not read the files just written; one
+	// that was started has.
 	if ens.Action == nginx.ActionNone {
 		if out, err := r.Live.Validate(ctx); err != nil {
 			return step("reload", "", &outputError{err, out})

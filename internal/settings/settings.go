@@ -171,9 +171,7 @@ func indexKeys(keys []key) (map[string]int, error) {
 }
 
 // Catalog returns the key table as groups, without a store and without reading
-// any value. It is for a caller that only needs to describe the keys: `panel set
-// --help` lists what it accepts, and the registry is the only place that list
-// lives.
+// any value. `panel set --help` uses it to list what it accepts.
 func Catalog() ([]Group, error) {
 	keys := defaultKeys()
 	if _, err := indexKeys(keys); err != nil {
@@ -205,9 +203,8 @@ func (r *Registry) Get(ctx context.Context, name string) (Setting, error) {
 }
 
 // Validate reports whether value is acceptable for name without storing it. It
-// is what lets a caller with a side effect (the listener rebind for panel.port)
-// check the value first and only then act, instead of acting on a value Set
-// would have refused.
+// lets a caller with a side effect (the panel.port listener rebind) check first
+// and only then act.
 func (r *Registry) Validate(name, value string) error {
 	k, err := r.lookup(name)
 	if err != nil {

@@ -103,12 +103,8 @@ func Pending(path string) ([]int, error) {
 
 // CheckMigrations reports whether this binary can migrate the database at path,
 // without leaving a single change behind: every pending migration runs inside one
-// transaction that is rolled back.
-//
-// This is what `panel upgrade` runs before it swaps the binary. A migration that
-// fails here would fail after the rename, with the old binary already replaced;
-// finding out first is the difference between a refused upgrade and a broken
-// panel.
+// transaction that is rolled back. `panel upgrade` runs it before swapping the
+// binary, where a migration that fails would otherwise fail after the rename.
 func CheckMigrations(path string) error {
 	db, err := openDB(path)
 	if err != nil {

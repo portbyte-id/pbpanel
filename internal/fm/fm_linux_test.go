@@ -688,7 +688,7 @@ func TestUploadSweepVersusComplete(t *testing.T) {
 	}
 }
 
-// --- archives -------------------------------------------------------------
+// Archives.
 
 type zipEnt struct {
 	name, body string

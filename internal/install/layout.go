@@ -115,10 +115,9 @@ func (l Layout) LogsDir() string { return filepath.Join(l.PanelDir(), "logs") }
 //
 // Directories whose contents are milestone-specific (nginx/sites,
 // nginx/includes, php/<version>, supervisor/conf.d) are created here only up to
-// the level install can decide; the milestone that owns their contents creates
-// the rest. Ownership is not set here either: the www account's access to logs,
-// sockets and site roots is granted by the service that needs it, so install
-// does not guess at a policy the nginx and PHP milestones have not set yet.
+// the level install can decide. Ownership is not set here either: the www
+// account's access to logs, sockets and site roots is granted by the service
+// that needs it.
 func (l Layout) dirs() []struct {
 	path string
 	dirMode

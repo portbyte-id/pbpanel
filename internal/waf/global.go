@@ -10,9 +10,7 @@ import (
 )
 
 // Global firewall settings apply to every site, on top of the site's own
-// settings. They are the protections a panel operator wants everywhere: bot
-// blocking, dotfile and TRACE blocking, an address deny list, and the page a
-// blocked visitor sees.
+// settings.
 
 // Scanners are the attack tools a web server should not serve. Matched
 // case-insensitively against the User-Agent.

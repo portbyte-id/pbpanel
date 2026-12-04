@@ -117,8 +117,7 @@ func (e *Editor) recordHistory(ctx context.Context, ch Change, snaps []snapshot,
 	for i, f := range ch.Files {
 		// The content found on disk is recorded when the history does not end
 		// with it already: the first time a file is touched, or after it was
-		// changed behind the panel's back. Without this the state an operator
-		// most wants back, "before the panel edited it", would not exist.
+		// changed behind the panel's back.
 		if snaps[i].existed {
 			if _, err := e.record(ctx, f.Path, snaps[i].content, "on disk before: "+ch.Reason); err != nil {
 				res.Warnings = append(res.Warnings, err.Error())

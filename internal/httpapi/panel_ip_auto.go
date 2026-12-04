@@ -33,10 +33,8 @@ type AutoIPResult struct {
 // production). It never replaces a certificate the operator chose: an uploaded
 // one, or one issued for a host name, is left alone. Only the self-signed
 // bootstrap certificate, or an earlier automatic IP certificate for an address
-// the host no longer has, is replaced.
-//
-// Renewal needs nothing here: the row is an ordinary HTTP-01 one, so the
-// renewer re-orders it and Apply swaps the listener because PanelDomain is the
+// the host no longer has, is replaced. Renewal needs nothing here: the row is an
+// ordinary HTTP-01 one, and Apply swaps the listener because PanelDomain is the
 // IP.
 func (t *TLSDeps) AutoIssuePanelIP(ctx context.Context, detect func() (string, bool), email string) AutoIPResult {
 	skip := func(ip, why string) AutoIPResult {

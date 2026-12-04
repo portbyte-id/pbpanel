@@ -47,8 +47,7 @@ func (r *statusRecorder) code() int {
 // answer "who changed this", and logging every poll would bury that answer.
 //
 // A failed audit write is logged and does not change the response: the action
-// already happened, so failing the request afterwards would be a lie about what
-// the panel did.
+// already happened.
 func (s *server) withAudit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isSafeMethod(r.Method) {

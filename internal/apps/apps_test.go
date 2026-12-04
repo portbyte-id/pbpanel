@@ -150,7 +150,7 @@ func TestCheckProgramFileRejects(t *testing.T) {
 	}
 }
 
-// --- rpc -----------------------------------------------------------------------
+// RPC.
 
 func TestDecodeResponse(t *testing.T) {
 	v, f, err := decodeResponse([]byte(`<?xml version="1.0"?><methodResponse><params><param><value><boolean>1</boolean></value></param></params></methodResponse>`))
@@ -284,7 +284,7 @@ func TestClientReportsAnUnreachableSocket(t *testing.T) {
 	}
 }
 
-// --- manager over a fake supervisord ------------------------------------------
+// Manager over a fake supervisord.
 
 // fakeSupervisor follows the semantics read from the upstream source: reloadConfig
 // compares the files on disk with what is loaded and changes nothing,

@@ -9,15 +9,14 @@ import (
 )
 
 // commandSet is the single list of subcommands, in the order they appear in the
-// help text. Steps 0.7-0.12 and M4 replace the stub bodies; nothing else here
-// changes when they do.
+// help text.
 func commandSet(stdout io.Writer) []*command {
 	return []*command{
 		{
 			name:    "serve",
 			summary: "run the panel daemon",
 			usage:   "pbp serve",
-			maxArgs: -1, // daemon flags arrive with step 0.7
+			maxArgs: -1,
 			run:     serve,
 		},
 		{

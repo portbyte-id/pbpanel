@@ -79,7 +79,7 @@ export function DashboardPage() {
   )
 }
 
-/* --- Section card ------------------------------------------------------- */
+/* Section card */
 
 /** A bordered card with a header row, the unit of grouping on this page. */
 function Section({
@@ -110,7 +110,7 @@ function Section({
   )
 }
 
-/* --- Status band -------------------------------------------------------- */
+/* Status band */
 
 function streamNote(status: SysinfoStreamStatus, seconds: number): string {
   if (status === "live") return "Live."
@@ -184,7 +184,7 @@ function HealthBar({
   )
 }
 
-/* --- Alerts ------------------------------------------------------------- */
+/* Alerts */
 
 function AlertLinkView({ link }: { link: AlertLink }) {
   const cls = "shrink-0 text-xs font-medium text-fu-accent-text underline-offset-2 hover:underline"
@@ -324,7 +324,7 @@ function useDashboardAlerts() {
   return { alerts, unchecked, checking }
 }
 
-/* --- Metrics ------------------------------------------------------------ */
+/* Metrics */
 
 interface Series {
   values: number[]
@@ -611,8 +611,7 @@ function MetricsSection({ live }: { live: LiveSysinfo }) {
   if (isPending) {
     return <SkeletonRows label="Loading metrics…" />
   }
-  // The same failure is reported by the Services card and the status band; a second
-  // red line here repeated it, so the tiles simply stay out of the way.
+  // The Services card and the status band already report this failure.
   if (error && latest === null) {
     return null
   }
@@ -623,7 +622,7 @@ function MetricsSection({ live }: { live: LiveSysinfo }) {
   )
 }
 
-/* --- Services ----------------------------------------------------------- */
+/* Services */
 
 const ACTION_ORDER: ServiceAction[] = ["start", "stop", "restart"]
 const ACTION_LABEL: Record<ServiceAction, string> = { start: "Start", stop: "Stop", restart: "Restart" }

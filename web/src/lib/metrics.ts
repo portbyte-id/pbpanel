@@ -1,8 +1,7 @@
 /**
  * The metrics history client (docs/API.md "Metrics history"): typed calls, the
  * react-query hooks the dashboard and the site menu share, and the pure helpers
- * they need. Every call goes through the shared ApiClient, so the CSRF token,
- * the 401 redirect and the error envelope apply.
+ * they need.
  *
  * Every chart response is columnar: `t` is the start of each point and each
  * series is an array of the same length. A point with no data is `null`.
@@ -335,7 +334,7 @@ export function useClearMetrics() {
   })
 }
 
-/* --- States and wording ---------------------------------------------------- */
+/* States and wording */
 
 export type HistoryState =
   | { kind: "loading" }

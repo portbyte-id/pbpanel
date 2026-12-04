@@ -103,7 +103,7 @@ export function useDeleteAlertRule() {
   })
 }
 
-/* --- Kinds ----------------------------------------------------------------- */
+/* Kinds */
 
 export interface KindInfo {
   label: string

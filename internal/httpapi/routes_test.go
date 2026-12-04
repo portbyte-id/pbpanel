@@ -81,7 +81,7 @@ func protectedRoutes() []protectedRoute {
 		{name: "history restore", method: http.MethodPost, path: "/api/config-history/nginx.conf/1/restore", okStatus: http.StatusServiceUnavailable},
 		{name: "nginx service", method: http.MethodGet, path: "/api/services/nginx", okStatus: http.StatusServiceUnavailable},
 
-		// M7: dashboard, log viewer and cron. No dependency is wired here, so a
+		// Dashboard, log viewer and cron. No dependency is wired here, so a
 		// request that gets past the session and CSRF checks answers 503.
 		{name: "sysinfo", method: http.MethodGet, path: "/api/sysinfo", okStatus: http.StatusServiceUnavailable},
 		{name: "sysinfo stream", method: http.MethodGet, path: "/api/sysinfo/stream", okStatus: http.StatusServiceUnavailable},

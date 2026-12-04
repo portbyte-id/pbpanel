@@ -96,8 +96,8 @@ func (s *Service) readFile(ctx context.Context, p *parent) (File, error) {
 // there now. The write goes to a temporary file in the same directory, is
 // synced, takes the old file's mode and owner, and is renamed into place.
 //
-// The check and the rename are not one atomic step; a writer that lands
-// between them wins silently. The window is the length of one fsync.
+// The check and the rename are not one atomic step: a writer that lands between
+// them wins silently, within a window of one fsync.
 func (s *Service) SaveFile(ctx context.Context, raw, content string, base *Base) (File, error) {
 	clean, err := s.pol.Clean(raw)
 	if err != nil {

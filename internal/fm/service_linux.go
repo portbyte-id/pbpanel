@@ -61,8 +61,7 @@ func New(o Options) (*Service, error) {
 		limits:    o.Limits, now: o.Now,
 	}
 	// The trash and uploads trees are reachable only through the Trash and
-	// Upload APIs: a rename in there would orphan an index row. The guard runs
-	// on the resolved path of a create target or a move/copy destination.
+	// Upload APIs: a rename in there would orphan an index row.
 	s.guard = func(real string) error {
 		if s.internalTree(real) {
 			return fmt.Errorf("%w: %s is managed by the panel", ErrProtected, real)
@@ -111,7 +110,7 @@ func newID() string {
 
 const timeLayout = "2006-01-02T15:04:05.000Z"
 
-// --- trash ---------------------------------------------------------------
+// Trash.
 
 // TrashNeedsJob reports a delete that will copy rather than rename, which can
 // take long enough to belong in a job.

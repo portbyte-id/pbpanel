@@ -206,12 +206,8 @@ func (r *Renewer) scan(ctx context.Context, c Cert) Outcome {
 	return r.renew(ctx, c)
 }
 
-// renew orders the certificate again and installs it.
-//
-// A certificate whose key was chosen for it keeps that key. One that took the
-// tls.acme.key_type setting takes it again, so changing the setting re-keys the
-// certificates already in place on their next renewal rather than waiting for
-// each to be issued by hand.
+// renew orders the certificate again and installs it. A certificate that
+// overrode its key keeps it; one that took the setting takes the setting again.
 func (r *Renewer) renew(ctx context.Context, c Cert) Outcome {
 	// Empty means the setting. An uploaded label ("rsa", "ed25519") is not an
 	// order's key type either, and an upload is never renewed anyway.
@@ -290,8 +286,7 @@ func (r *Renewer) fail(ctx context.Context, c Cert, msg string) Outcome {
 
 // MarkNotApplied records that domain's certificate was issued and stored but
 // could not be installed, so the next renewal run installs it without ordering
-// again. The issue jobs call it when Apply fails after a successful order; the
-// row would otherwise say "ok" and the install would wait for the renewal window.
+// again. Without it the row says "ok" and the install waits for the renewal window.
 func MarkNotApplied(ctx context.Context, st *Store, domain string, cause error, now time.Time) error {
 	c, err := st.GetCert(ctx, domain)
 	if err != nil {

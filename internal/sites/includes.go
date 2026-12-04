@@ -244,11 +244,9 @@ func (m *Manager) Update(ctx context.Context, domain string, in UpdateInput) (Up
 		if err != nil {
 			return UpdateResult{}, err
 		}
-		// A site file written before proxy routes existed has no route list; a
-		// first route also needs the site file's include line and a static
-		// site's `location /` back-fixed, which is what Regenerate is for. The
-		// include line is written here; a static site that gains its first route
-		// on a subpath keeps its own location, which costs nothing.
+		// A site file written before proxy routes existed has no route list; the
+		// include line is written here, and Regenerate back-fixes a static site's
+		// `location /` for a first route on "/".
 		patch.set(FeatureProxy, b)
 	}
 	if in.Rewrite != nil {
@@ -296,9 +294,8 @@ func (m *Manager) Update(ctx context.Context, domain string, in UpdateInput) (Up
 	services := []confedit.Service{m.svc}
 	// An alias is a name the site answers to, and the open-appsec policy names
 	// every one of them, so a change to the names re-renders the policy in the
-	// same apply. The module loader goes with it — the policy and the module are
-	// never written one without the other — and the agent reads the new policy
-	// after nginx has taken the new names.
+	// same apply. The module loader goes with it, since the policy and the module
+	// are never written one without the other.
 	if in.Aliases != nil && m.waf != nil {
 		shared, err := m.waf.SharedFiles(ctx, "")
 		if err != nil {

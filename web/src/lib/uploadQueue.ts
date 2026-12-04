@@ -5,8 +5,8 @@
  * `useSyncExternalStore`, so an upload keeps running while the operator
  * navigates away from Files and the page still shows its progress on return.
  *
- * One upload is: `POST /api/fm/uploads`, then repeated `PUT` chunks at the
- * offset the server reports with the chunk's SHA-256 in `X-Chunk-SHA256`, then
+ * One upload is: `POST /api/fm/uploads`, repeated `PUT` chunks at the offset the
+ * server reports with the chunk's SHA-256 in `X-Chunk-SHA256`, then
  * `POST …/complete` with the whole file's SHA-256. An `offset_mismatch` answer
  * carries the offset the server actually has; the queue resumes from there.
  */

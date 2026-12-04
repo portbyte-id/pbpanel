@@ -60,9 +60,8 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
 }
 
 function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
-  // Radix's `forceMount` passes every panel `hidden: false`, so a panel kept
-  // mounted that way stays visible and every tab's body stacks. Hidden is decided
-  // here instead, so a panel can keep its state without being shown.
+  // Radix's `forceMount` passes every panel `hidden: false`, so a kept-mounted
+  // panel would stay visible and stack. Hidden is decided here instead.
   const active = React.useContext(TabsValue) === props.value
   return (
     <TabsPrimitive.Content

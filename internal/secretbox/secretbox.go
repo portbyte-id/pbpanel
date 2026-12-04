@@ -6,8 +6,7 @@
 // credentials stored in it, so the database holds only sealed strings.
 //
 // Rotation is out of scope for now, but the sealed string names the key that
-// made it. A later release can hold two keys and open old values with the old
-// one; today an unknown key ID is a clear error instead of a failed decrypt.
+// made it, so a later release can open old values with the old key.
 package secretbox
 
 import (
@@ -73,11 +72,9 @@ func New(masterKey []byte) (*Box, error) {
 // nothing useful about the key.
 func (b *Box) KeyID() string { return b.id }
 
-// Seal encrypts plain and returns `v1:<keyid>:<base64 nonce||ciphertext>`.
-//
-// aad is authenticated but not stored: pass what the value belongs to, such as
-// "dns_providers:cloudflare", so a sealed value copied onto another row fails
-// to open instead of being used there.
+// Seal encrypts plain and returns `v1:<keyid>:<base64 nonce||ciphertext>`. aad
+// is authenticated but not stored, so a sealed value copied onto another row
+// fails to open instead of being used there.
 func (b *Box) Seal(plain []byte, aad string) (string, error) {
 	nonce := make([]byte, b.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {

@@ -17,12 +17,9 @@ const sizing = EditorView.theme({
 /**
  * A CodeMirror editor for a config file: nginx syntax, or ini for php.ini.
  *
- * `value` is the text to show. The editor owns its document while the operator
- * types, and is only overwritten when `value` differs from what it holds: after
- * a discard, a restore, or loading an older version.
- *
- * `original`, when given, turns on a unified diff against that text: removed
- * lines appear above the lines that replaced them.
+ * The editor owns its document while the operator types, and is only overwritten
+ * when `value` differs from what it holds: after a discard, a restore, or
+ * loading an older version. `original` turns on a unified diff against it.
  */
 export function ConfigEditor({
   value,

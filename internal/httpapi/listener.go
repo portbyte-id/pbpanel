@@ -87,10 +87,10 @@ func (l *Listener) Port() int {
 	return l.port
 }
 
-// ChangePort moves the panel to port. The new listener is serving before the
-// old one is scheduled to close, so the caller can return the new URL on the
-// connection that asked. If the bind fails nothing changes and the error is
-// returned. It returns the URL of the new listener.
+// ChangePort moves the panel to port and returns the URL of the new listener.
+// The new one serves before the old is scheduled to close, so the caller can
+// return the new URL on the connection that asked; a failed bind changes
+// nothing.
 func (l *Listener) ChangePort(port int) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

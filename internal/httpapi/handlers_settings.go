@@ -99,11 +99,8 @@ type putSettingsRequest struct {
 // returns the settings in effect.
 //
 // Writes are applied in order and the first rejected value stops the request
-// with its own message. That is deliberately not all-or-nothing across keys:
-// the registry stores one key at a time, and reporting which key was refused is
-// more useful to the operator than discarding the valid ones silently. The keys
-// already stored are named in the error detail so the client can re-read and
-// show the true state.
+// with its own message: the registry stores one key at a time, and the error
+// names the keys already stored so the client can re-read the true state.
 func (s *server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	var req putSettingsRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -158,11 +155,9 @@ func (s *server) writeSettingError(w http.ResponseWriter, r *http.Request, write
 }
 
 // applyLive performs the side effect a setting needs before it is stored. Today
-// that is one key: panel.port moves the listener first, so a port that cannot be
-// bound is refused and the stored value never changes to something the daemon is
-// not serving on. The returned undo puts the old port back if storing fails
-// afterwards. A value the registry would reject is left for Set to report, so
-// validation messages stay in one place.
+// that is one key: panel.port moves the listener first, so an unbindable port is
+// refused and the stored value never names a port the daemon is not serving on.
+// The returned undo puts the old port back if storing fails afterwards.
 func (s *server) applyLive(r *http.Request, write settingWrite) (undo func(), err error) {
 	if write.Name == settings.KeyPanelDomain {
 		return nil, s.checkBindingHost(r, write.Value)

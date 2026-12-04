@@ -44,8 +44,8 @@ const (
 	logInitialBytes = 64 << 10
 )
 
-// appsRoutes registers the routes of development plan step 5.7. They are
-// registered even when the services are nil, so the UI gets a 503 that says why.
+// appsRoutes registers the apps routes. They are registered even when the
+// services are nil, so the UI gets a 503 that says why.
 func (s *server) appsRoutes(mux *http.ServeMux) {
 	ha := func(fn func(AppsService, http.ResponseWriter, *http.Request)) http.Handler {
 		return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -397,8 +397,6 @@ func (s *server) appsLogStream(a AppsService, w http.ResponseWriter, r *http.Req
 		}
 	}
 }
-
-// --- runtimes ----------------------------------------------------------------
 
 func (s *server) runtimesList(rt RuntimesService, w http.ResponseWriter, r *http.Request) {
 	st, err := rt.List(r.Context())

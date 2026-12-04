@@ -22,7 +22,7 @@ const (
 
 // Names of a site's include files. The panel owns their content; the site file
 // pulls them in with one `include` line each, and a missing line is what marks
-// a feature detached (step 1.7).
+// a feature detached.
 const (
 	IncludeListen = "listen.conf"
 	IncludeNames  = "names.conf"
@@ -165,9 +165,9 @@ include {{.WAFMainDir}}/*.conf;
 // time, the request id and the upstream time. The traffic monitor reads the
 // times from it, and the id ties a line to the firewall's audit event for the
 // same request. The upstream time is quoted because nginx writes several values
-// ("0.010, 0.004") when a request was retried, and "-" for a static file. Older
-// site files keep the plain combined format or the one without the upstream
-// time, which the monitor also reads.
+// ("0.010, 0.004") when a request was retried. Older site files keep the plain
+// combined format or the one without the upstream time, which the monitor also
+// reads.
 const LogFormat = "pbpanel"
 
 const httpIncludeTemplate = `# Managed by PB panel (Nginx settings). Rewritten on every save; edit it there.
@@ -260,17 +260,13 @@ const tlsEmptyTemplate = `# Managed by PB panel (TLS). This site has no certific
 // tlsIncludeTemplate adds the HTTPS listener to the site's one server block.
 //
 // The optional redirect lives here, not in a second server block, because the
-// panel owns only include files and the site file stays the operator's: a
-// second block would have to be a file nginx.conf globs, which is the operator's
-// territory. A server-level `if` runs before location matching, so it would
-// also redirect the challenge path; the second `if` clears the flag for exactly
-// that prefix. The flag is built with set rather than a nested condition
-// because nginx has no "and". The scheme test makes it a no-op on :443.
-// The QUIC listeners carry no `reuseport`: nginx allows that option on only one
-// `listen` for a given address:port in the whole configuration, so a second site
-// with a certificate fails `nginx -t` with "duplicate listen options". Each
-// site's listeners live in its own file, so the option cannot belong here. With
-// it gone each worker shares one socket per port instead of one per worker.
+// site file stays the operator's. A server-level `if` runs before location
+// matching, so a second `if` clears the flag for the challenge path; the flag is
+// built with set because nginx has no "and". The QUIC listeners carry no
+// `reuseport`: nginx allows it on only one `listen` for a given address:port in
+// the whole configuration, so a second site with a certificate fails `nginx -t`
+// with "duplicate listen options". Without it each worker shares one socket per
+// port instead of one per worker.
 const tlsIncludeTemplate = `# Managed by PB panel (TLS). Rewritten when the certificate changes.
 listen 443 ssl;
 listen 443 quic;
@@ -315,12 +311,10 @@ if ($pb_https_redirect) {
 
 // proxyIncludeTemplate renders one prefix location per proxy route.
 //
-// Host stays $host, the site's own name, for every route. The backend is a
-// service behind this site, not a site of its own: it usually builds self
-// -referencing URLs and checks an Origin against the public name, and an app on
-// 127.0.0.1 is useless to a browser that would have to follow it. A backend that
-// needs its own name gets a `proxy_set_header Host <name>;` typed into the
-// location by hand.
+// Host stays $host, the site's own name, for every route: the backend usually
+// builds self-referencing URLs and checks an Origin against the public name. A
+// backend that needs its own name gets a `proxy_set_header Host <name>;` typed
+// into the location by hand.
 //
 // The proxy_pass argument carries the strip_prefix semantics: a target with a
 // URI (the trailing slash ProxyPass adds) makes nginx replace the matched
@@ -442,11 +436,11 @@ func emptyBlock(name string) string {
 // managed block for each part the panel keeps current. Fill them with
 // ReplaceBlock.
 //
-// What the server block contains is decided by what the site is, not by Kind:
-// a root (and, for a static site with no proxy at "/", the static location), the
+// What the server block contains is decided by what the site is, not by Kind: a
+// root (and, for a static site with no proxy at "/", the static location), the
 // PHP locations, and one include line for the proxy routes when it has any. A
-// PHP site with proxy routes gets both; a proxy site whose routes include "/"
-// gets no static `location /`, since two `location /` blocks do not parse.
+// proxy site whose routes include "/" gets no static `location /`, since two
+// `location /` blocks do not parse.
 func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 	if err := checkSite(p, s); err != nil {
 		return nil, err
@@ -609,8 +603,7 @@ func CheckProxyPath(raw string) (string, error) {
 // CheckProxyRoutes rejects a route set nginx could not serve as the operator
 // means it. A duplicate path would be two `location` blocks for one prefix,
 // which nginx refuses ("duplicate location"); nested prefixes are allowed, since
-// nginx's longest-prefix match sends /api/v2 to the more specific block, which is
-// what the operator asked for by writing both.
+// nginx's longest-prefix match sends /api/v2 to the more specific block.
 func CheckProxyRoutes(routes []ProxyRoute) error {
 	seen := make(map[string]bool, len(routes))
 	for _, r := range routes {
@@ -624,9 +617,9 @@ func CheckProxyRoutes(routes []ProxyRoute) error {
 
 // RenderPHP renders php.conf for a pool socket. front is the `try_files`
 // fallback the site's rewrite preset chose; an empty front uses the panel's
-// generic default (index.php with the original query string). front is one of a
-// fixed set of literals, so it is checked against that set rather than through
-// safeToken, which refuses the `$` an nginx variable needs.
+// generic default (index.php with the original query string). It is one of a
+// fixed set of literals, checked against that set because safeToken refuses the
+// `$` an nginx variable needs.
 func (p Paths) RenderPHP(socket, front string) ([]byte, error) {
 	if err := safeToken("php socket", socket); err != nil {
 		return nil, err
@@ -679,12 +672,8 @@ func CheckProxyTarget(raw string) (string, error) {
 
 // checkSite guards the site template. Domains are validated by the sites
 // package; this is the second line, and it also checks the path the template
-// writes as root.
-//
-// The kind decides only whether a root is required; what is rendered comes from
-// what the site has. A render may not produce two `location /` blocks: a site
-// with PHP and a proxy route on "/", or a root and a `/` route, is refused here
-// as a second line (the sites package refuses it first with a field-level error).
+// writes as root. A render may not produce two `location /` blocks, so a site
+// with PHP and a proxy route on "/", or a root and a `/` route, is refused here.
 func checkSite(p Paths, s Site) error {
 	if err := safeToken("domain", s.Domain); err != nil {
 		return err
@@ -764,9 +753,8 @@ func findBlock(lines []string, name string) (begin, end int, ok bool) {
 // InsertBlock adds an empty named block to a site file that has none, the way
 // a site made before the block existed gets it. The block goes after the last
 // of the panel's other blocks, or, failing that, right after the line that opens
-// the server block, indented like what it follows. It reports false when the
-// file has neither, so the caller can say what to add by hand. A file that
-// already has the block is returned unchanged.
+// the server block. It reports false when the file has neither, so the caller
+// can say what to add by hand.
 func InsertBlock(content []byte, name string) ([]byte, bool) {
 	lines := strings.Split(string(content), "\n")
 	if _, _, ok := findBlock(lines, name); ok {

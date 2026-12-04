@@ -26,8 +26,7 @@ const maxBuildFile = 512 << 20
 // root.
 //
 // required lists the paths a finished build must hold, relative to its top
-// directory: the program itself and the file recording what it compiled. The
-// product label is what the errors call the thing being built.
+// directory: the program itself and the file recording what it compiled.
 func ExtractBuild(r io.Reader, versionsDir, id, product string, required []string) error {
 	if err := os.MkdirAll(versionsDir, 0o755); err != nil {
 		return err

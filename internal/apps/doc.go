@@ -34,13 +34,10 @@
 // call is a missing feature, not something to shell out for. Process logs are read
 // from the log file the program file names, which needs no RPC at all.
 //
-// Status of the spike: the list comes from the upstream source at the pinned
-// release and was confirmed against a live daemon by scripts/smoke/5-apps.sh.
-// Two things only the live daemon showed: process states come back as "Running",
-// not RUNNING, so they are upper-cased on decode; and the log is written to
-// out.log.<timestamp>, never to the plain name the program file gives. The decoder
-// in rpc.go still accepts both a bare value and a one-member struct for the
-// bool-returning calls, because the source does not settle which the codec emits.
-// An edited program is reported as "changed" and restarted, and a program that
-// dies inside startsecs makes startProcess fail; both were confirmed live.
+// Confirmed against a live daemon by scripts/smoke/5-apps.sh. It showed two
+// things: process states come back as "Running", not RUNNING, so they are
+// upper-cased on decode; and the log is written to out.log.<timestamp>, never the
+// plain name the program file gives. The decoder in rpc.go accepts both a bare
+// value and a one-member struct for the bool-returning calls, because the source
+// does not settle which the codec emits.
 package apps

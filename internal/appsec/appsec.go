@@ -63,17 +63,14 @@ const (
 // agent can be installed, and the one the Store card shows before that.
 //
 // It exists because of the D5 decision (docs/design/open-appsec-plan.md §6.1):
-// the operator accepted open-appsec knowing it phones home, and that acceptance
-// is honest only if the panel says so at the point of install. In local-policy
-// mode the agent still holds TLS connections to Check Point's cloud
+// the operator accepted open-appsec knowing it phones home. In local-policy mode
+// the agent still holds TLS connections to Check Point's cloud
 // (inext-agents.cloud.ngen.checkpoint.com); no supported flag turns them off, and
-// blocking them degrades enforcement — §0.7 and §6.1 measured an egress block
-// making `--apply-policy` fail and the agent stop inspecting. This is not
-// optional telemetry and must never be described as such.
+// an egress block makes `--apply-policy` fail and the agent stop inspecting
+// (§0.7, §6.1). This is not optional telemetry and must never be described as such.
 //
-// It is one constant, exposed to the interface through the API, so the Store card
-// and the confirmation show exactly this text rather than a paraphrase that
-// drifts from what the operator agreed to.
+// It is one constant exposed through the API, so the Store card and the
+// confirmation show exactly this text, never a paraphrase.
 const Warning = "The open-appsec agent keeps a continuous TLS connection to Check Point's cloud " +
 	"(inext-agents.cloud.ngen.checkpoint.com). There is no supported way to turn that connection off: " +
 	"--offline_mode does not stop it, and blocking it degrades enforcement, because the agent stops " +
@@ -90,10 +87,9 @@ const Acknowledgement = "open-appsec-cloud-connection-accepted"
 // resolute's. A codename the vendor does not publish for is refused by
 // ReleaseFor rather than served another codename's archive.
 //
-// The version is a label only. Every release the vendor has published answers the
-// same URL — 1.1.36, 1.1.37 and 1.1.38 were all 200 for the same bytes — so the
-// SHA-256 is the pin, and a download that does not match it is refused instead of
-// installed.
+// The version is a label only: every release the vendor publishes answers the same
+// URL, so the SHA-256 is the pin, and a download that does not match it is refused
+// instead of installed.
 var releases = map[string]Release{
 	"noble": {
 		Version: "1.1.37",
@@ -328,14 +324,9 @@ func ParsePolicyLoad(out string) string {
 // DefaultPolicy is the policy an install with no sites leaves behind: a default
 // practice that inspects nothing, and no specific rules.
 //
-// An all-`inactive` default is the belt whose braces are the per-site directive: a
-// host that runs the agent for one engine site must not score every other host.
-// The vendor's stock policy would inspect everything at `detect-learn`, which is
-// the opposite of what an install with nothing enabled should do.
-//
-// It is a constant rather than a render from the model because no engine site can
-// exist before the rendering step; the renderer that reads specificRules arrives
-// with it.
+// The all-`inactive` default is the belt to the per-site directive's braces: a
+// host that runs the agent for one engine site must not score every other host,
+// which the vendor's stock `detect-learn` policy would.
 func DefaultPolicy() []byte {
 	return []byte(`# Rendered by Server Panel. open-appsec schema version "v1beta2".
 # An install with no site using the engine leaves every host uninspected.

@@ -67,9 +67,8 @@ type Spec struct {
 // `/www` in production.
 //
 // That containment is the mount rule (risk 8): a bind mount hides whatever the
-// image has at the same path, and an image keeps nothing under the panel's own
-// root, so a mount that stays inside it cannot shadow the image's config. A
-// container that needs one of the image's own directories reads it in place.
+// image has at the same path, and the image keeps nothing under the panel's
+// root, so a mount that stays inside it cannot shadow the image's config.
 func (s Spec) Validate(mountRoot string) error {
 	if err := checkName("container name", s.Name); err != nil {
 		return err

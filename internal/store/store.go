@@ -95,15 +95,11 @@ func openDB(path string, pragmas ...string) (*sql.DB, error) {
 	return db, nil
 }
 
-// setWAL runs once per open rather than in the DSN. journal_mode is stored in
-// the database header, so the mode persists and later connections pick it up;
-// setting it on every connection would instead have each new connection take an
-// exclusive lock to re-assert it, which collides with a second process
-// (`panel set` runs against a live daemon) and fails with SQLITE_BUSY.
-//
-// That switch needs an exclusive lock, and SQLite answers SQLITE_BUSY at once
-// instead of invoking the busy handler, so the race between two processes is
-// retried here until the busy timeout runs out.
+// setWAL runs once per open rather than in the DSN: journal_mode persists in
+// the database header, and setting it on every connection would have each one
+// take an exclusive lock, colliding with a second process (`panel set` runs
+// against a live daemon). SQLite answers SQLITE_BUSY at once for that lock
+// instead of invoking the busy handler, so the race is retried here.
 func setWAL(db *sql.DB) error {
 	deadline := time.Now().Add(busyTimeoutMS * time.Millisecond)
 	for {

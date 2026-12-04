@@ -2,9 +2,8 @@
  * The log viewer's client: the source list, the tail stream and the search.
  *
  * Both streams are read with `fetch` and a stream reader rather than
- * EventSource. A failure before the first line (an unknown id, a log file that
- * does not exist yet, Docker unreachable) is an ordinary JSON error, and an
- * EventSource hides its status and body; a reader keeps the server's sentence.
+ * EventSource, which hides the status and body of a failure before the first
+ * line (an unknown id, a missing log file, Docker unreachable).
  */
 
 import { ApiError, api } from "@/lib/api"

@@ -15,14 +15,13 @@ import (
 )
 
 // RecipeID names the recipe a build is made from: the build script and everything
-// it pins (the OpenSSL series, ModSecurity, the Core Rule Set and its digest).
-// It is a hash of the rendered recipe, so it changes whenever any of that does and
-// nobody has to remember to bump it. A prebuilt package carries the ID it was made
-// from, and a host takes only a package of its own recipe: an older one may lack
-// a module the panel now expects.
+// it pins (the OpenSSL series, ModSecurity, the Core Rule Set and its digest). It
+// is a hash of the rendered recipe, so it changes whenever any of that does. A
+// host takes only a package of its own recipe: an older one may lack a module the
+// panel now expects.
 //
-// The version, build ID and root are fixed placeholders here. They vary per build
-// and are matched separately.
+// The version, build ID and root are fixed placeholders here; they are matched
+// separately.
 func RecipeID() string {
 	sum := sha256.Sum256(DockerfileFor("base", "0", "1.0", Paths{Root: "/www"}))
 	return hex.EncodeToString(sum[:])[:16]
@@ -43,9 +42,8 @@ type IDPicker interface {
 // A package fits when it was made for this distro, release and architecture (it
 // links the host's own glibc), under this install root (the paths are compiled
 // in), from this recipe, and holds the nginx version asked for. Whatever the
-// reason a package is not used, a missing index, a digest that does not match, an
-// archive that fails ExtractBuild's checks, the host builds from source: this is a
-// shortcut, never a requirement.
+// reason a package is not used, the host builds from source: this is a shortcut,
+// never a requirement.
 type Prebuilt struct {
 	// Fallback builds from source. Required.
 	Fallback Builder

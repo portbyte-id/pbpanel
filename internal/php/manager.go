@@ -131,8 +131,7 @@ type Options struct {
 	// Retire removes the container a version ran in before the native runtime.
 	// It runs right before the version's first start under systemd, while the
 	// container is still serving the pools the new master is about to take over.
-	// Nil on hosts that never had the container runtime; tests set a fake. It is
-	// the upgrade path for a host still on an older release, so it stays.
+	// Nil on hosts that never had the container runtime; tests set a fake.
 	Retire func(ctx context.Context, ver string) error
 	// Read defaults to os.ReadFile.
 	Read func(string) ([]byte, error)
@@ -213,9 +212,7 @@ func (m *Manager) Service(ver string, start bool) confedit.Service {
 
 // runtime is a version's systemd runtime: the unit, whether it runs, and the
 // stop the operator chose. The flag lives beside the build catalogue, so it
-// survives a panel restart. When the manager has a retire hook, it runs right
-// before the version's first start: the container the version ran in before the
-// native runtime is still serving the pool sockets then.
+// survives a panel restart.
 func (m *Manager) runtime(ver string) *Runtime {
 	rt := NewRuntime(m.p, m.run, ver).WithUnitDir(m.unitDir).WithFlags(m.catalog)
 	if m.retireFn != nil {
@@ -308,12 +305,10 @@ func (m *Manager) configPresent(ver string) bool {
 // checkCandidate is the test of a new build: the candidate's own binaries on the
 // host, against the live configuration, so a build that would not start is
 // rejected before anything serves. `php -m` must list every extension the build
-// was asked for. Its output is returned with the error so a failed build shows
-// why.
+// was asked for.
 //
-// A first build has no config yet (the FPM file and php.ini are written by the
-// first apply, which then validates them with the build that serves), so only
-// the module list is tested then.
+// A first build has no config yet (the first apply writes and validates it), so
+// only the module list is tested then.
 func (m *Manager) checkCandidate(ctx context.Context, ver string, b images.Build) (string, error) {
 	exts, err := ParseExtensions(b.Extensions)
 	if err != nil {
@@ -398,7 +393,7 @@ func (m *Manager) swap(ctx context.Context, ver, from, to string) error {
 	return nil
 }
 
-// --- catalogue ---------------------------------------------------------------
+// Catalogue
 
 func (m *Manager) rows(ctx context.Context) (map[string]Version, error) {
 	rows, err := m.st.DB().QueryContext(ctx, `SELECT version, image, digest, state, output, updated_at FROM php_versions`)
@@ -567,8 +562,8 @@ func (m *Manager) CurrentExtensions(ctx context.Context, ver string) ([]Extensio
 
 // Pull installs a version: it is compiled with the given extensions, checked on
 // the host and served. Call StartPull first. A build that fails leaves the
-// version failed with its output, unless a build was already serving, which
-// keeps serving.
+// version failed with its output, unless a build already served, which keeps
+// serving.
 func (m *Manager) Pull(ctx context.Context, ver string, exts []Extension, progress docker.Progress) error {
 	if err := CheckVersion(ver); err != nil {
 		return err
@@ -788,7 +783,7 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 	return nil
 }
 
-// --- files -------------------------------------------------------------------
+// Files
 
 // productionIni reads the serving build's php.ini-production from disk. It is
 // what a version's php.ini is first copied from.
@@ -882,7 +877,7 @@ func (m *Manager) BaseFiles(ctx context.Context, ver string) ([]confedit.File, e
 	return files, nil
 }
 
-// --- settings form -----------------------------------------------------------
+// Settings form
 
 // Settings returns a version's stored form values, or the defaults.
 func (m *Manager) Settings(ctx context.Context, ver string) (Settings, error) {
@@ -954,7 +949,7 @@ func (m *Manager) SetSettings(ctx context.Context, ver string, s Settings) (conf
 	return res, nil
 }
 
-// --- raw php.ini -------------------------------------------------------------
+// Raw php.ini
 
 // ReadIni returns php.ini as it is on disk. Before the first change to a
 // version the file does not exist yet, and the build's php.ini-production,

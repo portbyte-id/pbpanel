@@ -4,17 +4,10 @@ import "context"
 
 // Funcs is a Service assembled from functions.
 //
-// It exists for a service whose lifecycle is not a daemon to reload: the
-// open-appsec agent, for instance, has no reload signal — it is told to read a
-// policy with a command of its own, which is this pipeline's "apply" step. A
-// struct of functions is the plainest way to say that without teaching this
-// package anything about a particular product.
-//
-// The three steps keep the meaning they have for every other service, and the
-// pipeline's guarantees come with them: Validate runs with every file of the
-// change already on disk and before anything is applied; Apply runs after every
-// Validate in the change has passed; and a failure at either step rolls the
-// files back and runs Apply again on the restored config.
+// It is for a service with no reload signal to send: the open-appsec agent, for
+// instance, is told to read a policy with a command of its own. The three steps
+// keep the meaning they have for every other service, so a failure at either
+// rolls the files back and runs Apply again on the restored config.
 type Funcs struct {
 	// ServiceName identifies the service in errors and orders its apply lock.
 	ServiceName string

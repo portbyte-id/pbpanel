@@ -40,8 +40,8 @@ const (
 	errExpired      = "expired"
 )
 
-// firewallRoutes registers the routes of development plan step 4.8. They are
-// registered even when Deps.Firewall is nil, so the UI gets a 503 that says why.
+// firewallRoutes registers the firewall routes. They are registered even when
+// Deps.Firewall is nil, so the UI gets a 503 that says why.
 func (s *server) firewallRoutes(mux *http.ServeMux) {
 	h := func(fn func(FirewallService, http.ResponseWriter, *http.Request)) http.Handler {
 		return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

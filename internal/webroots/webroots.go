@@ -2,10 +2,9 @@
 // may use as its web root. The nginx and PHP containers mount only the sites tree
 // by default; an allowed folder is mounted into them as well, at the same path.
 //
-// The list is one value in the settings registry. Parse turns it into folders and
-// is the only check on what may be mounted, so it is strict: every folder is an
-// absolute clean path strictly inside the install root, outside the panel's own
-// tree and outside the sites tree (which is mounted already).
+// The list is one value in the settings registry. Parse is the only check on
+// what may be mounted, so it is strict: a clean absolute path strictly inside the
+// install root, outside the panel tree and outside the sites tree.
 package webroots
 
 import (
@@ -51,10 +50,10 @@ func (h *Holder) List() []string {
 }
 
 // Parse reads the value of the setting: folders separated by commas or line
-// breaks. root is the install root (`/www` in production). Each folder must be an
-// absolute clean path strictly inside root, outside root/panel and outside
-// root/services/sites, and no folder may sit inside another. An empty value is the
-// empty allowlist.
+// breaks. root is the install root (`/www` in production). Each folder must be a
+// clean absolute path strictly inside root, outside root/panel and
+// root/services/sites, and no folder may sit inside another; an empty value is
+// the empty allowlist.
 func Parse(value, root string) ([]string, error) {
 	if !path.IsAbs(root) || path.Clean(root) != root || root == "/" {
 		return nil, fmt.Errorf("webroots: install root %q must be a clean absolute path below /", root)

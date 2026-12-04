@@ -5,12 +5,10 @@ import (
 	"time"
 )
 
-// globalMultiplier scales the global limit relative to the per-IP one. It is not
-// 1 on purpose: the panel has exactly one admin, so a global lockout at the same
-// threshold would let any three bad requests from anywhere lock the operator out
-// of their own server — a denial of service that costs the attacker nothing. A
-// looser global limit still catches the case per-IP limits cannot: one attacker
-// rotating through many source addresses.
+// globalMultiplier scales the global limit relative to the per-IP one. It is above
+// 1 on purpose: with one admin account, a global lockout at the per-IP threshold
+// would let a few bad requests from anywhere lock the operator out of their own
+// server. A looser global limit still catches one attacker rotating addresses.
 const globalMultiplier = 10
 
 // Throttle counts failed logins per client IP and globally, and locks an

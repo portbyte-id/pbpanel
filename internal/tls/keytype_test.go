@@ -22,11 +22,8 @@ func TestCheckKeyType(t *testing.T) {
 	}
 }
 
-// generateKey decides what an order actually gets, so each offered value must
-// produce a key of that algorithm and size, and an unknown value must fall back
-// to the default rather than fail: a hand-edited setting must not stop a
-// renewal from going out. The key must also name itself back correctly, since
-// that is what the certificate row records.
+// Each offered value must produce a key of that algorithm and size, an unknown
+// value must fall back to the default, and keyTypeOf must name the key back.
 func TestGenerateKeyMakesTheAskedKey(t *testing.T) {
 	for _, c := range []struct {
 		keyType string

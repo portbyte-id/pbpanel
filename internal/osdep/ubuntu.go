@@ -155,11 +155,9 @@ func (u *Ubuntu) EnsureUser(ctx context.Context, name string, uid, gid int) erro
 	)
 }
 
-// EnsureDocker installs Docker Engine from Docker's own repository. Any failure —
-// unreachable key, unreachable repository, a package that does not exist — is
-// returned as-is. There is no fallback to the distribution's docker.io package:
-// a panel that quietly installed a different engine would fail later and further
-// from the cause (development plan, M0 risks).
+// EnsureDocker installs Docker Engine from Docker's own repository. There is no
+// fallback to the distribution's docker.io package: a panel that quietly
+// installed a different engine would fail later and further from the cause.
 func (u *Ubuntu) EnsureDocker(ctx context.Context) error {
 	values, err := u.osRelease()
 	if err != nil {

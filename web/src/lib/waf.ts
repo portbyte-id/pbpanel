@@ -55,11 +55,9 @@ export const CONFIDENCE_OPTIONS: { value: WafConfidence; label: string; help: st
 
 /**
  * What an open-appsec exception narrows. `path` is deliberately absent from the
- * controls: step 0 and step 4 both measured that a `urlPath` exception does not
- * compile on the installed agent (docs/design/open-appsec-step4-findings.md §C),
- * and a control that silently matches nothing is worse than none. The kind stays
- * in the type because a stored row may carry it; the form never offers it and
- * says why when a row has one.
+ * controls: the agent does not compile a `urlPath` exception
+ * (docs/design/open-appsec-step4-findings.md §C). The kind stays in the type
+ * because a stored row may carry it; the form never offers it.
  */
 export type WafExceptionKind = "path" | "source_ip" | "param"
 
@@ -486,8 +484,7 @@ export const MODE_LABEL: Record<WafMode, string> = {
 /**
  * What the panel's modes are called in open-appsec's own vocabulary. The mode is
  * shared between the engines, so a site switched to open-appsec keeps its
- * `detect`/`block` value and the panel says what the agent does with it — an
- * operator reading the agent's logs must not have to guess.
+ * `detect`/`block` value and the panel says what the agent does with it.
  */
 export const OPENAPPSEC_MODE_LABEL: Record<WafMode, string> = {
   off: "Inactive",

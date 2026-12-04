@@ -34,9 +34,8 @@ type ZoneLister interface {
 const KindCloudflare = "cloudflare"
 
 // ProviderFactory builds the DNS provider of a stored kind from its opened
-// credentials. Credentials live in the factory's argument and the returned
-// value only; they are never put in the process environment, which is shared by
-// every goroutine in the daemon.
+// credentials. Credentials are never put in the process environment, which is
+// shared by every goroutine in the daemon.
 func ProviderFactory(kind string, credentials []byte) (DNSProvider, error) {
 	switch kind {
 	case KindCloudflare:

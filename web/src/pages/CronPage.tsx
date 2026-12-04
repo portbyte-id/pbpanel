@@ -294,7 +294,7 @@ export function CronPage() {
   )
 }
 
-/* --- History ------------------------------------------------------------ */
+/* History */
 
 function HistoryDialog({ job, onClose }: { job: CronJob | null; onClose: () => void }) {
   return (

@@ -1,12 +1,11 @@
 /**
  * The panel's HTTP client.
  *
- * Three rules the server enforces, mirrored here so a caller cannot forget them:
+ * Three rules the server enforces, mirrored here:
  *
- *  - unsafe methods carry `X-CSRF-Token` (the token the login response handed
- *    back and that `GET /api/me` re-issues after a reload);
- *  - a 401 means the session is gone, so the app is sent to `/login` instead of
- *    showing an error the operator cannot act on;
+ *  - unsafe methods carry `X-CSRF-Token` (from the login response; `GET /api/me`
+ *    re-issues it after a reload);
+ *  - a 401 means the session is gone, so the app is sent to `/login`;
  *  - every failure arrives as the `{error, detail}` envelope and becomes an
  *    `ApiError`, so a page branches on a code and shows the operator's sentence.
  */
@@ -314,7 +313,7 @@ export interface JobRef {
   state: string
 }
 
-/* --- TLS (M6) ------------------------------------------------------------ */
+/* TLS (M6) */
 
 export type CertSource = "upload" | "http01" | "dns01"
 export type RenewalResult = "" | "ok" | "failed"
@@ -401,7 +400,7 @@ export interface IssuePanelCertInput {
   key_type?: Exclude<IssueKeyType, "setting">
 }
 
-/* --- Apps and runtimes (M5)--------------------------------------------- */
+/* Apps and runtimes (M5) */
 
 export type AppType = "go" | "node" | "command"
 export type AppRestart = "always" | "on-failure" | "never"
@@ -470,7 +469,7 @@ export interface RuntimesState {
   node: NodeVersion[]
 }
 
-/* --- File manager (M3 3.10) ------------------------------------------- */
+/* File manager (M3 3.10) */
 
 export type FMKind = "file" | "dir" | "symlink" | "other"
 
@@ -720,7 +719,7 @@ export interface AllowlistEntry {
   comment?: string
 }
 
-/* --- SSH login attempts -------------------------------------------------- */
+/* SSH login attempts */
 
 export type SSHAttemptOutcome = "failed" | "success"
 export type SSHAuthMethod = "password" | "publickey" | "none"
@@ -1122,7 +1121,7 @@ export class ApiClient {
     return this.request<WafEventSummary>(`/api/waf/events/summary${queryString({ site, range })}`)
   }
 
-  /* --- open-appsec (the second firewall engine) --------------------------- */
+  /* open-appsec (the second firewall engine) */
 
   /**
    * GET /api/appsec: the Store card's state. Answers 503 `unavailable` on a panel
@@ -1149,7 +1148,7 @@ export class ApiClient {
     return this.request<AppsecActionResponse>("/api/appsec/uninstall", { method: "POST" })
   }
 
-  /* --- ClamAV ------------------------------------------------------------- */
+  /* ClamAV */
 
   /** GET /api/clamav: the Store card's state. 503 `unavailable` on a build without it. */
   async clamav(): Promise<ClamavAvailability> {
@@ -1888,7 +1887,7 @@ export class ApiClient {
     return this.request<void>("/api/firewall/disable", { method: "POST", body: "{}" })
   }
 
-  /* --- Dashboard, logs and cron (M7) ------------------------------------- */
+  /* Dashboard, logs and cron (M7) */
 
   /** `latest` is null and `history` empty before the first sample. */
   async sysinfo(limit?: number): Promise<SysinfoResponse> {
@@ -1914,7 +1913,7 @@ export class ApiClient {
     return (await this.request<{ sources: LogSource[] }>("/api/logs")).sources
   }
 
-  /* --- Docker ------------------------------------------------------------ */
+  /* Docker */
 
   async dockerInfo(): Promise<DockerInfo> {
     return this.request<DockerInfo>("/api/docker")

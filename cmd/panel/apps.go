@@ -17,9 +17,9 @@ import (
 )
 
 // newEditor builds the one config editor every feature shares: nginx, PHP and the
-// supervisor's program files. They share it because they share the journal under
-// /www/panel/history, and an editor that did not list a file's directory among
-// its roots would refuse to replay an unfinished apply that wrote there.
+// supervisor's program files. They share the journal under /www/panel/history,
+// and an editor that did not list a file's directory among its roots would
+// refuse to replay an unfinished apply that wrote there.
 func newEditor(st *store.Store, layout install.Layout) (*confedit.Editor, error) {
 	root := filepath.ToSlash(layout.Root)
 	ed, err := confedit.New(confedit.Options{

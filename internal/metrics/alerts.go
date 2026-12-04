@@ -65,8 +65,8 @@ func NewAlerts(o AlertsOptions) (*Alerts, error) {
 // Evaluate runs one pass. Each (rule, target) moves ok -> pending -> firing ->
 // clearing -> ok: it fires when the value has stayed past the threshold for the
 // rule's `for`, and clears when it has stayed past the clear threshold for
-// `clear_for`. Between the two thresholds nothing changes, which is what keeps a
-// value hovering at the line from flapping. Events go out on transitions only.
+// `clear_for`. Between the two thresholds nothing changes, so a value hovering at
+// the line does not flap. Events go out on transitions only.
 func (a *Alerts) Evaluate(ctx context.Context) error {
 	if a.enabled != nil && !a.enabled() {
 		return nil

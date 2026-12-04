@@ -31,12 +31,9 @@ func profileFor(names []string) string {
 	return ""
 }
 
-// PublicIPv4 returns a globally routable IPv4 address assigned to one of this
-// host's own interfaces. It looks only at the local interfaces and sends no
-// packet: a VPS behind NAT (a cloud 1:1 mapping included) has only private
-// addresses on its interfaces and reports false, which is the signal not to try
-// an IP certificate. The result says the address is public, not that port 80 is
-// reachable from outside; the order's own validation settles that.
+// PublicIPv4 returns a globally routable IPv4 address on one of this host's own
+// interfaces, without sending a packet: a VPS behind NAT (a cloud 1:1 mapping
+// included) reports false. A public address does not mean port 80 is reachable.
 func PublicIPv4() (string, bool) {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {

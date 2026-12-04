@@ -24,9 +24,8 @@ const (
 //
 // Each file is written to a temp file and renamed, so a reader never sees a
 // truncated file and the key is never briefly world-readable. The key goes
-// first: if the process dies between the two renames the pair is mismatched,
-// which `nginx -t` rejects and confedit rolls back, instead of nginx loading a
-// new certificate whose key it does not have.
+// first: a crash between the renames leaves a mismatched pair that `nginx -t`
+// rejects, not a certificate without its key.
 func WriteSiteFiles(root, domain string, fullchainPEM, keyPEM []byte) error {
 	if err := CheckDomain(domain); err != nil {
 		return err

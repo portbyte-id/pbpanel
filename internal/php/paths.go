@@ -51,9 +51,8 @@ type Paths struct {
 	Roots *webroots.Holder
 	// DataDir is the panel's own data directory (the database and the secret key),
 	// `install.Layout.DataDir()` in production. The unit hides it from the pool, so
-	// it is passed in rather than derived: a copy of the layout here would keep
-	// confining the old path after the layout moved. A unit is never written
-	// without it (ErrNoDataDir).
+	// it is passed in rather than derived, and a unit is never written without it
+	// (ErrNoDataDir).
 	DataDir string
 }
 

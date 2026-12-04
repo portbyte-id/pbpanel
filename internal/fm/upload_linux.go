@@ -21,8 +21,8 @@ import (
 
 // Chunked upload (development plan step 3.7). The client announces target and
 // size, sends chunks at the offset the server reports with a SHA-256 each, and
-// completes. Bytes accumulate in <panel>/uploads/<id>.part; the target only
-// ever sees the finished file, moved in with one rename.
+// completes. Bytes accumulate in <panel>/uploads/<id>.part; the target sees only
+// the finished file, moved in with one rename.
 
 func (s *Service) partPath(id string) string { return path.Join(s.uploadDir, id+".part") }
 
@@ -327,9 +327,8 @@ func (s *Service) UploadCancel(ctx context.Context, id string) error {
 }
 
 // SweepUploads removes uploads idle longer than fm.upload.sweep_age. An upload
-// that is receiving a chunk or completing holds its lock, and the sweep skips
-// it instead of waiting, so a sweep can never delete the file out from under a
-// complete in flight.
+// receiving a chunk or completing holds its lock, and the sweep skips it rather
+// than waiting, so a sweep never deletes a file out from under a complete.
 func (s *Service) SweepUploads(ctx context.Context) (int, error) {
 	age := s.limits(ctx).UploadSweepAge
 	if age <= 0 {

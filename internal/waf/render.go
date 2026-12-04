@@ -126,10 +126,6 @@ func blockBody(p nginx.Paths, domain string, c Config, secret string, g Global) 
 // through, and a rule that flags either one holds them at a check they cannot
 // pass. An exemption in the rules file is not enough for the guard page, which
 // nginx reaches through an internal redirect carrying the original URI.
-//
-// Both engines are exempted the same way, each with its own per-location
-// directive: ModSecurity's `modsecurity off` and open-appsec's
-// `cp-nano-nginx-attachment off`.
 func writeChallengeBlock(b *strings.Builder, p nginx.Paths, domain string, ch Challenge, secret string, modsec, appsec bool) {
 	_, _, _, verdict := challengeNames(domain)
 	b.WriteString("# Challenge page: a visitor without a valid clearance cookie is checked first.\n")

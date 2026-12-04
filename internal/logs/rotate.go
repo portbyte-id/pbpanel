@@ -26,28 +26,18 @@ type RotateConfig struct {
 	Root string
 	// MaxBytes rotates a file once it is at least this large.
 	MaxBytes int64
-	// MaxAge rotates a live file once the time of its last write — its mtime —
-	// is older than this, so a log that stays small is still cut on a schedule.
-	// Zero turns the age trigger off, which is the size-only behaviour.
-	//
-	// mtime is the trigger because the rotator does not open or track the files
-	// it watches, so it has no other evidence of age; it is also what the writer
-	// itself updates on every append. The consequence is deliberate and worth
-	// knowing: a log that is still being appended to has a fresh mtime and is
-	// never age-rotated, so this cuts the logs that went quiet (an app that was
-	// retired, a site whose traffic stopped) and never a live one mid-write.
-	// A busy log is bounded by MaxBytes and Keep instead.
+	// MaxAge rotates a live file once its last write — its mtime — is older than
+	// this, so a log that stays small is still cut on a schedule. Zero turns the
+	// age trigger off. mtime is the only evidence of age the rotator has, so a
+	// log still being appended to is never age-rotated; a busy log is bounded by
+	// MaxBytes and Keep instead.
 	MaxAge time.Duration
 	// Keep is the number of rotated files kept per log (name.log.1 .. .N).
 	Keep int
 	// RetainAge deletes a rotated file (name.log.N or name.log.N.gz) once it has
 	// been a rotated file for longer than this, whatever Keep says. Zero keeps
-	// the count-only retention.
-	//
-	// A rotated file's mtime is set to the moment of rotation, not to that of its
-	// last write, so this counts from when the file was cut and a plain `.1` and
-	// its later `.gz` agree on their age. Without that, a file written days
-	// before it was rotated would be deleted the pass after it rotated.
+	// the count-only retention. A rotated file's mtime is set to the moment of
+	// rotation, so a plain `.1` and its later `.gz` agree on their age.
 	RetainAge time.Duration
 	// Compress gzips rotated files once their writers have reopened.
 	Compress bool
@@ -91,12 +81,8 @@ func NewRotator(cfg RotateConfig, hooks ...ReopenHook) (*Rotator, error) {
 // not an error. Failures on one file do not stop the others; they are joined in
 // the returned error. Reopen hooks run once, only if something was rotated, and
 // compression of the newest rotation is skipped if any hook failed because its
-// writer may still hold that file open.
-//
-// A live file is rotated when it is at least MaxBytes or, when MaxAge is set,
-// when its last write is older than MaxAge. The two are independent: either one
-// triggers. Pruning by RetainAge runs after the hooks, on files that are already
-// rotated, and never touches a live log.
+// writer may still hold that file open. A live file is rotated when it reaches
+// MaxBytes or, with MaxAge set, when its last write is older than MaxAge.
 func (r *Rotator) Rotate(ctx context.Context) (RotateReport, error) {
 	var rep RotateReport
 	var errs []error

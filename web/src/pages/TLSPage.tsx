@@ -68,7 +68,7 @@ function errorText(error: unknown, fallback: string): string {
   return describeError(error, fallback)
 }
 
-/* --- Certificates ------------------------------------------------------- */
+/* Certificates */
 
 function CertificatesCard() {
   const { data, isPending, error } = useTLSCerts()
@@ -490,7 +490,7 @@ function CertificateDialog({
   )
 }
 
-/* --- DNS providers ------------------------------------------------------ */
+/* DNS providers */
 
 function ProvidersCard() {
   const list = useTLSProviders()

@@ -36,10 +36,9 @@ func (s *server) metricsRoutes(mux *http.ServeMux) {
 					"metrics history is not available; see the daemon log")
 				return
 			}
-			// The history routes refuse while recording is off, as the plan says:
-			// the charts would otherwise end at an arbitrary moment with no
-			// explanation. Status and clear stay usable so it can be inspected
-			// and reset.
+			// The history routes refuse while recording is off: the charts would
+			// otherwise end at an arbitrary moment with no explanation. Status
+			// and clear stay usable so it can be inspected and reset.
 			if history && !m.Enabled() {
 				writeError(w, http.StatusConflict, errConflict,
 					"metrics history is turned off (metrics.enabled); turn it on in Settings to record and view it")

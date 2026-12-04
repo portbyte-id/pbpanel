@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// TestAPIResponsesAreNotCacheable is the regression for the 0.15 finding that
-// API bodies (which carry the CSRF token) had no Cache-Control, so a shared
-// browser or proxy cache could keep them.
+// TestAPIResponsesAreNotCacheable is the regression for API bodies (which carry
+// the CSRF token) having had no Cache-Control, so a shared browser or proxy
+// cache could keep them.
 func TestAPIResponsesAreNotCacheable(t *testing.T) {
 	h := newHarness(t)
 	s := h.login()

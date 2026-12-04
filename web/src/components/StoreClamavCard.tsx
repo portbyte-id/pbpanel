@@ -17,9 +17,8 @@ import { useClamav, useInstallClamav, useUninstallClamav } from "@/lib/clamavQue
  * distribution's packages with its signature updater and daemon.
  *
  * Unlike the open-appsec engine there is nothing to acknowledge: ClamAV holds no
- * connection to a vendor beyond the signature mirror freshclam downloads from.
- * What it adds to the panel is the Scan action on the Files page, which runs a
- * scan as a job.
+ * vendor connection beyond freshclam's signature mirror. It adds the Scan action
+ * on the Files page, which runs a scan as a job.
  */
 export function StoreClamavCard() {
   const query = useClamav()

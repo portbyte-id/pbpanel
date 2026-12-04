@@ -193,7 +193,7 @@ func TestParseVersions(t *testing.T) {
 	}
 }
 
-// --- fakes -------------------------------------------------------------------
+// Fakes
 
 // fakeBuild is the build hook: it makes a build directory with both programs in
 // it, as the native builder leaves one, and records what it was asked for.
@@ -335,9 +335,8 @@ func newRigAt(t *testing.T, p Paths) *rig {
 }
 
 // fakeEngine is what php.Options still requires for the Docker client, which is
-// now only the native builder's. The rig replaces the build hook, so nothing in
-// the runtime path calls it: a test that reaches it has found a leak and says so
-// rather than silently passing.
+// now only the native builder's. The rig replaces the build hook, so a test that
+// reaches it has found a leak and says so rather than silently passing.
 type fakeEngine struct{}
 
 func (fakeEngine) ImageBuild(context.Context, docker.BuildOptions, docker.Progress) (docker.Image, error) {
@@ -424,7 +423,7 @@ func (r *rig) state(t *testing.T, ver string) Version {
 	return v
 }
 
-// --- catalogue ---------------------------------------------------------------
+// Catalogue
 
 func TestListShowsSupportedVersionsAsAbsent(t *testing.T) {
 	r := newRig(t)
@@ -549,7 +548,7 @@ func TestReconcileRepairsTheCurrentLink(t *testing.T) {
 	}
 }
 
-// --- files and settings ------------------------------------------------------
+// Files and settings
 
 func TestBaseFilesProvisionOnceAndLeavePHPIniAlone(t *testing.T) {
 	r := newRig(t)

@@ -18,13 +18,10 @@ import { useAppsec, useInstallAppsec, useUninstallAppsec } from "@/lib/wafQuerie
  * The Store's open-appsec card: Check Point's machine-learning engine, the
  * second one a site's firewall can run.
  *
- * Two things about it are not ordinary. The tracking statement is the API's own
- * `warning` string, rendered verbatim (see `AppsecWarning`) — it is not written
- * here, so it cannot drift from the sentence the operator agreed to. And an
- * install cannot start until that text is acknowledged: the checkbox below is
- * the only thing that unlocks the button, and what it unlocks is a request that
- * sends the server's own `acknowledgement` value back. The API refuses an
- * install without it, so the gate is enforced on both sides.
+ * The tracking statement is the API's own `warning` string, rendered verbatim
+ * (see `AppsecWarning`). An install cannot start until that text is
+ * acknowledged: the checkbox unlocks a request that sends the server's own
+ * `acknowledgement` value back, and the API refuses one without it.
  */
 export function StoreAppsecCard() {
   const query = useAppsec()

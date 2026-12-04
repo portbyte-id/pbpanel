@@ -26,7 +26,7 @@ type CronService interface {
 
 const errShellNotAllowed = "shell_not_allowed"
 
-// cronRoutes registers the cron routes of development plan step 7.7.
+// cronRoutes registers the cron routes.
 //
 // The run detail route is /api/cron/{id}/runs/{runId}, not /api/cron/runs/{runId}:
 // the mux refuses both that and /api/cron/{id}/runs, because /api/cron/runs/runs

@@ -24,12 +24,10 @@ type server struct {
 //
 //	request ID -> recover -> security headers -> domain binding -> session -> CSRF -> audit -> route
 //
-// Request ID is first so every later line can be correlated; recover is next so
-// a panic in anything inside it still becomes a JSON 500; headers are set before
-// any body is written; domain binding refuses a foreign Host before any session
-// or route is consulted; session resolves the cookie for both the CSRF check and
-// the handlers; CSRF guards every unsafe method; audit records the outcome last,
-// after the handler has decided it.
+// Request ID is first so every later line can be correlated and recover next so
+// a panic still becomes a JSON 500; headers are set before any body is written,
+// domain binding refuses a foreign Host before any session or route is consulted,
+// and audit records the outcome last.
 func New(deps Deps) (http.Handler, error) {
 	if err := deps.validate(); err != nil {
 		return nil, err

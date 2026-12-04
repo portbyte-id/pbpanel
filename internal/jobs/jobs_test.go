@@ -455,7 +455,7 @@ func TestStateTerminal(t *testing.T) {
 	}
 }
 
-// --- helpers ---
+// Helpers.
 
 func eventsMux(m *Manager) *http.ServeMux {
 	mux := http.NewServeMux()

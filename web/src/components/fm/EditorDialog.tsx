@@ -140,8 +140,7 @@ function dirsFirst(a: FMEntry, b: FMEntry): number {
  *
  * Saving writes the draft to disk. A save carries the `base` the file was opened
  * with; if the file changed on disk since, the server answers 409 `edit_conflict`
- * with the disk copy, and the save is retried once against that copy, so the
- * draft replaces it without a prompt.
+ * and the save is retried once against the disk copy it returns.
  */
 export function EditorDialog({
   path,

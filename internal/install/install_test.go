@@ -151,12 +151,10 @@ func (f *fakeRunner) reset() { f.calls = nil }
 // fakeOS is osdep.OS over the fake runner.
 //
 // It records a neutral marker per call instead of the argv the real Ubuntu
-// implementation would emit. Two reasons: the distro vocabulary belongs to
-// internal/osdep and the convention lint rejects it anywhere else
-// (development plan §1.4), and the real argv of EnsureUser and EnsureDocker is
-// already pinned by osdep's own tests. What these tests prove is install's
-// sequence and its skip-if-done decisions, so the marker is the whole contract
-// here.
+// implementation would emit: the distro vocabulary belongs to internal/osdep
+// (convention lint rejects it elsewhere, development plan §1.4), and osdep's own
+// tests already pin the real argv. These tests prove install's sequence and its
+// skip-if-done decisions, so the marker is the whole contract here.
 type fakeOS struct {
 	runner      *fakeRunner
 	detectCalls int
@@ -726,7 +724,7 @@ func TestOperatorPasswordIsUsedWhenGiven(t *testing.T) {
 	}
 }
 
-// --- helpers ---------------------------------------------------------------
+// Helpers
 
 func mustRead(t *testing.T, path string) []byte {
 	t.Helper()
@@ -773,10 +771,10 @@ func (h *host) executable() string {
 	return h.exe
 }
 
-// TestInstallPutsTheBinaryWherePanelServiceRuns is the regression for the host
-// finding on the first real VM: install wrote a unit that exec'd
-// /www/panel/bin/pbp but never created it, so the service crash-looped with
-// 203/EXEC. A re-install must not replace a binary that is already there.
+// TestInstallPutsTheBinaryWherePanelServiceRuns is the regression for the first
+// real VM: install wrote a unit that exec'd /www/panel/bin/pbp but never created
+// it, so the service crash-looped with 203/EXEC. A re-install must not replace a
+// binary that is already there.
 func TestInstallPutsTheBinaryWherePanelServiceRuns(t *testing.T) {
 	h := newHost(t)
 	if _, err := h.install(); err != nil {
