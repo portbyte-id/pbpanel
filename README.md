@@ -10,7 +10,7 @@ It ships as one static Go binary with the web UI embedded in it.
 ## Features
 
 - **Websites:** static, reverse-proxy and PHP sites, with generated nginx config that you can then edit as raw text.
-- **TLS:** certificate upload, ACME HTTP-01 and DNS-01 (including wildcards), with automatic renewal.
+- **TLS:** certificate upload, ACME HTTP-01 and DNS-01 (including wildcards), with automatic renewal. Certificates default to ECDSA P-256, and every site offers post-quantum hybrid key exchange; see [Cryptography](#cryptography).
 - **PHP:** one PHP-FPM pool per site, with `php.ini` and pool settings editable from the UI.
 - **Firewall:** default-deny inbound rules on panel-owned iptables chains, with a 60-second confirm-or-rollback timer on every apply.
 - **Apps:** run a command as a supervised app (Node.js via nvm, or a prebuilt binary).
@@ -18,6 +18,17 @@ It ships as one static Go binary with the web UI embedded in it.
 - **Operations:** dashboard, log viewer, audit log, cron jobs, and a jobs view for background work.
 
 Out of scope: databases, a web terminal, multiple users or roles, Git deployment, build pipelines, and multi-server management.
+
+## Cryptography
+
+Every nginx the panel installs, whether built on the host or taken from a CI-built package, is compiled against OpenSSL 3.5 (the newest patch at build time) and links it statically. Each site's TLS therefore comes from one known crypto library rather than whatever the host ships. OpenSSL 3.5 is a long-term release and the first with the post-quantum algorithms ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) built in.
+
+- **Post-quantum key exchange, on by default.** OpenSSL 3.5 puts the hybrid `X25519MLKEM768` group first in its default group list, and the panel leaves nginx's `ssl_ecdh_curve` at its default of `auto`, which does not override that list. A TLS 1.3 client that offers the hybrid group therefore gets a post-quantum handshake, and one that does not falls back to X25519 or P-256. There is no per-site setting to turn on.
+- **Protocols.** TLS 1.3 and TLS 1.2, HTTP/2, and HTTP/3 over QUIC on UDP 443.
+- **Cipher order.** ChaCha20-Poly1305 first, then AES-128-GCM and AES-256-GCM, for both TLS 1.3 and TLS 1.2. Server cipher preference is on, so the order is the server's; ChaCha20 runs several times faster than AES-GCM on CPUs without AES acceleration.
+- **Sessions.** A 10 MB shared cache with a one-day timeout, and session tickets off.
+- **Certificate keys.** ACME orders default to ECDSA P-256, with ECDSA P-384, P-521 and RSA 2048 or 4096 selectable in Settings or per order.
+- **Verified and pinned.** The OpenSSL tarball is checked against the SHA-256 published beside it, and the build fails unless the finished `nginx -V` reports the OpenSSL series it was compiled with. A build with the wrong TLS library cannot be installed by accident.
 
 ## Requirements
 
