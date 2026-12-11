@@ -279,6 +279,12 @@ const tlsEmptyTemplate = `# Managed by PB panel (TLS). This site has no certific
 // the whole configuration, so a second site with a certificate fails `nginx -t`
 // with "duplicate listen options". Without it each worker shares one socket per
 // port instead of one per worker.
+//
+// Alt-Svc is what makes a browser try HTTP/3 at all: it reaches a site over TCP
+// first and switches to QUIC only after this header (or an HTTPS DNS record)
+// names it. It is set at server level, so a location with its own add_header
+// (the challenge page) does not send it; that is harmless. Plain-HTTP responses
+// from the same server block carry it too, and browsers ignore it there.
 const tlsIncludeTemplate = `# Managed by PB panel (TLS). Rewritten when the certificate changes.
 listen 443 ssl;
 listen 443 quic;
@@ -286,6 +292,7 @@ listen [::]:443 ssl;
 listen [::]:443 quic;
 http2 on;
 http3 on;
+add_header Alt-Svc 'h3=":443"; ma=86400' always;
 
 ssl_certificate {{.Cert}};
 ssl_certificate_key {{.Key}};
