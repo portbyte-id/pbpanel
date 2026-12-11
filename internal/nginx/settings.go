@@ -23,6 +23,53 @@ type HTTPSettings struct {
 	ClientHeaderTimeout int  `json:"client_header_timeout"`
 	SendTimeout         int  `json:"send_timeout"`
 	ServerTokens        bool `json:"server_tokens"`
+	// TLSCiphers lists the bulk ciphers HTTPS sites offer, most preferred first,
+	// as comma-separated names from TLSCipherNames. Empty means the default.
+	TLSCiphers string `json:"tls_ciphers"`
+}
+
+// TLS cipher names a setting may list. The suites are all AEAD and forward
+// secret. XChaCha20-Poly1305 is not among them: TLS defines no suite for it, and
+// OpenSSL (so nginx) cannot negotiate one.
+const (
+	CipherChaCha20 = "chacha20"
+	CipherAES128   = "aes128"
+	CipherAES256   = "aes256"
+)
+
+// DefaultTLSCiphers is the order a fresh install offers: ChaCha20 first, since a
+// client without AES in hardware runs it several times faster.
+const DefaultTLSCiphers = CipherChaCha20 + "," + CipherAES128 + "," + CipherAES256
+
+// tlsSuites maps a cipher name to its TLS 1.3 suite and its two TLS 1.2 suites
+// (ECDSA and RSA certificates).
+var tlsSuites = map[string]struct{ tls13, tls12 string }{
+	CipherChaCha20: {"TLS_CHACHA20_POLY1305_SHA256", "ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305"},
+	CipherAES128:   {"TLS_AES_128_GCM_SHA256", "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256"},
+	CipherAES256:   {"TLS_AES_256_GCM_SHA384", "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384"},
+}
+
+// cipherList is the setting as a list: the default when empty.
+func (s HTTPSettings) cipherList() []string {
+	if strings.TrimSpace(s.TLSCiphers) == "" {
+		return strings.Split(DefaultTLSCiphers, ",")
+	}
+	parts := strings.Split(s.TLSCiphers, ",")
+	for i, p := range parts {
+		parts[i] = strings.TrimSpace(p)
+	}
+	return parts
+}
+
+// tlsDirectives renders the cipher names as the two suite lists nginx takes.
+func (s HTTPSettings) tlsDirectives() (tls13, tls12 string, chacha bool) {
+	var a, b []string
+	for _, c := range s.cipherList() {
+		a = append(a, tlsSuites[c].tls13)
+		b = append(b, tlsSuites[c].tls12)
+		chacha = chacha || c == CipherChaCha20
+	}
+	return strings.Join(a, ":"), strings.Join(b, ":"), chacha
 }
 
 // DefaultHTTPSettings are what a fresh install renders.
@@ -36,6 +83,7 @@ func DefaultHTTPSettings() HTTPSettings {
 		ClientHeaderTimeout: 60,
 		SendTimeout:         60,
 		ServerTokens:        false,
+		TLSCiphers:          DefaultTLSCiphers,
 	}
 }
 
@@ -79,6 +127,16 @@ func (s HTTPSettings) Validate() error {
 		if t.v < 1 || t.v > maxTimeoutSeconds {
 			return bad(t.field, "must be from 1 to %d seconds", maxTimeoutSeconds)
 		}
+	}
+	seen := map[string]bool{}
+	for _, c := range s.cipherList() {
+		if _, ok := tlsSuites[c]; !ok {
+			return bad("tls_ciphers", "%q is not a cipher this panel offers; use chacha20, aes128 or aes256", c)
+		}
+		if seen[c] {
+			return bad("tls_ciphers", "%s is listed twice", c)
+		}
+		seen[c] = true
 	}
 	return nil
 }

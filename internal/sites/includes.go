@@ -394,6 +394,49 @@ func (m *Manager) RefreshTLS(ctx context.Context, domain string) (confedit.Resul
 	return m.ap.Apply(ctx, confedit.Change{Files: patch.files(), Services: []confedit.Service{m.svc}, Reason: "refresh TLS " + s.Domain})
 }
 
+// NormalizeTLS brings every site's TLS block in line with the panel's current
+// rules in one change. It is what lets the cipher setting take effect: a site
+// whose block still carries the panel's own old cipher lines would keep
+// overriding the global setting, and the merge removes those lines (and only
+// those, when they are exactly as the panel wrote them).
+func (m *Manager) NormalizeTLS(ctx context.Context) (confedit.Result, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	all, err := m.List(ctx)
+	if err != nil {
+		return confedit.Result{}, err
+	}
+	var files []confedit.File
+	for _, s := range all {
+		detail, err := m.scan(s)
+		if err != nil {
+			return confedit.Result{}, err
+		}
+		if detail.require(FeatureTLS) != nil {
+			continue
+		}
+		body, err := m.tlsBody(ctx, s)
+		if err != nil {
+			return confedit.Result{}, err
+		}
+		patch, err := m.newPatch(s)
+		if err != nil {
+			return confedit.Result{}, err
+		}
+		before := string(patch.content)
+		patch.set(FeatureTLS, body)
+		if string(patch.content) == before && len(patch.extra) == 0 {
+			continue
+		}
+		files = append(files, patch.files()...)
+	}
+	if len(files) == 0 {
+		return confedit.Result{}, nil
+	}
+	return m.ap.Apply(ctx, confedit.Change{Files: files, Services: []confedit.Service{m.svc}, Reason: "apply TLS settings"})
+}
+
 func trimPrefix(err error) string {
 	const p = "nginx: "
 	if s := err.Error(); len(s) > len(p) && s[:len(p)] == p {
@@ -422,12 +465,17 @@ func (m *Manager) newPatch(s Site) (*sitePatch, error) {
 	return &sitePatch{m: m, s: s, content: content}, nil
 }
 
-// set replaces one feature's managed part with body.
+// set brings one feature's managed part in line with body, a clean render. Only
+// the directives the panel owns are changed; whatever else the operator put in the
+// part stays (nginx.MergeBlock, nginx.MergeProxy).
 func (p *sitePatch) set(f Feature, body []byte) {
 	if block, ok := featureBlock[f]; ok {
-		if next, found := nginx.ReplaceBlock(p.content, block, body); found {
-			p.content, p.changed = next, true
-			return
+		if have, found := nginx.BlockBody(p.content, block); found {
+			merged := nginx.MergeBlock(block, have, body)
+			if next, found := nginx.ReplaceBlock(p.content, block, merged); found {
+				p.content, p.changed = next, true
+				return
+			}
 		}
 	}
 	if f == FeatureWAF {
@@ -440,6 +488,13 @@ func (p *sitePatch) set(f Feature, body []byte) {
 	// writing its include file would leave a file nothing reads.
 	if _, isBlock := featureBlock[f]; isBlock && len(p.content) > 0 && !nginx.HasIncludeLine(p.content, inc) {
 		return
+	}
+	if have, err := p.m.fs.ReadFile(inc); err == nil && len(have) > 0 {
+		if f == FeatureProxy {
+			body = nginx.MergeProxy(have, body)
+		} else if block, ok := featureBlock[f]; ok {
+			body = nginx.MergeBlock(block, have, body)
+		}
 	}
 	p.extra = append(p.extra, confedit.File{Path: inc, Content: body})
 }

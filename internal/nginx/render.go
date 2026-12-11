@@ -183,6 +183,18 @@ keepalive_timeout {{.KeepaliveTimeout}}s;
 send_timeout {{.SendTimeout}}s;
 server_tokens {{.ServerTokens}};
 
+# TLS cipher suites for every HTTPS site, most preferred first. TLS 1.3 ignores
+# ssl_ciphers, so its order comes from ssl_conf_command Ciphersuites; TLS 1.2 uses
+# ssl_ciphers, and ssl_prefer_server_ciphers makes the server's order win.
+# PrioritizeChaCha puts ChaCha20 first for a client that lists it first, which a
+# phone without AES in hardware does. ssl_conf_command needs nginx 1.19.4+.
+ssl_conf_command Ciphersuites {{.TLS13}};
+ssl_ciphers {{.TLS12}};
+ssl_prefer_server_ciphers on;
+{{- if .ChaCha}}
+ssl_conf_command Options PrioritizeChaCha;
+{{- end}}
+
 gzip {{.Gzip}};
 gzip_min_length 1024;
 gzip_vary on;
@@ -279,18 +291,6 @@ ssl_certificate {{.Cert}};
 ssl_certificate_key {{.Key}};
 ssl_protocols TLSv1.2 TLSv1.3;
 
-# ChaCha20 first. A client without AES in hardware runs ChaCha20 several times
-# faster than AES-GCM, and one with it is not made slower: the suites differ only
-# in the bulk cipher, so a client that prefers AES still gets it. TLS 1.3 ignores
-# ssl_ciphers, so its order comes from ssl_conf_command Ciphersuites; for TLS 1.2
-# PrioritizeChaCha makes OpenSSL take the server's order when the client ranks
-# ChaCha20 lower than AES, and it acts only with ssl_prefer_server_ciphers on.
-# ssl_conf_command needs nginx 1.19.4+ on OpenSSL 1.1.1+, which every build the
-# panel makes is.
-ssl_conf_command Ciphersuites TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;
-ssl_ciphers ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
-ssl_prefer_server_ciphers on;
-ssl_conf_command Options PrioritizeChaCha;
 ssl_session_cache shared:SSL:10m;
 ssl_session_timeout 1d;
 ssl_session_tickets off;
@@ -404,11 +404,14 @@ func (p Paths) RenderHTTPInclude(s HTTPSettings) ([]byte, error) {
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
+	tls13, tls12, chacha := s.tlsDirectives()
 	return execute("panel-http.conf", struct {
 		HTTPSettings
 		Gzip, ServerTokens string
 		WAFHTTPDir         string
-	}{s, onOff(s.Gzip), onOff(s.ServerTokens), p.WAFHTTPDir()})
+		TLS13, TLS12       string
+		ChaCha             bool
+	}{s, onOff(s.Gzip), onOff(s.ServerTokens), p.WAFHTTPDir(), tls13, tls12, chacha})
 }
 
 // Block names: the parts of a site file the panel keeps up to date in place.

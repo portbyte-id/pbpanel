@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   ApiError,
@@ -418,6 +419,24 @@ const timeouts: { key: keyof NginxSettings; label: string; hint: string }[] = [
   { key: "send_timeout", label: "Response", hint: "The longest pause allowed while a client downloads." },
 ]
 
+const tlsCiphers = [
+  { id: "chacha20", label: "ChaCha20-Poly1305", hint: "Fastest on phones and older CPUs without AES hardware." },
+  { id: "aes128", label: "AES-128-GCM", hint: "Fast with AES hardware; 128-bit keys are still strong." },
+  { id: "aes256", label: "AES-256-GCM", hint: "Larger keys; a little slower than AES-128." },
+]
+
+/** The setting is a preference-ordered list; an empty one means the default. */
+function cipherList(value: string | undefined): string[] {
+  const names = (value ?? "").split(",").map((c) => c.trim()).filter(Boolean)
+  return names.length ? names : tlsCiphers.map((c) => c.id)
+}
+
+/** Keeps the chosen first choice first and the rest in the default order. */
+function cipherValue(enabled: string[], first: string): string {
+  const rest = tlsCiphers.map((c) => c.id).filter((id) => enabled.includes(id) && id !== first)
+  return (enabled.includes(first) ? [first, ...rest] : rest).join(",")
+}
+
 function SettingsForm() {
   const id = useId()
   const { data, isPending, error } = useNginxSettings()
@@ -521,6 +540,58 @@ function SettingsForm() {
                   {fieldError(key)}
                 </div>
               ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-3 text-sm font-medium">TLS ciphers</legend>
+            <p className="text-muted-foreground text-xs">
+              The ciphers HTTPS sites offer, for TLS 1.2 and 1.3. Turn one off and clients that only
+              support it can no longer connect. XChaCha20-Poly1305 is not offered: TLS defines no suite
+              for it, so no browser or nginx build can negotiate it.
+            </p>
+            {tlsCiphers.map(({ id: cipher, label, hint }) => {
+              const enabled = cipherList(draft.tls_ciphers)
+              const on = enabled.includes(cipher)
+              return (
+                <label key={cipher} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={on}
+                    // The last cipher cannot be turned off: a server with none serves no HTTPS.
+                    disabled={on && enabled.length === 1}
+                    onChange={(e) => {
+                      const next = e.target.checked ? [...enabled, cipher] : enabled.filter((c) => c !== cipher)
+                      set("tls_ciphers", cipherValue(next, enabled[0] ?? cipher))
+                    }}
+                  />
+                  <span className="flex flex-col">
+                    {label}
+                    <span className="text-muted-foreground text-xs">{hint}</span>
+                  </span>
+                </label>
+              )
+            })}
+            <div className="flex max-w-xs flex-col gap-1.5">
+              <Label htmlFor={`${id}-cipher-first`}>Preferred first</Label>
+              <Select
+                id={`${id}-cipher-first`}
+                value={cipherList(draft.tls_ciphers)[0]}
+                onChange={(e) =>
+                  set("tls_ciphers", cipherValue(cipherList(draft.tls_ciphers), e.target.value))
+                }
+                aria-invalid={badField === "tls_ciphers"}
+              >
+                {tlsCiphers
+                  .filter((c) => cipherList(draft.tls_ciphers).includes(c.id))
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+              </Select>
+              {fieldError("tls_ciphers")}
             </div>
           </fieldset>
 

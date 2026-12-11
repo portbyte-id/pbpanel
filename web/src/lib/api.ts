@@ -622,6 +622,8 @@ export interface NginxSettings {
   client_header_timeout: number
   send_timeout: number
   server_tokens: boolean
+  /** Comma-separated cipher names from chacha20, aes128, aes256, most preferred first. */
+  tls_ciphers: string
 }
 
 export interface ReconcileStep {

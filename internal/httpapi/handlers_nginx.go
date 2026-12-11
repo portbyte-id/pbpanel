@@ -477,6 +477,11 @@ func (s *server) handlePutNginxSettings(n *NginxDeps, w http.ResponseWriter, r *
 		s.writeNginxError(w, r, err)
 		return
 	}
+	// A site's own cipher lines from before the setting existed would override it.
+	if _, err := n.Sites.NormalizeTLS(r.Context()); err != nil {
+		s.writeNginxError(w, r, err)
+		return
+	}
 	s.handleGetNginxSettings(n, w, r)
 }
 

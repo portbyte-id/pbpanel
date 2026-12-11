@@ -1,6 +1,7 @@
 package nginx
 
 import (
+	"errors"
 	"flag"
 	"os"
 	"path/filepath"
@@ -470,28 +471,80 @@ func TestTLSNeverUsesReuseport(t *testing.T) {
 	}
 }
 
-// The default TLS block puts ChaCha20 first for both protocol versions. TLS 1.2
-// and 1.3 take their order from different directives, so a change that keeps
+// The default cipher setting puts ChaCha20 first for both protocol versions. TLS
+// 1.2 and 1.3 take their order from different directives, so a change that keeps
 // only one of them would silently fall back to the client's order.
-func TestTLSPrefersChaCha20(t *testing.T) {
-	b, err := testPaths.RenderTLS("a.test", &TLS{
-		CertFile: "/www/panel/ssl/sites/a.test/fullchain.pem",
-		KeyFile:  "/www/panel/ssl/sites/a.test/privkey.pem",
-	})
+func TestHTTPIncludePrefersChaCha20ByDefault(t *testing.T) {
+	b, err := testPaths.RenderHTTPInclude(DefaultHTTPSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		// TLS 1.3 suites, ChaCha20 first.
 		"ssl_conf_command Ciphersuites TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;",
-		// TLS 1.2 suites, ChaCha20 first for both key exchanges.
-		"ssl_ciphers ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:",
-		// The server's order wins, which PrioritizeChaCha needs.
+		"ssl_ciphers ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:",
 		"ssl_prefer_server_ciphers on;",
 		"ssl_conf_command Options PrioritizeChaCha;",
 	} {
 		if !strings.Contains(string(b), want) {
-			t.Errorf("tls.conf is missing %q:\n%s", want, b)
+			t.Errorf("panel-http.conf is missing %q:\n%s", want, b)
+		}
+	}
+}
+
+// The site's TLS block no longer carries cipher lines: a server-level directive
+// would override the global setting.
+func TestTLSBlockLeavesCiphersToTheSetting(t *testing.T) {
+	b, err := testPaths.RenderTLS("a.test", &TLS{
+		CertFile: "/www/panel/ssl/sites/a.test/fullchain.pem", KeyFile: "/www/panel/ssl/sites/a.test/privkey.pem",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"ssl_ciphers", "Ciphersuites", "ssl_prefer_server_ciphers", "PrioritizeChaCha"} {
+		if strings.Contains(string(b), bad) {
+			t.Errorf("tls.conf sets %s, which would override the global cipher setting:\n%s", bad, b)
+		}
+	}
+}
+
+func TestTLSCipherSetting(t *testing.T) {
+	for _, c := range []struct {
+		ciphers string
+		want    []string
+		not     []string
+	}{
+		{"aes256", []string{"Ciphersuites TLS_AES_256_GCM_SHA384;", "ssl_ciphers ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;"}, []string{"CHACHA", "AES_128", "AES128", "Options PrioritizeChaCha"}},
+		{"aes128,aes256", []string{"Ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;"}, []string{"CHACHA"}},
+		{"aes256,chacha20", []string{"Ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256;", "Options PrioritizeChaCha"}, []string{"AES128", "AES_128"}},
+		{"", []string{"Ciphersuites TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;"}, nil},
+	} {
+		s := DefaultHTTPSettings()
+		s.TLSCiphers = c.ciphers
+		b, err := testPaths.RenderHTTPInclude(s)
+		if err != nil {
+			t.Fatalf("%q: %v", c.ciphers, err)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("%q: panel-http.conf lacks %q:\n%s", c.ciphers, w, b)
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(string(b), n) {
+				t.Errorf("%q: panel-http.conf has %q:\n%s", c.ciphers, n, b)
+			}
+		}
+	}
+}
+
+func TestTLSCipherSettingRefusesWhatNginxCannotServe(t *testing.T) {
+	for _, bad := range []string{"xchacha20", "aes128,aes128", "aes128;return 200", "chacha20,,aes128", "rc4"} {
+		s := DefaultHTTPSettings()
+		s.TLSCiphers = bad
+		err := s.Validate()
+		var se *SettingsError
+		if !errors.As(err, &se) || se.Field != "tls_ciphers" {
+			t.Errorf("%q: err = %v, want a tls_ciphers SettingsError", bad, err)
 		}
 	}
 }
