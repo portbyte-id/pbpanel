@@ -1262,6 +1262,19 @@ export class ApiClient {
     return res.job_id
   }
 
+  /**
+   * Orders every issued certificate again as one job, with the given key type
+   * (omitted: the Settings default). Uploaded certificates are left alone.
+   */
+  async reissueAllTLSCerts(
+    keyType?: Exclude<IssueKeyType, "setting">,
+  ): Promise<{ job_id: string; count: number }> {
+    return this.request<{ job_id: string; count: number }>("/api/tls/certs/reissue", {
+      method: "POST",
+      body: JSON.stringify(keyType ? { key_type: keyType } : {}),
+    })
+  }
+
   /** Removes a certificate that no site serves. A site's certificate is removed through the site. */
   async removeTLSCert(domain: string): Promise<void> {
     await this.request<void>(`/api/tls/certs/${encodeURIComponent(domain)}`, { method: "DELETE" })

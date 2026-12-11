@@ -220,6 +220,13 @@ func (f *fakeRenewer) RenewNow(_ context.Context, domain string) error {
 	return f.err
 }
 
+func (f *fakeRenewer) ReissueNow(_ context.Context, domain, keyType string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, domain+"|"+keyType)
+	return f.err
+}
+
 type tlsHarness struct {
 	*nginxHarness
 	td      *TLSDeps

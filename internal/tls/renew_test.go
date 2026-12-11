@@ -230,6 +230,27 @@ func TestRenewResolvesTheKeyType(t *testing.T) {
 	}
 }
 
+// ReissueNow orders with the key type it is given, outside the renewal window,
+// and refuses a bad one and an upload.
+func TestReissueNowUsesTheGivenKeyType(t *testing.T) {
+	rr := newRenewRig(t)
+	rr.put(t, "r.example.com", SourceHTTP01, 60*day)
+	o, err := rr.rn.ReissueNow(context.Background(), "r.example.com", KeyTypeEC384)
+	if err != nil || o.Result != OutcomeRenewed {
+		t.Fatalf("ReissueNow = %+v, %v", o, err)
+	}
+	if len(rr.iss.keyTypes) != 1 || rr.iss.keyTypes[0] != KeyTypeEC384 {
+		t.Fatalf("issuer key types = %v, want [%q]", rr.iss.keyTypes, KeyTypeEC384)
+	}
+	if _, err := rr.rn.ReissueNow(context.Background(), "r.example.com", "dsa"); err == nil {
+		t.Error("a bad key type was accepted")
+	}
+	rr.put(t, "up.example.com", SourceUpload, 60*day)
+	if _, err := rr.rn.ReissueNow(context.Background(), "up.example.com", ""); !errors.Is(err, ErrNotRenewable) {
+		t.Errorf("upload err = %v, want ErrNotRenewable", err)
+	}
+}
+
 func TestRenewDNSWithoutProviderFails(t *testing.T) {
 	rr := newRenewRig(t)
 	rr.put(t, "x.example.com", SourceDNS01, 5*day)

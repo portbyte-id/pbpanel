@@ -93,6 +93,37 @@ func TestStandaloneIssueWithoutASite(t *testing.T) {
 	}
 }
 
+func TestReissueAllOrdersEveryIssuedCertificateWithTheKeyType(t *testing.T) {
+	h := newTLSHarness(t)
+	h.call(http.MethodPut, "/api/tls/providers/cf", map[string]any{"kind": "cloudflare", "credentials": map[string]string{"api_token": "t"}})
+	code, out := h.call(http.MethodPost, "/api/tls/certs/issue", map[string]any{"domain": "api.test", "method": "dns01", "provider": "cf"})
+	if code != http.StatusAccepted {
+		t.Fatalf("issue: %d %v", code, out)
+	}
+	h.waitJob(out)
+	c, k := goodCert(t, 6010, "up.test")
+	if code, out := h.call(http.MethodPost, "/api/tls/certs/upload", map[string]any{
+		"domain": "up.test", "certificate": c, "private_key": k,
+	}); code != http.StatusOK {
+		t.Fatalf("upload: %d %v", code, out)
+	}
+
+	if code, out := h.call(http.MethodPost, "/api/tls/certs/reissue", map[string]any{"key_type": "dsa"}); code != http.StatusBadRequest || out["field"] != "key_type" {
+		t.Errorf("bad key type: %d %v", code, out)
+	}
+	code, out = h.call(http.MethodPost, "/api/tls/certs/reissue", map[string]any{"key_type": "EC384"})
+	if code != http.StatusAccepted {
+		t.Fatalf("reissue: %d %v", code, out)
+	}
+	if done := h.waitJob(out); done.State != jobs.StateSucceeded {
+		t.Fatalf("job = %+v", done)
+	}
+	// The uploaded certificate is skipped; the issued one is ordered with the key type.
+	if got := h.renewer.calls; len(got) != 1 || got[0] != "api.test|ec384" {
+		t.Errorf("reissued = %v, want [api.test|ec384]", got)
+	}
+}
+
 func TestStandaloneDeleteRefusesASiteAndRemovesTheRest(t *testing.T) {
 	h := newTLSHarness(t)
 	c, k := goodCert(t, 6003, "shop.test")

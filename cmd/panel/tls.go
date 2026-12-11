@@ -234,7 +234,14 @@ func (t *tlsStack) autoIPOnce(ctx context.Context, reg *settings.Registry, audit
 type renewAdapter struct{ r *tls.Renewer }
 
 func (a renewAdapter) RenewNow(ctx context.Context, domain string) error {
-	o, err := a.r.RenewNow(ctx, domain)
+	return outcomeError(a.r.RenewNow(ctx, domain))
+}
+
+func (a renewAdapter) ReissueNow(ctx context.Context, domain, keyType string) error {
+	return outcomeError(a.r.ReissueNow(ctx, domain, keyType))
+}
+
+func outcomeError(o tls.Outcome, err error) error {
 	if err != nil {
 		return err
 	}

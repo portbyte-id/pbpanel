@@ -18,6 +18,7 @@ import {
   type FirewallRuleInput,
   type FirewallState,
   type IssueCertInput,
+  type IssueKeyType,
   type IssuePanelCertInput,
   type UploadCertInput,
   type NginxSettings,
@@ -785,6 +786,15 @@ export function useUploadTLSCert() {
 export function useIssueTLSCert() {
   return useMutation({
     mutationFn: (input: IssueCertInput & { domain: string }) => api.issueTLSCert(input),
+  })
+}
+
+export function useReissueAllTLSCerts() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (keyType?: Exclude<IssueKeyType, "setting">) => api.reissueAllTLSCerts(keyType),
+    // The job replaces the rows as it goes, so the list is refetched when it is accepted.
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.tlsCerts }),
   })
 }
 

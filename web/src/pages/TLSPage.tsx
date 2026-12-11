@@ -5,17 +5,10 @@ import { useState, type ReactNode } from "react"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { KpiCard } from "@/components/ingot/kpi-card"
 import { ExpiryBadge } from "@/components/SiteTLS"
-import { IssueCertForm, ProviderForm, UploadCertForm } from "@/components/TLSForms"
+import { IssueCertForm, KeyTypeField, ProviderForm, UploadCertForm } from "@/components/TLSForms"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -25,13 +18,14 @@ import {
   TableToolbar,
   usePagedRows,
 } from "@/components/ui/table-controls"
-import { type CertView, type DNSProvider } from "@/lib/api"
+import { type CertView, type DNSProvider, type IssueKeyType } from "@/lib/api"
 
 import { describeError } from "@/lib/errors"
 import { matchesQuery } from "@/lib/table"
 import {
   useDeleteTLSProvider,
   useIssueTLSCert,
+  useReissueAllTLSCerts,
   useRemoveTLSCert,
   useSaveTLSProvider,
   useScanTLSProvider,
@@ -74,11 +68,17 @@ function CertificatesCard() {
   const { data, isPending, error } = useTLSCerts()
   const sites = useSites()
   const remove = useRemoveTLSCert()
+  const reissue = useReissueAllTLSCerts()
   const [removing, setRemoving] = useState<string | null>(null)
-  // Only a loaded site list can tell a site's certificate from a standalone one;
-  // until it loads, no certificate offers Remove.
+  const [reissuing, setReissuing] = useState(false)
+  const [keyType, setKeyType] = useState<IssueKeyType>("setting")
+  const [reissueJob, setReissueJob] = useState<string | null>(null)
+  // A certificate a site serves belongs to that site and is managed from its TLS
+  // tab, so this list shows only the ones made here. Until the site list loads,
+  // nothing can be told apart, so nothing is listed.
   const siteDomains = new Set((sites.data ?? []).map((s) => s.domain))
-  const sitesKnown = sites.isSuccess
+  const loading = isPending || sites.isPending
+  const reissuable = (data ?? []).filter((c) => c.source !== "upload").length
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,12 +86,12 @@ function CertificatesCard() {
         <CardHeader>
           <CardTitle>Certificates</CardTitle>
           <CardDescription>
-            Soonest expiry first. Open a site to renew, replace or remove its certificate. A
-            certificate that no site uses can be removed here.
+            Soonest expiry first. Certificates made here, for names no site serves yet. A site's
+            own certificate is managed from the site's TLS tab.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isPending ? (
+          {loading ? (
             <SkeletonRows label="Loading certificates…" />
           ) : error ? (
             <p role="alert" className="text-destructive text-sm">
@@ -99,21 +99,36 @@ function CertificatesCard() {
             </p>
           ) : (
             <div className="flex flex-col gap-4">
-            <CertSummary certs={data} siteDomains={siteDomains} />
-            <CertificateTable
-              certs={data}
-              linkedDomains={siteDomains}
-              renderSiteLink={(domain) => (
-                <Link
-                  to="/sites/$domain"
-                  params={{ domain }}
-                  className="font-medium underline-offset-2 hover:underline"
+              <CertSummary certs={data} siteDomains={siteDomains} />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-muted-foreground text-sm">
+                  Order every issued certificate again, for example after choosing a new key
+                  algorithm. Uploaded certificates are left as they are.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={reissuable === 0}
+                  onClick={() => {
+                    reissue.reset()
+                    setReissuing(true)
+                  }}
                 >
-                  {domain}
-                </Link>
+                  Reissue all certificates
+                </Button>
+              </div>
+              {reissueJob && (
+                <p role="status" className="text-sm">
+                  Reissuing {reissuable} certificates. Follow it on the{" "}
+                  <Link to="/jobs" className="underline underline-offset-2">
+                    Jobs page
+                  </Link>
+                  ; each certificate is replaced as its order finishes.
+                </p>
               )}
-              renderActions={(cert) =>
-                sitesKnown && !siteDomains.has(cert.domain) ? (
+              <CertificateTable
+                certs={data.filter((c) => !siteDomains.has(c.domain))}
+                renderActions={(cert) => (
                   <Button
                     variant="outline"
                     size="sm"
@@ -124,15 +139,53 @@ function CertificatesCard() {
                   >
                     Remove
                   </Button>
-                ) : null
-              }
-            />
+                )}
+              />
             </div>
           )}
         </CardContent>
       </Card>
 
       <AddCertificateCard />
+
+      <ConfirmDialog
+        open={reissuing}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReissuing(false)
+            reissue.reset()
+          }
+        }}
+        title={`Reissue ${reissuable} ${reissuable === 1 ? "certificate" : "certificates"}?`}
+        confirmLabel="Reissue all"
+        pendingLabel="Starting…"
+        pending={reissue.isPending}
+        error={
+          reissue.error ? errorText(reissue.error, "The certificates could not be reissued.") : null
+        }
+        onConfirm={() =>
+          reissue.mutate(keyType === "setting" ? undefined : keyType, {
+            onSuccess: (res) => {
+              setReissueJob(res.job_id)
+              setReissuing(false)
+            },
+          })
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p>
+            Each certificate issued by the panel, including the ones sites use, is ordered again
+            from the CA and replaced when its order succeeds. A failed order leaves the old
+            certificate in place. Orders count toward the CA's rate limits.
+          </p>
+          <KeyTypeField
+            id="tls-reissue"
+            value={keyType}
+            onChange={setKeyType}
+            hint="The private key every reissued certificate is made with, and keeps on later renewals."
+          />
+        </div>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={removing !== null}
@@ -302,25 +355,18 @@ const SOURCE_FILTERS = [
 ]
 
 /**
- * The certificate list, soonest expiry first. A certificate a site uses shows no
- * name here: its row says it is in use, and Details opens a dialog with the site
- * and the certificate. Any other certificate shows its name and `renderActions`.
+ * The certificate list, soonest expiry first. Each row shows its name and
+ * `renderActions`.
  */
 export function CertificateTable({
   certs,
-  linkedDomains,
-  renderSiteLink,
   renderActions,
 }: {
   certs: CertView[]
-  /** Names that a site serves, so their certificate is in use. */
-  linkedDomains: ReadonlySet<string>
-  renderSiteLink: (domain: string) => ReactNode
   renderActions?: (cert: CertView) => ReactNode
 }) {
   const [search, setSearch] = useState("")
   const [source, setSource] = useState("all")
-  const [detail, setDetail] = useState<CertView | null>(null)
   const filtered = sortCertsBySoonest(certs).filter(
     (c) =>
       (source === "all" || c.source === source) &&
@@ -331,7 +377,8 @@ export function CertificateTable({
   if (certs.length === 0) {
     return (
       <p className="text-sm">
-        No site has a certificate yet. Open a site and use its TLS tab to request or upload one.
+        No certificate was made here yet. Add one below; a site's certificate is managed from the
+        site's TLS tab.
       </p>
     )
   }
@@ -354,6 +401,7 @@ export function CertificateTable({
               <tr>
                 <th scope="col" className="py-2 pr-4 font-medium">Name</th>
                 <th scope="col" className="py-2 pr-4 font-medium">Expires</th>
+                <th scope="col" className="py-2 pr-4 font-medium">Key</th>
                 <th scope="col" className="py-2 pr-4 font-medium">Source</th>
                 <th scope="col" className="py-2 pr-4 font-medium">Renewal</th>
                 <th scope="col" className="py-2 font-medium">
@@ -362,131 +410,42 @@ export function CertificateTable({
               </tr>
             </thead>
             <tbody className="divide-border divide-y">
-              {pager.rows.map((c) => {
-                const linked = linkedDomains.has(c.domain)
-                return (
-                  <tr key={c.domain} data-domain={c.domain}>
-                    <td className="py-2 pr-4">
-                      {linked ? (
-                        <span className="text-muted-foreground">In use by a site</span>
-                      ) : (
-                        <span className="font-medium">{c.domain}</span>
-                      )}
-                    </td>
-                    <td className="py-2 pr-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span>{formatDate(c.not_after)}</span>
-                        <ExpiryBadge daysLeft={c.days_left} />
-                      </div>
-                    </td>
-                    <td className="py-2 pr-4">
-                      <Badge variant="secondary">{sourceLabel(c.source)}</Badge>
-                    </td>
-                    <td className="py-2 pr-4">
-                      <span
-                        className={c.last_renewal_result === "failed" ? "text-destructive" : undefined}
-                      >
-                        {renewalStatus(c)}
+              {pager.rows.map((c) => (
+                <tr key={c.domain} data-domain={c.domain}>
+                  <td className="py-2 pr-4">
+                    <span className="font-medium">{c.domain}</span>
+                  </td>
+                  <td className="py-2 pr-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{formatDate(c.not_after)}</span>
+                      <ExpiryBadge daysLeft={c.days_left} />
+                    </div>
+                  </td>
+                  <td className="py-2 pr-4">{keyTypeLabel(c.key_type)}</td>
+                  <td className="py-2 pr-4">
+                    <Badge variant="secondary">{sourceLabel(c.source)}</Badge>
+                  </td>
+                  <td className="py-2 pr-4">
+                    <span
+                      className={c.last_renewal_result === "failed" ? "text-destructive" : undefined}
+                    >
+                      {renewalStatus(c)}
+                    </span>
+                    {c.last_renewal_result === "failed" && c.last_renewal_error && (
+                      <span className="text-muted-foreground block text-xs break-words">
+                        {c.last_renewal_error}
                       </span>
-                      {c.last_renewal_result === "failed" && c.last_renewal_error && (
-                        <span className="text-muted-foreground block text-xs break-words">
-                          {c.last_renewal_error}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2 text-right">
-                      {linked ? (
-                        <Button variant="outline" size="sm" onClick={() => setDetail(c)}>
-                          Details
-                        </Button>
-                      ) : (
-                        renderActions?.(c)
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
+                    )}
+                  </td>
+                  <td className="py-2 text-right">{renderActions?.(c)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       )}
       <TablePagination pager={pager} />
-      <CertificateDialog
-        cert={detail}
-        siteLink={detail ? renderSiteLink(detail.domain) : null}
-        onClose={() => setDetail(null)}
-      />
     </>
-  )
-}
-
-/** The site that serves a certificate, and everything the list leaves out about it. */
-function CertificateDialog({
-  cert,
-  siteLink,
-  onClose,
-}: {
-  cert: CertView | null
-  siteLink: ReactNode
-  onClose: () => void
-}) {
-  return (
-    <Dialog
-      open={cert !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <DialogContent>
-        {cert && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Certificate in use by a site</DialogTitle>
-              <DialogDescription>The site that serves this certificate, and its details.</DialogDescription>
-            </DialogHeader>
-            <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">Site</dt>
-              <dd>{siteLink}</dd>
-              <dt className="text-muted-foreground">Names</dt>
-              <dd className="break-words">{cert.names.join(", ") || "—"}</dd>
-              <dt className="text-muted-foreground">Expires</dt>
-              <dd className="flex flex-wrap items-center gap-2">
-                <span>{formatDate(cert.not_after)}</span>
-                <ExpiryBadge daysLeft={cert.days_left} />
-              </dd>
-              <dt className="text-muted-foreground">Valid from</dt>
-              <dd>{formatDate(cert.not_before)}</dd>
-              <dt className="text-muted-foreground">Issuer</dt>
-              <dd className="break-words">{cert.issuer || "—"}</dd>
-              <dt className="text-muted-foreground">Private key</dt>
-              <dd>{keyTypeLabel(cert.key_type)}</dd>
-              <dt className="text-muted-foreground">Serial</dt>
-              <dd className="font-mono text-xs break-all">{cert.serial || "—"}</dd>
-              <dt className="text-muted-foreground">Source</dt>
-              <dd>
-                {sourceLabel(cert.source)}
-                {cert.provider ? `, ${cert.provider}` : ""}
-              </dd>
-              <dt className="text-muted-foreground">Renewal</dt>
-              <dd>
-                <span className={cert.last_renewal_result === "failed" ? "text-destructive" : undefined}>
-                  {renewalStatus(cert)}
-                </span>
-                {cert.last_renewal_result === "failed" && cert.last_renewal_error && (
-                  <span className="text-muted-foreground block text-xs break-words">
-                    {cert.last_renewal_error}
-                  </span>
-                )}
-              </dd>
-              <dt className="text-muted-foreground">Last renewal</dt>
-              <dd>{cert.last_renewal_at ? formatDate(cert.last_renewal_at) : "Never"}</dd>
-              <dt className="text-muted-foreground">HTTP redirect</dt>
-              <dd>{cert.redirect_http ? "Redirects to HTTPS" : "Off"}</dd>
-            </dl>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
   )
 }
 

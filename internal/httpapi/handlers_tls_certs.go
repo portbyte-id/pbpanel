@@ -3,9 +3,11 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/portbyte-id/server-panel/internal/jobs"
 	"github.com/portbyte-id/server-panel/internal/sites"
 	tlspkg "github.com/portbyte-id/server-panel/internal/tls"
 )
@@ -185,6 +187,86 @@ func (s *server) tlsCertIssue(t *TLSDeps, w http.ResponseWriter, r *http.Request
 	note(r, "method", plan.method)
 	noteTarget(r, domain)
 	s.startIssue(t, w, r, domain, plan, issueStandalone)
+}
+
+// tlsReissueAll orders every issued certificate again as one job, with the key
+// type named in the request ("" takes the tls.acme.key_type setting). Uploaded
+// certificates are left alone: the panel holds no way to order them again. One
+// failing certificate is recorded and does not stop the others.
+func (s *server) tlsReissueAll(t *TLSDeps, w http.ResponseWriter, r *http.Request) {
+	if t.Renewer == nil {
+		writeError(w, http.StatusServiceUnavailable, errUnavailable, "certificate renewal is not available on this host; see the daemon log")
+		return
+	}
+	var req struct {
+		KeyType string `json:"key_type"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, errBadRequest, decodeErrorDetail(err))
+		return
+	}
+	keyType := strings.ToLower(strings.TrimSpace(req.KeyType))
+	if err := tlspkg.CheckKeyType(keyType); err != nil {
+		invalidField(w, "key_type", "key_type must be ec256, ec384, ec521, rsa2048 or rsa4096")
+		return
+	}
+	certs, err := t.Store.ListCerts(r.Context())
+	if err != nil {
+		s.writeInternal(w, r, err)
+		return
+	}
+	var domains []string
+	for _, c := range certs {
+		if c.Source != tlspkg.SourceUpload {
+			domains = append(domains, c.Domain)
+		}
+	}
+	if len(domains) == 0 {
+		writeError(w, http.StatusConflict, errConflict, "no certificate was issued by the panel, so there is nothing to reissue; uploaded certificates cannot be ordered again")
+		return
+	}
+	note(r, "key_type", keyType)
+	note(r, "count", len(domains))
+
+	job, err := s.deps.Jobs.Start(context.WithoutCancel(r.Context()), "tls.reissue_all",
+		func(ctx context.Context, out *jobs.Writer) error {
+			label := keyType
+			if label == "" {
+				label = "the key type from the settings"
+			}
+			_ = out.Printf("Reissuing %d certificates with %s", len(domains), label)
+			failed := 0
+			for _, domain := range domains {
+				if !t.begin(domain) {
+					_ = out.Printf("%s: skipped, it is already being issued or renewed", domain)
+					failed++
+					continue
+				}
+				err := t.Renewer.ReissueNow(ctx, domain, keyType)
+				t.end(domain)
+				if err != nil {
+					text, _ := applyFailureText(err)
+					_ = out.Printf("%s: failed: %s", domain, strings.TrimPrefix(text, "tls: "))
+					failed++
+					continue
+				}
+				_ = out.Printf("%s: reissued and live", domain)
+			}
+			if failed > 0 {
+				return fmt.Errorf("%d of %d certificates were not reissued; the log says which", failed, len(domains))
+			}
+			_ = out.Printf("Done: %d certificates reissued", len(domains))
+			return nil
+		})
+	if err != nil {
+		s.writeInternal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, struct {
+		JobID string   `json:"job_id"`
+		Job   jobs.Job `json:"job"`
+		Count int      `json:"count"`
+	}{job.ID, job, len(domains)})
 }
 
 // tlsCertDelete removes a certificate that no site serves. A site's certificate

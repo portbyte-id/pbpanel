@@ -35,6 +35,8 @@ type TLSIssuer interface {
 // TLSRenewer renews one certificate now. The daemon adapts *tls.Renewer to it.
 type TLSRenewer interface {
 	RenewNow(ctx context.Context, domain string) error
+	// ReissueNow orders the certificate again with keyType ("" is the setting).
+	ReissueNow(ctx context.Context, domain, keyType string) error
 }
 
 // panelDomainFile is the name, inside the SSL directory, of the one-line file
@@ -257,6 +259,7 @@ func (s *server) tlsRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/tls/certs", h(s.tlsCerts))
 	mux.Handle("POST /api/tls/certs/upload", h(s.tlsCertUpload))
 	mux.Handle("POST /api/tls/certs/issue", h(s.tlsCertIssue))
+	mux.Handle("POST /api/tls/certs/reissue", h(s.tlsReissueAll))
 	mux.Handle("DELETE /api/tls/certs/{domain}", h(s.tlsCertDelete))
 	mux.Handle("GET /api/tls/providers", h(s.tlsProvidersList))
 	mux.Handle("PUT /api/tls/providers/{name}", h(s.tlsProviderPut))

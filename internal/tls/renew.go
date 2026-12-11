@@ -181,7 +181,40 @@ func (r *Renewer) RenewNow(ctx context.Context, domain string) (Outcome, error) 
 	if c.Source == SourceUpload {
 		return Outcome{Domain: domain, Result: OutcomeSkipped, Error: ErrNotRenewable.Error()}, ErrNotRenewable
 	}
-	return r.renew(ctx, c), ctx.Err()
+	return r.renew(ctx, c, orderKeyType(c.KeyTypeOverride)), ctx.Err()
+}
+
+// ReissueNow orders the certificate again with keyType, regardless of the
+// renewal window. Empty keyType takes the tls.acme.key_type setting. It is how
+// a new key algorithm reaches certificates that are not due. Uploads are not
+// reissued: ErrNotRenewable.
+func (r *Renewer) ReissueNow(ctx context.Context, domain, keyType string) (Outcome, error) {
+	if err := CheckKeyType(keyType); err != nil {
+		return Outcome{}, err
+	}
+	if err := r.lock(ctx); err != nil {
+		return Outcome{}, err
+	}
+	defer r.unlock()
+
+	c, err := r.st.GetCert(ctx, domain)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if c.Source == SourceUpload {
+		return Outcome{Domain: domain, Result: OutcomeSkipped, Error: ErrNotRenewable.Error()}, ErrNotRenewable
+	}
+	return r.renew(ctx, c, keyType), ctx.Err()
+}
+
+// orderKeyType is the key type an order names for a stored override: empty
+// means the setting. An uploaded label ("rsa", "ed25519") is not an order's key
+// type either, and an upload is never renewed anyway.
+func orderKeyType(override string) string {
+	if CheckKeyType(override) != nil {
+		return ""
+	}
+	return override
 }
 
 // scan decides what to do with one certificate during a scheduled run.
@@ -203,18 +236,13 @@ func (r *Renewer) scan(ctx context.Context, c Cert) Outcome {
 		r.report(ctx, o)
 		return o
 	}
-	return r.renew(ctx, c)
+	return r.renew(ctx, c, orderKeyType(c.KeyTypeOverride))
 }
 
-// renew orders the certificate again and installs it. A certificate that
-// overrode its key keeps it; one that took the setting takes the setting again.
-func (r *Renewer) renew(ctx context.Context, c Cert) Outcome {
-	// Empty means the setting. An uploaded label ("rsa", "ed25519") is not an
-	// order's key type either, and an upload is never renewed anyway.
-	keyType := c.KeyTypeOverride
-	if CheckKeyType(keyType) != nil {
-		keyType = ""
-	}
+// renew orders the certificate again with keyType and installs it. A scheduled
+// renewal passes the certificate's own override, so one that overrode its key
+// keeps it and one that took the setting takes the setting again.
+func (r *Renewer) renew(ctx context.Context, c Cert, keyType string) Outcome {
 	var err error
 	switch c.Source {
 	case SourceHTTP01:

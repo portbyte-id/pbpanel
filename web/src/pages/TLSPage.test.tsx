@@ -24,14 +24,10 @@ const cert = (over: Partial<CertView>): CertView => ({
   ...over,
 })
 
-const siteLink = (d: string) => <a href={`/sites/${d}`}>{d}</a>
-
 describe("CertificateTable", () => {
   it("lists the soonest expiry first", () => {
     render(
       <CertificateTable
-        linkedDomains={new Set()}
-        renderSiteLink={siteLink}
         certs={[
           cert({ domain: "late.test", not_after: "2026-09-01T00:00:00Z", days_left: 150 }),
           cert({ domain: "soon.test", not_after: "2026-03-01T00:00:00Z", days_left: 9 }),
@@ -53,8 +49,6 @@ describe("CertificateTable", () => {
   it("shows source and renewal status, with the error for a failed renewal", () => {
     render(
       <CertificateTable
-        linkedDomains={new Set()}
-        renderSiteLink={siteLink}
         certs={[
           cert({ domain: "up.test", source: "upload" }),
           cert({
@@ -72,31 +66,17 @@ describe("CertificateTable", () => {
     expect(screen.getByText("dns: zone not found")).toBeInTheDocument()
   })
 
-  it("shows no site domain for a certificate in use, and Details opens the linked site", async () => {
-    const user = userEvent.setup()
+  it("shows each certificate's name, key and actions", () => {
     render(
       <CertificateTable
-        linkedDomains={new Set(["shop.test"])}
-        renderSiteLink={siteLink}
-        certs={[
-          cert({ domain: "shop.test", names: ["shop.test", "www.shop.test"], issuer: "R11" }),
-          cert({ domain: "free.test" }),
-        ]}
+        renderActions={(c) => <button>Remove {c.domain}</button>}
+        certs={[cert({ domain: "free.test", key_type: "ec384" })]}
       />,
     )
-    const linkedRow = document.querySelector('tr[data-domain="shop.test"]') as HTMLElement
-    expect(within(linkedRow).queryByText("shop.test")).not.toBeInTheDocument()
-    expect(within(linkedRow).getByText("In use by a site")).toBeInTheDocument()
-    expect(within(screen.getByRole("row", { name: /free\.test/ })).getByText("free.test")).toBeInTheDocument()
-
-    await user.click(within(linkedRow).getByRole("button", { name: "Details" }))
-    const dialog = await screen.findByRole("dialog")
-    expect(within(dialog).getByRole("link", { name: "shop.test" })).toHaveAttribute(
-      "href",
-      "/sites/shop.test",
-    )
-    expect(within(dialog).getByText("shop.test, www.shop.test")).toBeInTheDocument()
-    expect(within(dialog).getByText("R11")).toBeInTheDocument()
+    const row = screen.getByRole("row", { name: /free\.test/ })
+    expect(within(row).getByText("free.test")).toBeInTheDocument()
+    expect(within(row).getByText("ECDSA P-384")).toBeInTheDocument()
+    expect(within(row).getByRole("button", { name: "Remove free.test" })).toBeInTheDocument()
   })
 
   it("filters by search and source, and pages the list", async () => {
@@ -106,8 +86,6 @@ describe("CertificateTable", () => {
     )
     render(
       <CertificateTable
-        linkedDomains={new Set()}
-        renderSiteLink={siteLink}
         certs={[...many, cert({ domain: "upload.test", source: "upload" })]}
       />,
     )
@@ -126,8 +104,8 @@ describe("CertificateTable", () => {
   })
 
   it("says how to get the first certificate when there are none", () => {
-    render(<CertificateTable certs={[]} linkedDomains={new Set()} renderSiteLink={siteLink} />)
-    expect(screen.getByText(/No site has a certificate yet/)).toBeInTheDocument()
+    render(<CertificateTable certs={[]} />)
+    expect(screen.getByText(/No certificate was made here yet/)).toBeInTheDocument()
     expect(screen.queryByRole("table")).not.toBeInTheDocument()
   })
 })

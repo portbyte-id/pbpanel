@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type ReactNode } from "react"
 
 import { ApplyError } from "@/components/ApplyError"
 import { Button } from "@/components/ui/button"
@@ -111,14 +111,17 @@ function MethodFields({
 }
 
 /** The private key the certificate is made with: the setting, or one choice for this order. */
-function KeyTypeField({
+export function KeyTypeField({
   id,
   value,
   onChange,
+  hint,
 }: {
   id: string
   value: IssueKeyType
   onChange: (k: IssueKeyType) => void
+  /** Replaces the one-certificate explanation under the select. */
+  hint?: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -137,8 +140,12 @@ function KeyTypeField({
         <option value="rsa4096">RSA 4096 (slowest handshakes)</option>
       </Select>
       <p id={`${id}-keytype-hint`} className="text-muted-foreground text-xs">
-        Applies to this certificate only, and its renewals keep it. With &quot;As set in
-        Settings&quot;, a change to the default reaches this certificate on its next renewal.
+        {hint ?? (
+          <>
+            Applies to this certificate only, and its renewals keep it. With &quot;As set in
+            Settings&quot;, a change to the default reaches this certificate on its next renewal.
+          </>
+        )}
       </p>
     </div>
   )
