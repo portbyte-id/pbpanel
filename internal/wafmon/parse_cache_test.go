@@ -40,3 +40,13 @@ func TestParseAccessCacheStatusOptional(t *testing.T) {
 		})
 	}
 }
+
+func TestMinuteCountsCacheHitsAndMisses(t *testing.T) {
+	var m Minute
+	for _, status := range []string{"HIT", "STALE", "UPDATING", "REVALIDATED", "MISS", "EXPIRED", "BYPASS", ""} {
+		m.add(Request{Status: 200, Cache: status})
+	}
+	if m.Hits != 4 || m.Misses != 2 || m.Req != 8 {
+		t.Fatalf("hits %d, misses %d of %d requests; want 4, 2 of 8", m.Hits, m.Misses, m.Req)
+	}
+}

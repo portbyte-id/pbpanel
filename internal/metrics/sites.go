@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -20,7 +21,9 @@ type SiteMinute struct {
 	Minute              int64
 	Req, S2, S3, S4, S5 int64
 	Bytes               int64
-	RT, URT             hist.H
+	// Hits and Misses are the page cache's answers.
+	Hits, Misses int64
+	RT, URT      hist.H
 }
 
 // SiteSource hands over the minutes that have closed. Each minute is returned
@@ -87,8 +90,8 @@ func (r *Recorder) siteEnabled() bool {
 func writeSites(ctx context.Context, tx *sql.Tx, b siteBatch) error {
 	for _, s := range b.rows {
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO site_1m
-			(ts, key, req, s2, s3, s4, s5, bytes, rt_hist, urt_hist) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-			s.Minute, s.key, s.Req, s.S2, s.S3, s.S4, s.S5, s.Bytes, s.RT.Encode(), s.URT.Encode()); err != nil {
+			(ts, key, req, s2, s3, s4, s5, bytes, hits, misses, rt_hist, urt_hist) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+			s.Minute, s.key, s.Req, s.S2, s.S3, s.S4, s.S5, s.Bytes, s.Hits, s.Misses, s.RT.Encode(), s.URT.Encode()); err != nil {
 			return fmt.Errorf("metrics: insert site row: %w", err)
 		}
 	}
@@ -104,6 +107,7 @@ type siteAcc struct {
 	ts, key             int64
 	req, s2, s3, s4, s5 int64
 	bytes               int64
+	hits, misses        int64
 	rt, urt             hist.H
 }
 
@@ -118,7 +122,7 @@ func rollupSites(ctx context.Context, tx *sql.Tx, upTo int64) error {
 	if to <= from {
 		return nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT ts, key, req, s2, s3, s4, s5, bytes, rt_hist, urt_hist
+	rows, err := tx.QueryContext(ctx, `SELECT ts, key, req, s2, s3, s4, s5, bytes, hits, misses, rt_hist, urt_hist
 		FROM site_1m WHERE ts >= ? AND ts < ? ORDER BY ts, key`, from, to)
 	if err != nil {
 		return fmt.Errorf("metrics: read site minutes: %w", err)
@@ -127,9 +131,9 @@ func rollupSites(ctx context.Context, tx *sql.Tx, upTo int64) error {
 	acc := map[gk]*siteAcc{}
 	var order []gk
 	for rows.Next() {
-		var ts, key, req, s2, s3, s4, s5, bytes int64
+		var ts, key, req, s2, s3, s4, s5, bytes, hits, misses int64
 		var rt, urt []byte
-		if err := rows.Scan(&ts, &key, &req, &s2, &s3, &s4, &s5, &bytes, &rt, &urt); err != nil {
+		if err := rows.Scan(&ts, &key, &req, &s2, &s3, &s4, &s5, &bytes, &hits, &misses, &rt, &urt); err != nil {
 			_ = rows.Close()
 			return fmt.Errorf("metrics: read site minutes: %w", err)
 		}
@@ -151,6 +155,8 @@ func rollupSites(ctx context.Context, tx *sql.Tx, upTo int64) error {
 		a.s4 += s4
 		a.s5 += s5
 		a.bytes += bytes
+		a.hits += hits
+		a.misses += misses
 		a.rt.Merge(h1)
 		a.urt.Merge(h2)
 	}
@@ -162,10 +168,30 @@ func rollupSites(ctx context.Context, tx *sql.Tx, upTo int64) error {
 	for _, k := range order {
 		a := acc[k]
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO site_15m
-			(ts, key, req, s2, s3, s4, s5, bytes, rt_hist, urt_hist) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-			a.ts, a.key, a.req, a.s2, a.s3, a.s4, a.s5, a.bytes, a.rt.Encode(), a.urt.Encode()); err != nil {
+			(ts, key, req, s2, s3, s4, s5, bytes, hits, misses, rt_hist, urt_hist) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+			a.ts, a.key, a.req, a.s2, a.s3, a.s4, a.s5, a.bytes, a.hits, a.misses, a.rt.Encode(), a.urt.Encode()); err != nil {
 			return fmt.Errorf("metrics: write site quarter hour: %w", err)
 		}
 	}
 	return setMeta(ctx, tx, "rolled_site_15m", strconv.FormatInt(to, 10))
+}
+
+// CacheCounts is a site's page cache hits and misses over the window that ends
+// now. A site with no history has none of either.
+func (s *Service) CacheCounts(ctx context.Context, domain string, window time.Duration) (hits, misses int64, err error) {
+	key, known, err := s.siteKey(ctx, domain)
+	// An unknown site has no history, which for a counter is zero, not a failure.
+	if errors.Is(err, ErrUnknownSite) {
+		return 0, 0, nil
+	}
+	if err != nil || !known {
+		return 0, 0, err
+	}
+	err = s.db.SQL().QueryRowContext(ctx,
+		`SELECT coalesce(sum(hits), 0), coalesce(sum(misses), 0) FROM site_1m WHERE key = ? AND ts >= ?`,
+		key, s.now().Add(-window).Unix()).Scan(&hits, &misses)
+	if err != nil {
+		return 0, 0, fmt.Errorf("metrics: cache counts of %s: %w", domain, err)
+	}
+	return hits, misses, nil
 }

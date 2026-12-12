@@ -20,6 +20,9 @@ type Minute struct {
 	Minute              int64
 	Req, S2, S3, S4, S5 int64
 	Bytes               int64
+	// Hits were answered from the page cache; Misses could have been and were not.
+	// A BYPASS request is neither: it was never meant to be cached.
+	Hits, Misses int64
 	// RT is the request time and URT the upstream time, as 20-bin histograms.
 	RT, URT hist.H
 }
@@ -37,6 +40,12 @@ func (m *Minute) add(r Request) {
 		m.S5++
 	}
 	m.Bytes += r.Bytes
+	switch r.Cache {
+	case "HIT", "STALE", "UPDATING", "REVALIDATED":
+		m.Hits++
+	case "MISS", "EXPIRED":
+		m.Misses++
+	}
 	if r.hasMS {
 		m.RT.Add(r.MS / 1000)
 	}

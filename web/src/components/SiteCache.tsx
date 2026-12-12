@@ -23,6 +23,11 @@ import {
 
 const cacheKey = (domain: string) => ["sites", domain, "cache"] as const
 
+function hitRatio(hits: number, misses: number) {
+  const total = hits + misses
+  return total ? `${Math.round((hits / total) * 100)}% of ${total} requests` : "no cacheable requests yet"
+}
+
 /** The site's cache: preset, limits, bypass lists, the size on disk, and purge. */
 export function SiteCache({ domain }: { domain: string }) {
   const q = useQuery({ queryKey: cacheKey(domain), queryFn: () => siteCache.get(domain) })
@@ -44,7 +49,9 @@ export function SiteCache({ domain }: { domain: string }) {
           application.
         </p>
       </div>
-      <p className="text-muted-foreground text-xs">Size on disk: {formatBytes(q.data.size_bytes)}</p>
+      <p className="text-muted-foreground text-xs">
+        Size on disk: {formatBytes(q.data.size_bytes)}. Hit ratio, last hour: {hitRatio(q.data.hits, q.data.misses)}
+      </p>
       <CacheEditor key={JSON.stringify(q.data.cache)} domain={domain} saved={q.data.cache} />
       <PurgePanel domain={domain} />
     </div>

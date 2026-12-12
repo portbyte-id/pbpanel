@@ -37,6 +37,9 @@ export interface CacheConfig {
 export interface CacheResponse {
   cache: CacheConfig
   size_bytes: number
+  /** Page cache answers over the last hour. */
+  hits: number
+  misses: number
 }
 
 export interface CacheSaved {

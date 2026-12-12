@@ -45,6 +45,7 @@ func (a siteAdapter) DrainMinutes(closedBefore time.Time) []SiteMinute {
 	out := make([]SiteMinute, 0, len(list))
 	for _, m := range list {
 		out = append(out, SiteMinute{
+			Hits: m.Hits, Misses: m.Misses,
 			Domain: m.Domain, Minute: m.Minute,
 			Req: m.Req, S2: m.S2, S3: m.S3, S4: m.S4, S5: m.S5, Bytes: m.Bytes,
 			RT: m.RT, URT: m.URT,

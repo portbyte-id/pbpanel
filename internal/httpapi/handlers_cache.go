@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/portbyte-id/server-panel/internal/cache"
 	"github.com/portbyte-id/server-panel/internal/jobs"
@@ -14,6 +15,14 @@ import (
 type cacheResponse struct {
 	Cache     cache.Config `json:"cache"`
 	SizeBytes int64        `json:"size_bytes"`
+	// Hits and Misses cover the last hour, from the site metrics.
+	Hits   int64 `json:"hits"`
+	Misses int64 `json:"misses"`
+}
+
+// cacheCounter is the part of the metrics service the cache page reads.
+type cacheCounter interface {
+	CacheCounts(ctx context.Context, domain string, window time.Duration) (hits, misses int64, err error)
 }
 
 // cachePutResponse is the settings after a save and the apply's warnings.
@@ -47,7 +56,15 @@ func (s *server) handleGetSiteCache(n *NginxDeps, w http.ResponseWriter, r *http
 		s.writeInternal(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, cacheResponse{Cache: c, SizeBytes: size})
+	res := cacheResponse{Cache: c, SizeBytes: size}
+	// Without the metrics history the ratio is simply not known.
+	if m, ok := s.deps.Metrics.(cacheCounter); ok {
+		if res.Hits, res.Misses, err = m.CacheCounts(r.Context(), domain, time.Hour); err != nil {
+			s.writeInternal(w, r, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // handlePutSiteCache saves a site's cache settings. A size or zone the body leaves

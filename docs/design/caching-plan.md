@@ -10,15 +10,15 @@ per-site http file from `redirects-headers-plan.md` D7; the redirects work built
 | 1 `internal/cache` render and purger (cherry-pick of `8b60673`) | `142c453` | built, tested |
 | 1 sites wiring: `pb:cache` block after `pb:headers`, zones in the site http file, zone dirs, rollback | `5d6d8a0` | built, tested (Go) |
 | 2 API, settings, purge job (`cache.default_max_size`, `cache.zone_mb`) | `14ad2e1` | built, tested (Go) |
-| 3 metrics.db `0004` hit and miss counts | — | **skipped**: the `wafmon` `Observe` seam is not on this branch |
+| 3 metrics.db `0004` hit and miss counts | — | built when the feature branches were merged; the Cache page shows the last hour's hit ratio (a number, no sparkline) |
 | 4 UI: Cache section on the site page | `beb5a83` | built; web tests and typecheck pass; `audit_ui` clean on the new component |
 | 5 smoke 18 dry run | this commit | dry run only; live checks not run |
 | 6 Redis runtime | — | out of scope for this build |
 | 7 host gate | — | not run: sandbox hosts unreachable |
 
 Not verified: nginx behaviour on a host (cache keys, `Set-Cookie` bypass, zone rename under load,
-HIT latency), the purge walk on a large zone, the hit ratio (needs step 3), and the Cache section in
-a browser. The cache `Observe` counting needs the traffic-analytics seam to land first.
+HIT latency), the purge walk on a large zone, the hit ratio against real traffic, and the Cache
+section in a browser.
 
 Written after reading the site and include templates (`internal/nginx/render.go`), the nginx
 build (`internal/nginx/builder.Dockerfile`: no cache-purge module, `--http-proxy-temp-path` under
@@ -143,7 +143,7 @@ hits the same cache. Measure the hit path latency against FPM.
 
 ### Step 2: sites wiring and the migration
 
-### Step 3: log field `cs=`, wafmon counting, metrics columns (`internal/metrics/migrations/0002`)
+### Step 3: log field `cs=`, wafmon counting, metrics columns (`internal/metrics/migrations/0004`)
 
 ### Step 4: API, settings, purge job
 
