@@ -98,7 +98,7 @@ func TestRestoreBringsTheOriginalModesBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Restore(context.Background(), entries, OSOwners{}); err != nil {
+	if err := Restore(context.Background(), entries, OSOwners{Root: root}); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
 	if got := modeOf(t, filepath.Join(root, "dir")); got != 0o755 {

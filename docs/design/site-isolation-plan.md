@@ -242,3 +242,10 @@ alone when it already has the target owner, and otherwise fails the job with `Er
 naming the path. Isolating a site with any hard-linked file fails and rolls back; replace the file
 with a copy (`cp --preserve=all file tmp && mv tmp file`) and retry. Accepting links whose names
 are all inside the tree was rejected: counting names races with renames during the walk.
+
+### Rollback and symlinks
+
+The site user may own its tree while the journal is replayed, so `OSOwners` opens every component
+from the site root down without following symlinks. A path that was swapped for a symlink fails the
+restore, which keeps the journal and the store row for a retry. It also restores setuid, setgid and
+sticky bits, which the earlier `os.Chmod` call dropped.

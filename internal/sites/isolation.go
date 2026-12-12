@@ -378,7 +378,7 @@ func (m *Manager) dismantle(ctx context.Context, s Site, state string, st *isoSt
 		entries, err := isolation.ReadJournal(jpath)
 		if err != nil {
 			errs = append(errs, err)
-		} else if err := isolation.Restore(ctx, entries, isolation.OSOwners{}); err != nil {
+		} else if err := isolation.Restore(ctx, entries, isolation.OSOwners{Root: s.Root}); err != nil {
 			errs = append(errs, fmt.Errorf("restore %s from its journal %s: %w", s.Domain, jpath, err))
 		}
 	} else {

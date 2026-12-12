@@ -113,17 +113,6 @@ type Owners interface {
 	Chmod(path string, mode uint32) error
 }
 
-// OSOwners changes owners and modes on the real filesystem.
-type OSOwners struct{}
-
-// Lchown implements Owners; it never follows a symlink.
-func (OSOwners) Lchown(path string, uid, gid int) error { return os.Lchown(path, uid, gid) }
-
-// Chmod implements Owners.
-func (OSOwners) Chmod(path string, mode uint32) error {
-	return os.Chmod(path, fs.FileMode(mode&0o7777))
-}
-
 // Restore puts every journaled inode back: owner first, then mode, newest entry
 // first, so a directory's children are fixed before the directory itself. A path
 // that no longer exists is skipped: removing it was the job's own change. Every
