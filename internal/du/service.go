@@ -58,6 +58,30 @@ type Config struct {
 	Trash TrashCleaner
 	// Uploads is the chunked-upload store; nil leaves the stale-upload cleanup out.
 	Uploads UploadCleaner
+	// Tuning is read at the start of each scan, so a change in the settings
+	// applies to the next one. Nil means the Config defaults.
+	Tuning func(ctx context.Context) Tuning
+}
+
+// Tuning is what a scan reads from the settings.
+type Tuning struct {
+	// KeepScans is how many finished scans per mount are kept. Zero means the Config's Keep.
+	KeepScans int
+	// MaxDepth bounds the stored tree. Zero means the scan default (12).
+	MaxDepth int
+}
+
+// tuning returns the settings a scan uses now.
+func (s *Service) tuning(ctx context.Context) Tuning {
+	t := Tuning{KeepScans: s.cfg.Keep}
+	if s.cfg.Tuning != nil {
+		got := s.cfg.Tuning(ctx)
+		if got.KeepScans > 0 {
+			t.KeepScans = got.KeepScans
+		}
+		t.MaxDepth = got.MaxDepth
+	}
+	return t
 }
 
 // Service is the disk explorer: scans, the stored trees, growth, owners and
@@ -160,9 +184,11 @@ func (s *Service) Scan(ctx context.Context, root string, out func(string)) (int6
 	if err != nil {
 		return 0, err
 	}
+	tune := s.tuning(ctx)
 	res, err := Scan(ctx, clean, Options{
-		Rules: rules,
-		Skip:  []string{dockerRoot},
+		Rules:    rules,
+		Skip:     []string{dockerRoot},
+		MaxDepth: tune.MaxDepth,
 		Progress: func(p Progress) {
 			if out != nil {
 				out(fmt.Sprintf("%d folders, %d files, %s used so far", p.Dirs, p.Files, humanBytes(p.Bytes)))
@@ -182,7 +208,7 @@ func (s *Service) Scan(ctx context.Context, root string, out func(string)) (int6
 	if err := s.cfg.Repo.Finish(bg, id, res); err != nil {
 		return id, err
 	}
-	if err := s.cfg.Repo.Keep(bg, mount, s.cfg.Keep); err != nil {
+	if err := s.cfg.Repo.Keep(bg, mount, tune.KeepScans); err != nil {
 		return id, err
 	}
 	if out != nil {

@@ -10,20 +10,29 @@ import (
 	"github.com/portbyte-id/server-panel/internal/cron"
 	"github.com/portbyte-id/server-panel/internal/docker"
 	"github.com/portbyte-id/server-panel/internal/du"
+	"github.com/portbyte-id/server-panel/internal/settings"
 	"github.com/portbyte-id/server-panel/internal/store"
 )
-
-// diskScanMinUsedPct is the use from which the scheduled scan sizes a mount.
-// Mounts below it are reported and skipped; the explorer's manual scan still
-// reaches every mount.
-const diskScanMinUsedPct = 50
 
 // newDisk wires the disk explorer over the panel store. It does not dial Docker:
 // a host without Docker still gets the explorer, with the Docker owner and the
 // Docker cleanups left out. trash and uploads are the file manager's bin and
-// upload store; nil leaves their cleanups out.
-func newDisk(st *store.Store, root string, sites siteLister, trash du.TrashCleaner, uploads du.UploadCleaner, logger *slog.Logger) *du.Service {
+// upload store; nil leaves their cleanups out. The scan's kept-scan count and
+// stored depth are read from the settings on each scan.
+func newDisk(st *store.Store, root string, sites siteLister, trash du.TrashCleaner, uploads du.UploadCleaner, reg *settings.Registry, logger *slog.Logger) *du.Service {
 	cfg := du.Config{Repo: du.NewRepo(st), Layout: du.Layout{Root: root}, Trash: trash, Uploads: uploads}
+	if reg != nil {
+		cfg.Tuning = func(ctx context.Context) du.Tuning {
+			var t du.Tuning
+			if v, err := reg.Int(ctx, settings.KeyDUKeepScans); err == nil {
+				t.KeepScans = v
+			}
+			if v, err := reg.Int(ctx, settings.KeyDUMaxDepth); err == nil {
+				t.MaxDepth = v
+			}
+			return t
+		}
+	}
 	if dc, err := docker.New(docker.DefaultSocket); err == nil {
 		cfg.Docker = dc
 	} else {
@@ -48,9 +57,14 @@ func newDisk(st *store.Store, root string, sites siteLister, trash du.TrashClean
 }
 
 // runDiskScan is the built-in behind the daily scan. It scans each mount at or
-// above diskScanMinUsedPct and writes one line per mount to the job's output.
-func runDiskScan(svc *du.Service) cron.BuiltinFunc {
+// above du.min_used_pct and writes one line per mount to the job's output. The
+// threshold is read on each run.
+func runDiskScan(svc *du.Service, reg *settings.Registry) cron.BuiltinFunc {
 	return func(ctx context.Context, out io.Writer) error {
+		minPct := settings.DefaultDUMinUsedPct
+		if v, err := reg.Int(ctx, settings.KeyDUMinUsedPct); err == nil {
+			minPct = v
+		}
 		mounts, err := svc.Mounts()
 		if err != nil {
 			return err
@@ -61,7 +75,7 @@ func runDiskScan(svc *du.Service) cron.BuiltinFunc {
 			if m.Total > 0 {
 				pct = m.Used * 100 / m.Total
 			}
-			if pct < diskScanMinUsedPct {
+			if pct < int64(minPct) {
 				_, _ = fmt.Fprintf(out, "%s is %d%% used: not scanned\n", m.Path, pct)
 				continue
 			}
@@ -75,4 +89,33 @@ func runDiskScan(svc *du.Service) cron.BuiltinFunc {
 		}
 		return errors.Join(errs...)
 	}
+}
+
+// applyDiskSchedule sets the disk-scan job's schedule to du.schedule. It runs
+// after the default jobs exist. Only the schedule changes: the timeout, overlap,
+// retention and enabled state the operator set are kept.
+func applyDiskSchedule(ctx context.Context, svc *cron.Service, reg *settings.Registry) error {
+	want, err := reg.Str(ctx, settings.KeyDUSchedule)
+	if err != nil {
+		return err
+	}
+	jobs, err := svc.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, j := range jobs {
+		if j.Kind != cron.KindBuiltin || j.Builtin != cron.BuiltinDiskScan || j.Schedule == want {
+			continue
+		}
+		enabled := j.Enabled
+		_, err := svc.Update(ctx, j.ID, cron.JobSpec{
+			Schedule:       want,
+			Overlap:        j.Overlap,
+			TimeoutSeconds: j.TimeoutSeconds,
+			Retention:      j.Retention,
+			Enabled:        &enabled,
+		})
+		return err
+	}
+	return nil
 }

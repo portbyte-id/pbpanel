@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/portbyte-id/server-panel/internal/cron"
 	"github.com/portbyte-id/server-panel/internal/webroots"
 )
 
@@ -102,6 +103,27 @@ const (
 	KeyFMArchiveMaxBytes    = "fm.archive.max_bytes"
 	KeyFMArchiveMaxEntries  = "fm.archive.max_entries"
 )
+
+// Disk explorer settings. The daily scan, the scan's stored depth and the number
+// of kept scans read them.
+const (
+	KeyDUSchedule   = "du.schedule"
+	KeyDUMinUsedPct = "du.min_used_pct"
+	KeyDUKeepScans  = "du.keep_scans"
+	KeyDUMaxDepth   = "du.max_depth"
+)
+
+// DefaultDUMinUsedPct is the registry default of du.min_used_pct, used where no
+// registry is wired.
+const DefaultDUMinUsedPct = 50
+
+// validateDUSchedule accepts a five-field cron schedule the scheduler can parse.
+func validateDUSchedule(value string) error {
+	if _, err := cron.ParseSchedule(strings.TrimSpace(value)); err != nil {
+		return fmt.Errorf("must be a five-field cron schedule such as 23 4 * * *: %w", err)
+	}
+	return nil
+}
 
 // TLS settings. The certificate issuer and the renewal job read them; the
 // defaults cannot burn the production rate limits on a fresh install.
@@ -382,6 +404,46 @@ func defaultKeys() []key {
 				Group:       groupFiles,
 			},
 			check: rangeInt(1, 10_000_000),
+		},
+		{
+			meta: Meta{
+				Name:        KeyDUSchedule,
+				Type:        TypeString,
+				Default:     "23 4 * * *",
+				Description: "When the disk-scan job scans the mounts that are filling up. Applied on each start, so a schedule set on the Cron page holds until the next restart.",
+				Group:       groupFiles,
+			},
+			check: validateDUSchedule,
+		},
+		{
+			meta: Meta{
+				Name:        KeyDUMinUsedPct,
+				Type:        TypeInt,
+				Default:     "50",
+				Description: "A mount at least this percent full is scanned by the daily disk scan. Zero scans every mount.",
+				Group:       groupFiles,
+			},
+			check: rangeInt(0, 100),
+		},
+		{
+			meta: Meta{
+				Name:        KeyDUKeepScans,
+				Type:        TypeInt,
+				Default:     "2",
+				Description: "How many finished disk scans are kept per mount. The growth view compares the two newest.",
+				Group:       groupFiles,
+			},
+			check: rangeInt(2, 30),
+		},
+		{
+			meta: Meta{
+				Name:        KeyDUMaxDepth,
+				Type:        TypeInt,
+				Default:     "12",
+				Description: "How many folder levels a disk scan stores. Deeper folders are counted into their parent.",
+				Group:       groupFiles,
+			},
+			check: rangeInt(1, 64),
 		},
 		{
 			meta: Meta{

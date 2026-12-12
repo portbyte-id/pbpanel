@@ -93,6 +93,21 @@ func TestStaleUploadsRunSweeps(t *testing.T) {
 	}
 }
 
+func TestTuningFallsBackToConfigKeep(t *testing.T) {
+	ctx := context.Background()
+	if got := NewService(Config{Keep: 3}).tuning(ctx); got.KeepScans != 3 || got.MaxDepth != 0 {
+		t.Fatalf("no tuning hook: %+v", got)
+	}
+	s := NewService(Config{Keep: 3, Tuning: func(context.Context) Tuning { return Tuning{KeepScans: 5, MaxDepth: 20} }})
+	if got := s.tuning(ctx); got.KeepScans != 5 || got.MaxDepth != 20 {
+		t.Fatalf("tuning hook ignored: %+v", got)
+	}
+	s = NewService(Config{Keep: 3, Tuning: func(context.Context) Tuning { return Tuning{} }})
+	if got := s.tuning(ctx); got.KeepScans != 3 {
+		t.Fatalf("zero keep from the hook must fall back to Keep, got %+v", got)
+	}
+}
+
 func TestBinCleanupsOnlyOfferedWhenWired(t *testing.T) {
 	ctx := context.Background()
 	bare := NewService(Config{}).Actions(ctx)

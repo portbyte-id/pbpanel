@@ -175,8 +175,8 @@ func serve(ctx context.Context, _ []string) error {
 	builtins := cronBuiltins(tlsSvc)
 	builtins[cron.BuiltinNotifySweep] = sweep.run
 	trashClean, uploadClean := diskCleanups(files)
-	diskSvc := newDisk(st, layout.Root, siteList, trashClean, uploadClean, logger)
-	builtins[cron.BuiltinDiskScan] = runDiskScan(diskSvc)
+	diskSvc := newDisk(st, layout.Root, siteList, trashClean, uploadClean, reg, logger)
+	builtins[cron.BuiltinDiskScan] = runDiskScan(diskSvc, reg)
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
 
 	// Traffic and WAF events come from the logs nginx writes; the collector only
@@ -268,6 +268,12 @@ func serve(ctx context.Context, _ []string) error {
 
 	go sweepSessions(ctx, authSvc, logger)
 	waitM7 := m7.start(ctx, logger)
+	if m7.cron != nil {
+		// The default jobs exist now; the disk scan follows du.schedule.
+		if err := applyDiskSchedule(ctx, m7.cron, reg); err != nil {
+			logger.Error("disk scan schedule", "error", err)
+		}
+	}
 	waitMetrics := mstack.start(ctx)
 	if tlsSvc != nil {
 		tlsSvc.startAutoIP(ctx, reg, auditW, logger)
