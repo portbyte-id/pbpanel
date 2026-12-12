@@ -78,6 +78,7 @@ func (s *server) routes() http.Handler {
 	s.cronRoutes(mux)
 	s.notifyRoutes(mux)
 	s.metricsRoutes(mux)
+	s.routeRoutes(mux)
 	s.alertsRoutes(mux)
 	s.wafMonRoutes(mux)
 	s.wafGeoRoutes(mux)

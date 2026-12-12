@@ -580,7 +580,9 @@ func TestGroupsAreOrderedAndComplete(t *testing.T) {
 		"Notifications": {"notify.enabled", "notify.dedupe_window", "notify.rate.per_hour",
 			"notify.events.keep", "notify.events.retain_age", "notify.panel_url", "notify.label"},
 		"Metrics": {"metrics.enabled", "metrics.raw_retention", "metrics.minute_retention",
-			"metrics.coarse_retention", "metrics.sites_enabled", "metrics.alerts_enabled"},
+			"metrics.coarse_retention", "metrics.sites_enabled", "metrics.alerts_enabled",
+			"metrics.routes_retention", "metrics.slow_retention", "metrics.slow_threshold_ms",
+			"metrics.routes_per_site", "metrics.slow_keep_query", "metrics.slow_full_ip"},
 	}
 	seen := 0
 	for _, g := range groups {

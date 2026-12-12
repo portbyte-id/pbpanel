@@ -232,6 +232,8 @@ func serve(ctx context.Context, _ []string) error {
 		Cron:           m7.Cron,
 		Metrics:        metricsSvc,
 		Alerts:         alertsSvc,
+		Routes:         mstack.routeService(),
+		PHPSlowlog:     slowlogReader(layout),
 		WAFMon:         wafCollector,
 		Geo:            geo,
 		SSHAuth:        m7.SSHAuth,

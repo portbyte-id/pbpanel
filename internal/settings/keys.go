@@ -676,6 +676,64 @@ func defaultKeys() []key {
 				Group:       groupMetrics,
 			},
 		},
+		{
+			meta: Meta{
+				Name:        KeyMetricsRoutesRetention,
+				Type:        TypeDuration,
+				Default:     "720h",
+				Description: "How long per-route hourly totals are kept (the slow-requests route table). Between 24h and 8760h.",
+				Group:       groupMetrics,
+			},
+			check: rangeDuration(24*time.Hour, 8760*time.Hour),
+		},
+		{
+			meta: Meta{
+				Name:        KeyMetricsSlowRetention,
+				Type:        TypeDuration,
+				Default:     "168h",
+				Description: "How long the slowest individual requests per site and day are kept. Between 24h and 720h.",
+				Group:       groupMetrics,
+			},
+			check: rangeDuration(24*time.Hour, 720*time.Hour),
+		},
+		{
+			meta: Meta{
+				Name:        KeyMetricsSlowThreshold,
+				Type:        TypeInt,
+				Default:     "1000",
+				Description: "A request slower than this many milliseconds counts as slow in the route table. Applies at once.",
+				Group:       groupMetrics,
+			},
+			check: rangeInt(50, 600000),
+		},
+		{
+			meta: Meta{
+				Name:        KeyMetricsRoutesPerSite,
+				Type:        TypeInt,
+				Default:     "300",
+				Description: "Routes kept per site per hour; the rest is summed into (other). Applies after a restart.",
+				Group:       groupMetrics,
+			},
+			check: rangeInt(20, 2000),
+		},
+		{
+			meta: Meta{
+				Name:        KeyMetricsSlowKeepQuery,
+				Type:        TypeBool,
+				Default:     "false",
+				Description: "Keep the query string of slow requests. Off by default: query strings often hold tokens and email addresses. Applies after a restart.",
+				Group:       groupMetrics,
+			},
+		},
+		{
+			meta: Meta{
+				Name:        KeyMetricsSlowFullIP,
+				Type:        TypeBool,
+				Default:     "false",
+				Description: "Keep the full client address of slow requests instead of the /24 (IPv4) or /48 (IPv6) network. Applies after a restart.",
+				Group:       groupMetrics,
+			},
+		},
 	}
 }
 
@@ -689,6 +747,15 @@ const (
 	KeyMetricsCoarseRetention = "metrics.coarse_retention"
 	KeyMetricsSitesEnabled    = "metrics.sites_enabled"
 	KeyMetricsAlertsEnabled   = "metrics.alerts_enabled"
+
+	// Slow-request keys (docs/design/slow-requests-plan.md §4.4). The threshold and
+	// the retentions apply at once; the rest are read when the store is built.
+	KeyMetricsRoutesRetention = "metrics.routes_retention"
+	KeyMetricsSlowRetention   = "metrics.slow_retention"
+	KeyMetricsSlowThreshold   = "metrics.slow_threshold_ms"
+	KeyMetricsRoutesPerSite   = "metrics.routes_per_site"
+	KeyMetricsSlowKeepQuery   = "metrics.slow_keep_query"
+	KeyMetricsSlowFullIP      = "metrics.slow_full_ip"
 )
 
 // Notifications keys (docs/design/notifications-plan.md §4.4). The notify
