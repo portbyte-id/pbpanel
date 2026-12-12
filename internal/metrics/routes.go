@@ -61,6 +61,8 @@ type RouteStore struct {
 
 	poolMu sync.Mutex
 	pools  map[poolKey]*poolDelta // warnings not yet written
+
+	retMu sync.Mutex // guards o.Retention, which SetRetention changes
 }
 
 type poolKey struct {
@@ -402,10 +404,20 @@ func writeSlowDay(ctx context.Context, tx *sql.Tx, site int64, d routestat.SlowS
 	return nil
 }
 
+// SetRetention changes how long routes and slow requests are kept. It applies at
+// the next sweep.
+func (s *RouteStore) SetRetention(ret RouteRetention) {
+	s.retMu.Lock()
+	s.o.Retention = ret
+	s.retMu.Unlock()
+}
+
 // Sweep deletes route rows and slow requests older than the retention, in
 // chunks, like the other tiers.
 func (s *RouteStore) Sweep(ctx context.Context, now time.Time) error {
+	s.retMu.Lock()
 	ret := s.o.Retention
+	s.retMu.Unlock()
 	if ret.Routes > 0 {
 		if err := s.sweepChunks(ctx, `DELETE FROM route_1h WHERE (ts, route) IN (SELECT ts, route FROM route_1h WHERE ts < ? LIMIT %d)`, now.Add(-ret.Routes).Unix()); err != nil {
 			return err
