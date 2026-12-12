@@ -6,6 +6,7 @@ import { ConfigFilePanel } from "@/components/ConfigFilePanel"
 import { Icon, type IconName } from "@/components/ingot/icons"
 import { ProxyRouteEditor, routesFromDrafts, type RouteDraft } from "@/components/CreateSiteDialog"
 import { SiteControls } from "@/components/SiteControls"
+import { SiteAnalytics } from "@/components/SiteAnalytics"
 import { SiteMetrics } from "@/components/SiteMetrics"
 import { SitePHP } from "@/components/SitePHP"
 import { SiteTLS } from "@/components/SiteTLS"
@@ -47,6 +48,7 @@ export type SiteSection =
   | "php"
   | "rewrite"
   | "metrics"
+  | "analytics"
   | "logs"
   | "delete"
 
@@ -59,6 +61,7 @@ const SECTION_IDS: readonly string[] = [
   "php",
   "rewrite",
   "metrics",
+  "analytics",
   "logs",
   "delete",
 ]
@@ -120,6 +123,7 @@ export function siteSectionList(php: boolean): { id: SiteSection; label: string 
     ...(php ? [{ id: "php" as const, label: "PHP version" }] : []),
     ...(php ? [{ id: "rewrite" as const, label: "URL rewrite" }] : []),
     { id: "metrics", label: "Metrics" },
+    { id: "analytics", label: "Analytics" },
     { id: "logs", label: "Logs" },
     { id: "delete", label: "Reset or delete" },
   ]
@@ -134,6 +138,7 @@ const SECTION_ICONS: Record<SiteSection, IconName> = {
   php: "cpu",
   rewrite: "sliders",
   metrics: "chart-capsule",
+  analytics: "globe",
   logs: "file",
   delete: "trash",
 }
@@ -160,6 +165,7 @@ function SiteSectionContent({
       {section === "php" && detail.php_version && <SitePHP detail={detail} />}
       {section === "rewrite" && detail.php_version && <SiteRewriteSection detail={detail} />}
       {section === "metrics" && <SiteMetrics domain={detail.domain} />}
+      {section === "analytics" && <SiteAnalytics domain={detail.domain} />}
       {section === "logs" && <SiteLogs domain={detail.domain} php={detail.php_version !== null} />}
       {section === "delete" && <DangerZone detail={detail} onGone={onGone} />}
     </>

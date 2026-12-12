@@ -185,8 +185,9 @@ func serve(ctx context.Context, _ []string) error {
 	// The country database behind the world map. Loaded at once when it was
 	// downloaded before; the first download is an action on the WAF page.
 	geo := geoip.NewStore(filepath.Join(layout.Root, "panel", "geoip"))
-	go wafCollector.Run(ctx)
 	mstack := newMetrics(ctx, st, reg, layout, notifySvc, certSource(tlsSvc), m7.sampler, m7.services, wafCollector, siteList, logger)
+	analyticsSvc := newAnalytics(ctx, mstack, reg, geo, wafCollector, layout, logger)
+	go wafCollector.Run(ctx)
 	var metricsSvc httpapi.MetricsService
 	var alertsSvc httpapi.AlertsService
 	if mstack != nil {
@@ -233,6 +234,7 @@ func serve(ctx context.Context, _ []string) error {
 		Metrics:        metricsSvc,
 		Alerts:         alertsSvc,
 		WAFMon:         wafCollector,
+		Analytics:      analyticsSvc,
 		Geo:            geo,
 		SSHAuth:        m7.SSHAuth,
 		Docker:         newDockerMgmt(logger),

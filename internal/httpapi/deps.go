@@ -112,6 +112,10 @@ type Deps struct {
 	// empty and the download answering 503.
 	Geo GeoSource
 
+	// Analytics is the traffic analytics behind each site's Analytics page. Nil
+	// leaves its routes answering 503.
+	Analytics AnalyticsService
+
 	// SSHAuth is the SSH login-attempt monitor over the sshd journal. Nil leaves
 	// /api/ssh/attempts answering 503.
 	SSHAuth SSHAuthMonitor
