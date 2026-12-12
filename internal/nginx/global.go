@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"sync"
 
 	"github.com/portbyte-id/server-panel/internal/confedit"
@@ -29,13 +30,26 @@ type Global struct {
 	p   Paths
 	// read exists so tests do not need a real filesystem.
 	read func(string) ([]byte, error)
+	// has says whether a file exists under the serving build's prefix. The
+	// compression modules are checked through it.
+	has func(rel string) bool
 
 	mu sync.Mutex
 }
 
 // NewGlobal returns the global config manager. svc is the live nginx service.
 func NewGlobal(st *store.Store, ap Applier, svc confedit.Service, p Paths) *Global {
-	return &Global{st: st, ap: ap, svc: svc, p: p, read: os.ReadFile}
+	return &Global{st: st, ap: ap, svc: svc, p: p, read: os.ReadFile, has: func(rel string) bool {
+		_, err := os.Stat(path.Join(p.CurrentLink(), rel))
+		return err == nil
+	}}
+}
+
+// WithCapabilitiesFrom replaces how the serving build's files are found and
+// returns g. It exists for tests that have no build on disk.
+func (g *Global) WithCapabilitiesFrom(has func(rel string) bool) *Global {
+	g.has = has
+	return g
 }
 
 // Settings returns the stored settings, or the defaults on a fresh install.
@@ -68,19 +82,25 @@ func (g *Global) saveSettings(ctx context.Context, s HTTPSettings) error {
 	})
 }
 
-// SettingsFiles renders the two include files the settings own.
+// SettingsFiles renders the include files the settings own. A Brotli or zstd
+// setting the serving build cannot run is rendered off, so nginx -t never sees a
+// directive without its module.
 func (g *Global) SettingsFiles(s HTTPSettings) ([]confedit.File, error) {
-	main, err := g.p.RenderMainInclude(s)
+	br, zs := CapabilitiesOf(g.has).Effective(s.Compression.Brotli, s.Compression.Zstd)
+	eff := s
+	eff.Compression.Brotli, eff.Compression.Zstd = br, zs
+	main, err := g.p.RenderMainInclude(eff)
 	if err != nil {
 		return nil, err
 	}
-	http, err := g.p.RenderHTTPInclude(s)
+	http, err := g.p.RenderHTTPInclude(eff)
 	if err != nil {
 		return nil, err
 	}
 	return []confedit.File{
 		{Path: g.p.MainIncludePath(), Content: main},
 		{Path: g.p.HTTPIncludePath(), Content: http},
+		{Path: g.p.ModulesConfPath(), Content: RenderModulesConf(br, zs)},
 	}, nil
 }
 

@@ -155,6 +155,15 @@ http {
 
 const mainIncludeTemplate = `# Managed by PB panel (Nginx settings). Rewritten on every save; edit it there.
 worker_processes {{.WorkerProcesses}};
+{{- if .QUICBPF}}
+
+# With more than one worker, a QUIC packet has to reach the worker that owns its
+# connection. quic_bpf routes it there (Linux; the master runs as root).
+quic_bpf on;
+{{- end}}
+
+# The compression modules this build loads, rendered from the settings.
+include {{.ModulesConf}};
 
 # The firewall's module loader, present while a site uses ModSecurity. A glob that
 # matches nothing is not an error.
@@ -198,7 +207,37 @@ ssl_conf_command Options PrioritizeChaCha;
 gzip {{.Gzip}};
 gzip_min_length 1024;
 gzip_vary on;
-gzip_types text/plain text/css text/xml text/javascript application/json application/javascript application/xml application/rss+xml image/svg+xml;
+gzip_comp_level {{.GzipLevel}};
+gzip_types {{.GzipTypes}};
+{{- if .Static}}
+gzip_static on;
+{{- end}}
+{{- if .Brotli}}
+
+brotli on;
+brotli_comp_level {{.BrotliLevel}};
+brotli_min_length 1024;
+brotli_types {{.BrotliTypes}};
+{{- if .Static}}
+brotli_static on;
+{{- end}}
+{{- end}}
+{{- if .Zstd}}
+
+zstd on;
+zstd_comp_level {{.ZstdLevel}};
+zstd_min_length 1024;
+zstd_types {{.ZstdTypes}};
+{{- if .Static}}
+zstd_static on;
+{{- end}}
+{{- end}}
+{{- if .QUIC}}
+
+# HTTP/3 transport, for every HTTPS site (the QUIC listeners are in each site's tls block).
+quic_retry {{.Retry}};
+quic_gso {{.GSO}};
+{{- end}}
 `
 
 const siteTemplate = `# Managed by PB panel for {{.Domain}}.
@@ -287,12 +326,18 @@ const tlsEmptyTemplate = `# Managed by PB panel (TLS). This site has no certific
 // from the same server block carry it too, and browsers ignore it there.
 const tlsIncludeTemplate = `# Managed by PB panel (TLS). Rewritten when the certificate changes.
 listen 443 ssl;
+{{- if .HTTP3}}
 listen 443 quic;
+{{- end}}
 listen [::]:443 ssl;
+{{- if .HTTP3}}
 listen [::]:443 quic;
+{{- end}}
 http2 on;
+{{- if .HTTP3}}
 http3 on;
 add_header Alt-Svc 'h3=":443"; ma=86400' always;
+{{- end}}
 
 ssl_certificate {{.Cert}};
 ssl_certificate_key {{.Key}};
@@ -402,23 +447,57 @@ func (p Paths) RenderMainInclude(s HTTPSettings) ([]byte, error) {
 	}
 	return execute("panel-main.conf", struct {
 		HTTPSettings
-		WAFMainDir string
-	}{s, p.WAFMainDir()})
+		WAFMainDir, ModulesConf string
+		QUICBPF                 bool
+	}{s, p.WAFMainDir(), p.ModulesConfPath(), s.HTTP3.Enabled && s.WorkerProcesses != "1"})
 }
 
-// RenderHTTPInclude renders panel-http.conf.
+// RenderHTTPInclude renders panel-http.conf. The settings it renders must be the
+// ones the build can run: a Brotli or zstd setting the build lacks has to be off
+// first (see Capabilities.Effective), or nginx -t refuses the directive.
 func (p Paths) RenderHTTPInclude(s HTTPSettings) ([]byte, error) {
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
 	tls13, tls12, chacha := s.tlsDirectives()
+	c := s.Compression
 	return execute("panel-http.conf", struct {
 		HTTPSettings
 		Gzip, ServerTokens string
 		WAFHTTPDir         string
 		TLS13, TLS12       string
 		ChaCha             bool
-	}{s, onOff(s.Gzip), onOff(s.ServerTokens), p.WAFHTTPDir(), tls13, tls12, chacha})
+		GzipLevel          int
+		GzipTypes          string
+		Brotli, Zstd       bool
+		BrotliLevel        int
+		ZstdLevel          int
+		BrotliTypes        string
+		ZstdTypes          string
+		Static             bool
+		QUIC               bool
+		Retry, GSO         string
+	}{
+		HTTPSettings: s,
+		Gzip:         onOff(s.Gzip),
+		ServerTokens: onOff(s.ServerTokens),
+		WAFHTTPDir:   p.WAFHTTPDir(),
+		TLS13:        tls13,
+		TLS12:        tls12,
+		ChaCha:       chacha,
+		GzipLevel:    c.GzipLevel,
+		GzipTypes:    c.typeList(false),
+		Brotli:       c.Brotli,
+		Zstd:         c.Zstd,
+		BrotliLevel:  c.BrotliLevel,
+		ZstdLevel:    c.ZstdLevel,
+		BrotliTypes:  c.typeList(true),
+		ZstdTypes:    c.typeList(true),
+		Static:       c.Static,
+		QUIC:         s.HTTP3.Enabled,
+		Retry:        onOff(s.HTTP3.Retry),
+		GSO:          onOff(s.HTTP3.GSO),
+	})
 }
 
 // Block names: the parts of a site file the panel keeps up to date in place.
@@ -518,6 +597,9 @@ type TLS struct {
 	// RedirectHTTP answers every plain-HTTP request except ACME challenges
 	// with a 301 to the same URL on HTTPS.
 	RedirectHTTP bool
+	// HTTP3 is the global switch: the QUIC listeners and Alt-Svc are rendered
+	// only when it is on.
+	HTTP3 bool
 }
 
 // RenderTLS renders tls.conf. A nil t is a site without a certificate and
@@ -541,7 +623,8 @@ func (p Paths) RenderTLS(domain string, t *TLS) ([]byte, error) {
 	return execute("tls", struct {
 		Cert, Key string
 		Redirect  bool
-	}{t.CertFile, t.KeyFile, t.RedirectHTTP})
+		HTTP3     bool
+	}{t.CertFile, t.KeyFile, t.RedirectHTTP, t.HTTP3})
 }
 
 // RenderNames renders names.conf: the primary domain first, then the aliases.

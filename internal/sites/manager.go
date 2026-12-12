@@ -206,6 +206,9 @@ type Options struct {
 	// change on a host that predates the firewall uses it to bring them current,
 	// because they carry the include lines that read the firewall's files.
 	Settings func(ctx context.Context) ([]confedit.File, error)
+	// HTTP3 says whether the global HTTP/3 switch is on; off, a site's TLS block
+	// has no QUIC listener and no Alt-Svc. Nil means on.
+	HTTP3 func(ctx context.Context) (bool, error)
 }
 
 // Manager owns the sites model. It is safe for concurrent use; changes run one
@@ -224,6 +227,8 @@ type Manager struct {
 	appsec confedit.Service
 	// settings is Options.Settings.
 	settings func(ctx context.Context) ([]confedit.File, error)
+	// http3 is Options.HTTP3.
+	http3 func(ctx context.Context) (bool, error)
 
 	mu sync.Mutex
 }
@@ -233,7 +238,7 @@ func New(o Options) (*Manager, error) {
 	if o.Store == nil || o.Applier == nil || o.Service == nil {
 		return nil, errors.New("sites: store, applier and service are required")
 	}
-	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings}
+	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings, http3: o.HTTP3}
 	if m.fs == nil {
 		m.fs = OSFS{}
 	}
@@ -551,10 +556,22 @@ func (m *Manager) tlsBody(ctx context.Context, s Site) ([]byte, error) {
 			return nil, fmt.Errorf("sites: look up the certificate of %s: %w", s.Domain, err)
 		}
 		if ok {
-			t = &nginx.TLS{CertFile: info.CertFile, KeyFile: info.KeyFile, RedirectHTTP: info.RedirectHTTP}
+			h3, err := m.http3On(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("sites: read the HTTP/3 setting: %w", err)
+			}
+			t = &nginx.TLS{CertFile: info.CertFile, KeyFile: info.KeyFile, RedirectHTTP: info.RedirectHTTP, HTTP3: h3}
 		}
 	}
 	return m.p.RenderTLS(s.Domain, t)
+}
+
+// http3On is the global HTTP/3 switch. Without a reader it is on, the default.
+func (m *Manager) http3On(ctx context.Context) (bool, error) {
+	if m.http3 == nil {
+		return true, nil
+	}
+	return m.http3(ctx)
 }
 
 // siteFile renders the whole site file with every managed block filled in.

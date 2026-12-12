@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -213,7 +214,7 @@ func TestSetSettingsStoresAndApplies(t *testing.T) {
 	g := NewGlobal(openStore(t), ap, NewValidateOnly(testPaths, &fakeRunner{}), testPaths)
 
 	got, err := g.Settings(context.Background())
-	if err != nil || got != DefaultHTTPSettings() {
+	if err != nil || !reflect.DeepEqual(got, DefaultHTTPSettings()) {
 		t.Fatalf("fresh Settings = %+v, %v; want the defaults", got, err)
 	}
 
@@ -226,12 +227,13 @@ func TestSetSettingsStoresAndApplies(t *testing.T) {
 	if got.ClientMaxBodySize != "512m" {
 		t.Errorf("stored = %+v", got)
 	}
-	if len(ap.changes) != 1 || len(ap.changes[0].Files) != 2 {
-		t.Fatalf("changes = %+v, want one apply of two files", ap.changes)
+	if len(ap.changes) != 1 || len(ap.changes[0].Files) != 3 {
+		t.Fatalf("changes = %+v, want one apply of three files", ap.changes)
 	}
 	files := ap.changes[0].Files
-	if files[0].Path != "/www/panel/nginx/panel-main.conf" || files[1].Path != "/www/panel/nginx/panel-http.conf" {
-		t.Errorf("paths = %s, %s", files[0].Path, files[1].Path)
+	if files[0].Path != "/www/panel/nginx/panel-main.conf" || files[1].Path != "/www/panel/nginx/panel-http.conf" ||
+		files[2].Path != "/www/panel/nginx/modules.conf" {
+		t.Errorf("paths = %s, %s, %s", files[0].Path, files[1].Path, files[2].Path)
 	}
 	if !strings.Contains(string(files[1].Content), "client_max_body_size 512m;") {
 		t.Errorf("panel-http.conf = %s", files[1].Content)
@@ -250,7 +252,7 @@ func TestRejectedSettingsLeaveNoTrace(t *testing.T) {
 		t.Fatalf("err = %v, want the apply error with the validator output", err)
 	}
 	got, _ := g.Settings(context.Background())
-	if got != DefaultHTTPSettings() {
+	if !reflect.DeepEqual(got, DefaultHTTPSettings()) {
 		t.Errorf("a failed apply left %+v in the database", got)
 	}
 }
