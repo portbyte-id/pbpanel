@@ -174,6 +174,8 @@ func serve(ctx context.Context, _ []string) error {
 	sweep := &notifySweep{}
 	builtins := cronBuiltins(tlsSvc)
 	builtins[cron.BuiltinNotifySweep] = sweep.run
+	diskSvc := newDisk(st, layout.Root, siteList, logger)
+	builtins[cron.BuiltinDiskScan] = runDiskScan(diskSvc)
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
 
 	// Traffic and WAF events come from the logs nginx writes; the collector only
@@ -236,6 +238,7 @@ func serve(ctx context.Context, _ []string) error {
 		Geo:            geo,
 		SSHAuth:        m7.SSHAuth,
 		Docker:         newDockerMgmt(logger),
+		Disk:           diskSvc,
 		Update:         newUpdate(layout),
 		Rebind: func(p int) error {
 			url, err := listener.ChangePort(p)

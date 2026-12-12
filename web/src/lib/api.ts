@@ -2041,6 +2041,48 @@ export class ApiClient {
     return this.request<CronRun>(`/api/cron/${id}/runs/${runId}`)
   }
 
+  /* Disk explorer (internal/httpapi/handlers_disk.go). Types live in lib/disk.ts. */
+
+  async diskMounts(): Promise<import("@/lib/disk").DiskMountRow[]> {
+    return (await this.request<{ mounts: import("@/lib/disk").DiskMountRow[] }>("/api/disk/mounts")).mounts
+  }
+
+  async diskScans(root = ""): Promise<import("@/lib/disk").DiskScan[]> {
+    const q = root ? `?root=${encodeURIComponent(root)}` : ""
+    return (await this.request<{ scans: import("@/lib/disk").DiskScan[] }>(`/api/disk/scans${q}`)).scans
+  }
+
+  async startDiskScan(root: string): Promise<import("@/lib/disk").JobStart> {
+    return (await this.request<{ job: import("@/lib/disk").JobStart }>("/api/disk/scans", {
+      method: "POST",
+      body: JSON.stringify({ root }),
+    })).job
+  }
+
+  async diskTree(id: number, path: string, depth = 1): Promise<import("@/lib/disk").DiskTreeResponse> {
+    const q = `?depth=${depth}&path=${encodeURIComponent(path)}`
+    return this.request<import("@/lib/disk").DiskTreeResponse>(`/api/disk/scans/${id}/tree${q}`)
+  }
+
+  async diskOwners(id: number): Promise<import("@/lib/disk").DiskOwnersResponse> {
+    return this.request<import("@/lib/disk").DiskOwnersResponse>(`/api/disk/scans/${id}/owners`)
+  }
+
+  async diskGrowth(root: string): Promise<import("@/lib/disk").DiskGrowthResponse> {
+    return this.request<import("@/lib/disk").DiskGrowthResponse>(`/api/disk/growth?root=${encodeURIComponent(root)}`)
+  }
+
+  async diskCleanups(): Promise<import("@/lib/disk").DiskPreview[]> {
+    return (await this.request<{ cleanups: import("@/lib/disk").DiskPreview[] }>("/api/disk/cleanup")).cleanups
+  }
+
+  async runDiskCleanup(action: string, body: import("@/lib/disk").DiskCleanupBody): Promise<import("@/lib/disk").JobStart> {
+    return (await this.request<{ job: import("@/lib/disk").JobStart }>(`/api/disk/cleanup/${encodeURIComponent(action)}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    })).job
+  }
+
   /**
    * A GET whose body is read as a stream (a log tail, a search). The envelope,
    * the 401 handling and `ApiError` are the same as `request`; on success the

@@ -120,6 +120,10 @@ type Deps struct {
 	// controls. Nil leaves /api/docker answering 503.
 	Docker DockerService
 
+	// Disk is the disk explorer: scans, folder trees, growth, owners and
+	// cleanups. Nil leaves /api/disk answering 503.
+	Disk DiskService
+
 	// Update is the version check and the detached upgrade. Nil leaves
 	// /api/update answering 503.
 	Update UpdateService
