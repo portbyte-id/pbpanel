@@ -166,6 +166,25 @@ func (s *server) handleExportSiteRedirects(n *NginxDeps, w http.ResponseWriter, 
 	_, _ = w.Write(buf.Bytes())
 }
 
+// nonNilHeaders returns a header set whose lists are arrays, never null: the SPA
+// reads their length. A set with no saved row has no custom headers and no origins.
+func nonNilHeaders(h nginx.HeaderConfig) nginx.HeaderConfig {
+	if h.Custom == nil {
+		h.Custom = []nginx.CustomHeader{}
+	}
+	if h.CORS.Origins == nil {
+		h.CORS.Origins = []string{}
+	}
+	return h
+}
+
+func nonNilStrings(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
+}
+
 func (s *server) handleGetSiteHeaders(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
 	domain := r.PathValue("domain")
 	h, err := n.Sites.Headers(r.Context(), domain)
@@ -178,7 +197,7 @@ func (s *server) handleGetSiteHeaders(n *NginxDeps, w http.ResponseWriter, r *ht
 		s.writeNginxError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, headersResponse{Headers: h, Inheritance: warn})
+	writeJSON(w, http.StatusOK, headersResponse{Headers: nonNilHeaders(h), Inheritance: nonNilStrings(warn)})
 }
 
 // handlePutSiteHeaders replaces the site's headers and alias redirect.
@@ -199,7 +218,7 @@ func (s *server) handlePutSiteHeaders(n *NginxDeps, w http.ResponseWriter, r *ht
 		s.writeNginxError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, headersPutResponse{Headers: res.Headers, Inheritance: warn, applyResponse: applyResponse{warningsOf(res.Apply)}})
+	writeJSON(w, http.StatusOK, headersPutResponse{Headers: nonNilHeaders(res.Headers), Inheritance: nonNilStrings(warn), applyResponse: applyResponse{warningsOf(res.Apply)}})
 }
 
 // handleSiteHTTPCheck requests the site through the panel and reports the chain.

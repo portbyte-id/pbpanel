@@ -26,6 +26,7 @@ import {
   joinOrigins,
   newCustomHeader,
   newRedirect,
+  normalizeHeaders,
   siteHTTP,
   splitOrigins,
 } from "@/lib/sitehttp"
@@ -431,9 +432,9 @@ function SiteCheck({ domain }: { domain: string }) {
               {res.detail ? ` ${res.detail}` : ""}
             </p>
           )}
-          {res.headers.length > 0 && (
+          {(res.headers ?? []).length > 0 && (
             <ul className="flex flex-col gap-0.5 font-mono text-xs" aria-label="Response headers of the last hop">
-              {res.headers.map((h) => (
+              {(res.headers ?? []).map((h) => (
                 <li key={h.name} className="break-all">
                   {h.name}: {h.value}
                 </li>
@@ -460,6 +461,9 @@ export function SiteHeaders({ domain }: { domain: string }) {
     )
   }
 
+  const headers = normalizeHeaders(q.data.headers)
+  const inheritance = q.data.inheritance ?? []
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -469,20 +473,20 @@ export function SiteHeaders({ domain }: { domain: string }) {
           headers stops inheriting them in nginx; the warnings below name those locations.
         </p>
       </div>
-      {q.data.inheritance.length > 0 && (
+      {inheritance.length > 0 && (
         <Callout tone="warning">
           <p className="mb-1 text-sm font-medium">Some locations set their own headers</p>
           <ul className="text-muted-foreground flex flex-col gap-1 text-xs">
-            {q.data.inheritance.map((w) => (
+            {inheritance.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
         </Callout>
       )}
       <HeaderEditor
-        key={JSON.stringify(q.data.headers)}
+        key={JSON.stringify(headers)}
         domain={domain}
-        saved={q.data.headers}
+        saved={headers}
         onSaved={setNotice}
       />
       <NoticeLine notice={notice} />

@@ -41,6 +41,14 @@ export interface HeaderConfig {
   custom: { name: string; value: string; path: string }[]
 }
 
+/**
+ * The header set with its lists always present. The API sends an empty list as an
+ * array, but a site with no saved headers has none to send, so guard the reads.
+ */
+export function normalizeHeaders(h: HeaderConfig): HeaderConfig {
+  return { ...h, custom: h.custom ?? [], cors: { ...h.cors, origins: h.cors?.origins ?? [] } }
+}
+
 export interface CheckHop {
   url: string
   status: number
