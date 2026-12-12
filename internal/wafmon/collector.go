@@ -221,6 +221,9 @@ type Collector struct {
 	late    uint64
 	// backlog is true while any log has unread bytes, which holds drains back.
 	backlog atomic.Bool
+
+	// obs fans every parsed access request out to Observe subscribers.
+	obs observers
 }
 
 // New returns a Collector for the logs in o.Dir.
@@ -539,8 +542,8 @@ func (c *Collector) ingest(domain string, audit bool, lines []string) {
 	}
 	now := c.now()
 	horizon := now.Add(-Retention)
+	var parsed []Request
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	for _, l := range lines {
 		if audit {
 			e, ok := ParseAudit(l)
@@ -574,7 +577,11 @@ func (c *Collector) ingest(domain string, audit bool, lines []string) {
 			c.bucketFor(domain, r.Time).add(r)
 			c.addMinute(domain, r)
 		}
+		parsed = append(parsed, r)
 	}
+	c.mu.Unlock()
+	// Subscribers run after the lock is released (roadmap X2).
+	c.emit(parsed)
 }
 
 // ingestAppsec files the agent's parsed events, already ordered by eventTime, and
