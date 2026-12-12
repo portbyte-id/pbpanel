@@ -2,6 +2,8 @@ package install
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -25,6 +27,13 @@ type upgradeHost struct {
 	live    string
 	source  string
 	content string // what the live binary should hold after the upgrade
+	digest  string // SHA-256 of content, what a verified upgrade supplies
+}
+
+// digestOf is the hex SHA-256 of data, as SHA256SUMS records it.
+func digestOf(data string) string {
+	sum := sha256.Sum256([]byte(data))
+	return hex.EncodeToString(sum[:])
 }
 
 // newUpgradeHost builds the installed state: the binary directory from the
@@ -43,6 +52,7 @@ func newUpgradeHost(t *testing.T) *upgradeHost {
 		live:    h.layout.BinaryPath(),
 		content: "new binary",
 	}
+	uh.digest = digestOf(uh.content)
 	if err := os.WriteFile(uh.live, []byte("old binary"), 0o755); err != nil {
 		t.Fatalf("write the installed binary: %v", err)
 	}
@@ -63,8 +73,29 @@ func (uh *upgradeHost) upgrader(health func(context.Context) error) *Upgrader {
 		Euid:       func() int { return 0 },
 		Out:        &uh.out,
 		SourcePath: uh.source,
-		Health:     health,
-		Timeout:    50 * time.Millisecond,
+		SHA256:     uh.digest,
+		// The candidate knows the schema this test binary embeds, so the schema
+		// preflight passes unless a test says otherwise.
+		Schema: func(context.Context, string) (int, error) {
+			return store.KnownSchema()
+		},
+		Health:  health,
+		Timeout: 50 * time.Millisecond,
+	}
+}
+
+// requireNoSwap asserts the installed binary is still the old one and the
+// service was never restarted: the state every refused upgrade must leave.
+func (uh *upgradeHost) requireNoSwap(t *testing.T) {
+	t.Helper()
+	if got := uh.liveContents(); got != "old binary" {
+		t.Fatalf("installed binary holds %q after a refused upgrade, want the old one", got)
+	}
+	for _, c := range uh.runner.names() {
+		if strings.HasPrefix(c, "systemctl restart") {
+			t.Fatalf("restarted the service after refusing the upgrade:\n  %s",
+				strings.Join(uh.runner.names(), "\n  "))
+		}
 	}
 }
 
@@ -300,6 +331,91 @@ func TestUpgradeLeavesACorrectUnitAlone(t *testing.T) {
 	}
 	if containsCommand(uh.runner.names(), "systemctl daemon-reload") {
 		t.Errorf("a correct unit was rewritten:\n  %s", strings.Join(uh.runner.names(), "\n  "))
+	}
+}
+
+// TestUpgradeRefusesAChecksumMismatch: the staged bytes must be the bytes the
+// digest names. A mismatch leaves the installed binary and the service alone.
+func TestUpgradeRefusesAChecksumMismatch(t *testing.T) {
+	uh := newUpgradeHost(t)
+	in := uh.upgrader(func(context.Context) error { return nil })
+	in.SHA256 = digestOf("something else entirely")
+
+	_, err := in.Upgrade(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("Upgrade error = %v, want a checksum mismatch", err)
+	}
+	uh.requireNoSwap(t)
+}
+
+// TestUpgradeRefusesAnUnverifiedBinary: no digest means nothing to check the
+// binary against, so no path installs it.
+func TestUpgradeRefusesAnUnverifiedBinary(t *testing.T) {
+	uh := newUpgradeHost(t)
+	in := uh.upgrader(func(context.Context) error { return nil })
+	in.SHA256 = ""
+
+	_, err := in.Upgrade(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "unverified") {
+		t.Fatalf("Upgrade error = %v, want a refusal to install an unverified binary", err)
+	}
+	uh.requireNoSwap(t)
+}
+
+// TestUpgradeRefusesAReleaseOlderThanTheDatabase is the failure the panel showed
+// on every minor update: the database is at a schema the release does not know.
+// The refusal happens before the swap, not as a rollback after it.
+func TestUpgradeRefusesAReleaseOlderThanTheDatabase(t *testing.T) {
+	uh := newUpgradeHost(t)
+	known, err := store.KnownSchema()
+	if err != nil {
+		t.Fatalf("KnownSchema: %v", err)
+	}
+	in := uh.upgrader(func(context.Context) error { return nil })
+	in.Schema = func(context.Context, string) (int, error) { return known - 1, nil }
+
+	_, err = in.Upgrade(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "older than the installed panel") {
+		t.Fatalf("Upgrade error = %v, want the older-release refusal", err)
+	}
+	if strings.Contains(err.Error(), "did not become healthy") {
+		t.Fatalf("the refusal came from the health check, after the swap: %v", err)
+	}
+	uh.requireNoSwap(t)
+}
+
+// TestUpgradeRefusesAReleaseWithoutSchemaProbe: a release from before
+// `schema-version` cannot be checked, so it is not installed over this database.
+func TestUpgradeRefusesAReleaseWithoutSchemaProbe(t *testing.T) {
+	uh := newUpgradeHost(t)
+	in := uh.upgrader(func(context.Context) error { return nil })
+	in.Schema = func(context.Context, string) (int, error) {
+		return 0, errors.New("unknown command \"schema-version\"")
+	}
+
+	_, err := in.Upgrade(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "does not report its schema version") {
+		t.Fatalf("Upgrade error = %v, want the missing-probe refusal", err)
+	}
+	uh.requireNoSwap(t)
+}
+
+// TestUpgradeAcceptsANewerSchema: a release that knows more migrations than the
+// database has is the normal upgrade, and goes through.
+func TestUpgradeAcceptsANewerSchema(t *testing.T) {
+	uh := newUpgradeHost(t)
+	known, err := store.KnownSchema()
+	if err != nil {
+		t.Fatalf("KnownSchema: %v", err)
+	}
+	in := uh.upgrader(func(context.Context) error { return nil })
+	in.Schema = func(context.Context, string) (int, error) { return known + 1, nil }
+
+	if _, err := in.Upgrade(context.Background()); err != nil {
+		t.Fatalf("Upgrade to a newer schema: %v\noutput:\n%s", err, uh.out.String())
+	}
+	if got := uh.liveContents(); got != uh.content {
+		t.Fatalf("installed binary holds %q, want %q", got, uh.content)
 	}
 }
 

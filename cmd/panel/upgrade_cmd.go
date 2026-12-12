@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -16,19 +17,25 @@ import (
 	"github.com/portbyte-id/server-panel/internal/version"
 )
 
+// sha256Pattern is a lowercase or uppercase hex SHA-256 digest.
+var sha256Pattern = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+
 // upgradePanel implements `pbp upgrade`: download the latest GitHub release
 // (verified against SHA256SUMS), replace the installed binary with it, restart,
 // and roll back if it does not answer.
 //
-// --local keeps the old behaviour of installing the running executable, for a
-// binary the operator copied onto the host by hand. --version <tag> picks a
-// release other than the latest. --status-file is set by the panel, which starts
-// the upgrade as its own unit: the file is where the panel reads progress from,
-// because the restart this upgrade performs ends any request waiting on it.
+// --local installs the running executable, for a binary the operator copied onto
+// the host by hand. It must come with --sha256 <digest> of that binary: every
+// install is checked against a SHA-256, and the local path is no exception.
+// --version <tag> picks a release other than the latest. --status-file is set by
+// the panel, which starts the upgrade as its own unit: the file is where the
+// panel reads progress from, because the restart this upgrade performs ends any
+// request waiting on it.
 func upgradePanel(ctx context.Context, stdout io.Writer, args []string) (retErr error) {
 	local := false
 	tag := "latest"
 	statusPath := ""
+	sum := ""
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--local":
@@ -45,12 +52,24 @@ func upgradePanel(ctx context.Context, stdout io.Writer, args []string) (retErr 
 			}
 			i++
 			statusPath = args[i]
+		case "--sha256":
+			if i+1 >= len(args) {
+				return errors.New("upgrade: --sha256 needs a digest")
+			}
+			i++
+			sum = strings.ToLower(args[i])
 		default:
 			return fmt.Errorf("upgrade: unknown option %q", args[i])
 		}
 	}
 	if local && tag != "latest" {
 		return errors.New("upgrade: --local and --version cannot be combined")
+	}
+	if local && !sha256Pattern.MatchString(sum) {
+		return errors.New("upgrade: --local needs --sha256 <64 hex digits> of the binary to install")
+	}
+	if !local && sum != "" {
+		return errors.New("upgrade: --sha256 applies to --local; a release is checked against its SHA256SUMS")
 	}
 
 	var (
@@ -82,6 +101,7 @@ func upgradePanel(ctx context.Context, stdout io.Writer, args []string) (retErr 
 		Runner: osdep.DefaultRunner(),
 		Out:    out,
 		Report: phase,
+		SHA256: sum,
 	}
 
 	if !local {
@@ -114,6 +134,7 @@ func upgradePanel(ctx context.Context, stdout io.Writer, args []string) (retErr 
 		}
 		defer rel.Cleanup()
 		u.SourcePath = rel.Path
+		u.SHA256 = rel.SHA256
 	}
 	result, err := u.Upgrade(ctx)
 	if err != nil {

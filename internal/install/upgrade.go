@@ -10,13 +10,19 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/portbyte-id/server-panel/internal/settings"
 	"github.com/portbyte-id/server-panel/internal/store"
 )
+
+// schemaProbeTimeout bounds `<bin> schema-version`. The command reads a constant
+// from the binary and never opens the database, so it returns at once.
+const schemaProbeTimeout = 30 * time.Second
 
 const (
 	// healthTimeout is how long a freshly started binary has to answer before
@@ -61,6 +67,17 @@ type Upgrader struct {
 	// (os.Executable), which is the `panel upgrade` case: the operator copied
 	// the new binary somewhere, ran it, and it is replacing what is installed.
 	SourcePath string
+
+	// SHA256 is the expected hex digest of the new binary. Every path that installs
+	// a binary supplies it: the release download checks it against SHA256SUMS, and
+	// `pbp upgrade --local` takes it from the operator. Upgrade hashes the staged
+	// copy and refuses to install it on a mismatch, or when it is empty.
+	SHA256 string
+
+	// Schema reports the schema version the binary at a path carries. Nil means
+	// runSchemaProbe, which runs `<bin> schema-version`. It is a field so tests can
+	// answer without executing a binary.
+	Schema func(ctx context.Context, bin string) (int, error)
 
 	// Health probes the new binary. Nil means probeHealth over HTTPS on the
 	// panel's own bind address and port. It is a field so the rollback test can
@@ -153,10 +170,36 @@ func (u *Upgrader) Upgrade(ctx context.Context) (UpgradeResult, error) {
 	}
 	result.Migrated = pending
 
+	// Without a digest there is nothing to verify the binary against, and an
+	// unverified binary is not installed by any path.
+	if u.SHA256 == "" {
+		return result, errors.New("upgrade: no SHA-256 for the new binary; refusing to install an unverified binary")
+	}
+
 	printf(u.Out, "  staging %s\n", staged)
 	if err := copyFile(source, staged, binaryMode); err != nil {
 		_ = os.Remove(staged)
 		return result, fmt.Errorf("upgrade: stage binary: %w", err)
+	}
+	// Hash the staged file, not the source: the bytes that get installed are the
+	// bytes that were checked.
+	got, err := fileSHA256(staged)
+	if err != nil {
+		_ = os.Remove(staged)
+		return result, fmt.Errorf("upgrade: hash staged binary: %w", err)
+	}
+	if !strings.EqualFold(got, u.SHA256) {
+		_ = os.Remove(staged)
+		return result, fmt.Errorf("upgrade: checksum mismatch for the new binary (expected %s, got %s); the installed binary is unchanged", u.SHA256, got)
+	}
+	printf(u.Out, "  checksum verified\n")
+
+	// Ask the new binary what schema it carries while the old one is still in
+	// place. A release older than the database would otherwise be swapped in and
+	// fail its health check, which is the failure this exists to prevent.
+	if err := u.checkSchema(ctx, staged); err != nil {
+		_ = os.Remove(staged)
+		return result, err
 	}
 
 	// The previous binary is kept beside the new one rather than deleted: that
@@ -201,6 +244,45 @@ func (u *Upgrader) Upgrade(ctx context.Context) (UpgradeResult, error) {
 	_ = os.Remove(previous)
 	u.report("done", "")
 	return result, nil
+}
+
+// checkSchema refuses a binary that cannot open the installed database. It asks
+// the binary for the schema it carries and compares that with the newest
+// migration the database has recorded. A binary older than the database would
+// refuse to start after the swap, so it is refused here, while nothing has changed.
+func (u *Upgrader) checkSchema(ctx context.Context, bin string) error {
+	probe := u.Schema
+	if probe == nil {
+		probe = runSchemaProbe
+	}
+	candidate, err := probe(ctx, bin)
+	if err != nil {
+		return fmt.Errorf("upgrade: the new binary does not report its schema version, so it cannot be checked against the database (releases before `pbp schema-version` cannot replace this panel): %w", err)
+	}
+	applied, err := store.AppliedSchema(u.Layout.DBPath())
+	if err != nil {
+		return fmt.Errorf("upgrade: read the database schema: %w", err)
+	}
+	if candidate < applied {
+		return fmt.Errorf("upgrade: the new binary knows schema up to %d but the database is at %d; that release is older than the installed panel and would refuse to start. Nothing was changed", candidate, applied)
+	}
+	printf(u.Out, "  schema %d can open the database at %d\n", candidate, applied)
+	return nil
+}
+
+// runSchemaProbe runs `<bin> schema-version` and parses the number it prints.
+func runSchemaProbe(ctx context.Context, bin string) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, schemaProbeTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "schema-version").Output()
+	if err != nil {
+		return 0, fmt.Errorf("%s schema-version: %w", bin, err)
+	}
+	v, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil || v < 0 {
+		return 0, fmt.Errorf("%s schema-version printed %q, want a schema number", bin, strings.TrimSpace(string(out)))
+	}
+	return v, nil
 }
 
 // reconcileUnits rewrites the systemd units when their ExecStart no longer

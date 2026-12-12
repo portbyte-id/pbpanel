@@ -41,6 +41,9 @@ type Release struct {
 	// Path is the verified binary, in a temporary directory the caller removes
 	// through Cleanup.
 	Path string
+	// SHA256 is the verified hex digest of Path, as SHA256SUMS records it. The
+	// upgrade checks the staged copy against it again before installing.
+	SHA256 string
 	// Cleanup removes the temporary directory holding Path.
 	Cleanup func()
 }
@@ -252,7 +255,7 @@ func (c *ReleaseClient) Fetch(ctx context.Context) (*Release, error) {
 		cleanup()
 		return nil, err
 	}
-	return &Release{Tag: rel.Tag, Path: path, Cleanup: cleanup}, nil
+	return &Release{Tag: rel.Tag, Path: path, SHA256: got, Cleanup: cleanup}, nil
 }
 
 // download streams an asset to dst and returns its sha256. limit 0 means no cap.

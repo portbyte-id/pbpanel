@@ -158,6 +158,41 @@ func rejectNewerSchema(applied map[int]bool, known []migration) error {
 	return nil
 }
 
+// KnownSchema is the newest schema version this binary carries. A release binary
+// reports it through `pbp schema-version`, which is how an upgrade learns whether
+// the release can open the installed database before it replaces anything.
+func KnownSchema() (int, error) {
+	known, err := loadMigrations(embeddedMigrations())
+	if err != nil {
+		return 0, err
+	}
+	return known[len(known)-1].version, nil
+}
+
+// AppliedSchema is the newest schema version recorded in the database at path,
+// or 0 for a database with no migrations applied. It reads the ledger only.
+func AppliedSchema(path string) (int, error) {
+	db, err := openDB(path)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = db.Close() }()
+
+	ctx := context.Background()
+	if err := createLedger(ctx, db); err != nil {
+		return 0, err
+	}
+	applied, err := appliedVersions(ctx, db)
+	if err != nil {
+		return 0, err
+	}
+	newest := 0
+	for v := range applied {
+		newest = max(newest, v)
+	}
+	return newest, nil
+}
+
 func createLedger(ctx context.Context, db querier) error {
 	const q = `CREATE TABLE IF NOT EXISTS schema_migrations (
 	version    INTEGER PRIMARY KEY,

@@ -33,8 +33,13 @@ overwrites the database or password.
 sudo -E sh install.sh              # fetches the new release and runs `pbp upgrade`
 ```
 
-`pbp upgrade` copies the new binary beside the old, checks migrations, atomically renames, restarts
-the unit, and rolls the binary back if the health check does not pass within 30 s.
+`pbp upgrade` verifies the new binary before it touches the installed one. A release is checked
+against its `SHA256SUMS`; `pbp upgrade --local --sha256 <digest>` checks a hand-copied binary against
+a digest the operator supplies. The verified binary must then answer `pbp schema-version` with a
+schema the database can open: a release older than the installed database is refused before any swap
+(`that release is older than the installed panel`). After that it
+copies the binary beside the old, checks migrations, atomically renames, restarts the unit, and rolls
+the binary back if the health check does not pass within 30 s.
 
 ### Release
 

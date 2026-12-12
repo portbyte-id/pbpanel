@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/portbyte-id/server-panel/internal/store"
 	"github.com/portbyte-id/server-panel/internal/version"
 )
 
@@ -36,6 +37,20 @@ func commandSet(stdout io.Writer) []*command {
 			maxArgs: 4,
 			run: func(ctx context.Context, args []string) error {
 				return upgradePanel(ctx, stdout, args)
+			},
+		},
+		{
+			// An upgrade asks the candidate binary this before it replaces anything.
+			name:    "schema-version",
+			summary: "print the newest database schema version this binary knows",
+			usage:   "pbp schema-version",
+			run: func(_ context.Context, _ []string) error {
+				v, err := store.KnownSchema()
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintln(stdout, v)
+				return err
 			},
 		},
 		{
