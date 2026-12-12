@@ -272,9 +272,18 @@ func (s *Service) runJob(ctx context.Context, job Job, runID int64) finish {
 			return 0, nil
 		}
 	} else {
-		acct, err := s.lookup(job.User)
+		user := job.User
+		if job.Site != "" {
+			// The account follows the site at the moment of the run.
+			u, err := s.siteUser(ctx, job.Site)
+			if err != nil {
+				return fail("%v", err)
+			}
+			user = u
+		}
+		acct, err := s.lookup(user)
 		if err != nil {
-			return fail("user %q: %v", job.User, err)
+			return fail("user %q: %v", user, err)
 		}
 		cmd, err := s.command(job, acct)
 		if err != nil {

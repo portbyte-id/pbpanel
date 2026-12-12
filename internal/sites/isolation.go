@@ -43,6 +43,51 @@ type IsolationOptions struct {
 	// Probe answers the HTTP status of a site's "/" over loopback. A status that
 	// changes across the isolation is a failed health check.
 	Probe func(ctx context.Context, domain string) (int, error)
+	// AccountChanged is called after a site's account changed (isolated, or back
+	// to www), so the cron jobs and apps attached to it can follow. It runs with
+	// the manager lock released. Nil does nothing.
+	AccountChanged func(ctx context.Context, domain string) error
+}
+
+// AccountOf names the account a site's processes run as: the site user once its
+// isolation is complete, www otherwise. Cron jobs and apps attached to a site use
+// it. It takes the database, not a Manager, so the scheduler does not depend on
+// the site manager. A domain that is not a site is an error.
+func AccountOf(ctx context.Context, db *sql.DB, domain string) (string, error) {
+	var name, state sql.NullString
+	err := db.QueryRowContext(ctx,
+		`SELECT u.name, u.state FROM sites s LEFT JOIN site_users u ON u.domain = s.domain WHERE s.domain = ?`, domain,
+	).Scan(&name, &state)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("no such site")
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the site: %w", err)
+	}
+	if state.String == isoIsolated && name.Valid {
+		return name.String, nil
+	}
+	return nginx.WWWUser, nil
+}
+
+// SetAccountChanged sets the hook AccountChanged calls. The panel sets it once the
+// apps manager exists, which is built after the site manager. It is set before
+// the daemon serves requests, so no lock guards it.
+func (m *Manager) SetAccountChanged(fn func(ctx context.Context, domain string) error) {
+	if m.iso != nil {
+		m.iso.AccountChanged = fn
+	}
+}
+
+// accountChanged tells the attached jobs that a site's account moved.
+func (m *Manager) accountChanged(ctx context.Context, domain string) error {
+	if m.iso == nil || m.iso.AccountChanged == nil {
+		return nil
+	}
+	if err := m.iso.AccountChanged(ctx, domain); err != nil {
+		return fmt.Errorf("the site %s changed account, but its attached jobs were not updated: %w", domain, err)
+	}
+	return nil
 }
 
 // IsolationState is what the API shows for one site.
@@ -178,7 +223,18 @@ func (m *Manager) Isolate(ctx context.Context, domain string, say func(string)) 
 		return err
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	err := m.isolateLocked(ctx, domain, say)
+	m.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return m.accountChanged(ctx, domain)
+}
+
+// isolateLocked is Isolate's body. The caller holds m.mu: Create calls it while it
+// holds the lock too, so a site created with isolate_new cannot race an isolate
+// or a removal of the same site.
+func (m *Manager) isolateLocked(ctx context.Context, domain string, say func(string)) error {
 	s, ver, err := m.phpSiteOf(ctx, domain)
 	if err != nil {
 		return err
@@ -449,7 +505,15 @@ func (m *Manager) RemoveIsolation(ctx context.Context, domain string, say func(s
 		return err
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	err := m.removeLocked(ctx, domain, say)
+	m.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return m.accountChanged(ctx, domain)
+}
+
+func (m *Manager) removeLocked(ctx context.Context, domain string, say func(string)) error {
 	s, _, err := m.phpSiteOf(ctx, domain)
 	if err != nil {
 		return err

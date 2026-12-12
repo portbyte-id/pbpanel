@@ -165,6 +165,15 @@ func serve(ctx context.Context, _ []string) error {
 
 	files := newFileManager(ctx, st, reg, layout, logger, nginxStack)
 	appsSvc, runtimesSvc := newApps(st, ed, layout, logger)
+	// An isolated site's account changes under the apps attached to it: their
+	// program files are rewritten and supervisord restarts them.
+	if nginxStack != nil && nginxStack.Sites != nil {
+		if rs, ok := appsSvc.(interface {
+			ResyncSite(ctx context.Context, site string) error
+		}); ok {
+			nginxStack.Sites.SetAccountChanged(rs.ResyncSite)
+		}
+	}
 
 	// A nil *sites.Manager inside the interface would not compare equal to nil.
 	var siteList siteLister

@@ -84,6 +84,7 @@ type cronJobInput struct {
 	Schedule       string       `json:"schedule"`
 	Kind           cron.Kind    `json:"kind"`
 	User           string       `json:"user"`
+	Site           string       `json:"site"`
 	Argv           []string     `json:"argv"`
 	ScriptPath     string       `json:"script_path"`
 	ScriptBody     string       `json:"script_body"`
@@ -96,7 +97,7 @@ type cronJobInput struct {
 
 func (in cronJobInput) spec() cron.JobSpec {
 	return cron.JobSpec{
-		Name: in.Name, Schedule: in.Schedule, Kind: in.Kind, User: in.User, Argv: in.Argv,
+		Name: in.Name, Schedule: in.Schedule, Kind: in.Kind, User: in.User, Site: in.Site, Argv: in.Argv,
 		ScriptPath: in.ScriptPath, ScriptBody: in.ScriptBody, Workdir: in.Workdir,
 		TimeoutSeconds: in.TimeoutSeconds, Overlap: in.Overlap, Retention: in.Retention, Enabled: in.Enabled,
 	}
