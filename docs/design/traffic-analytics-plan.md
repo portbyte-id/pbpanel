@@ -159,6 +159,45 @@ browser; target < 2%), backfill speed for 1 GB of gzipped logs.
 6. Day close deletes the salt row.
 7. CSV export matches the API numbers.
 
+## 6a. Build record (as built)
+
+Status: steps 0–7 built on branch `claude/feat-traffic-analytics-1b9a6a`. Gate: `go build`, `go vet`,
+`go test` on `internal/analytics/...`, `wafmon`, `metrics`, `settings`, `httpapi`, `cmd/panel` green in WSL;
+golangci-lint v2.15.0 `--max-same-issues=0` 0 issues; SPA `tsc` + `vite build` + vitest 611/611 in WSL.
+Not run on a host (see Unproven).
+
+**Deviations from the decisions above (taken, not ratified):**
+
+- **D3 visitors over several days: sum of daily estimates, not an HLL union.** The daily salt makes a
+  visitor's id differ on each day, so a union would count returning visitors once per day anyway, and
+  the sketch would hide that. Multi-day "visitors" is therefore the sum of day estimates. The page says
+  so. A true unique count over a range needs a non-salted or weekly-salted id, which D3 forbids.
+- **D5 top-N: eviction, not space-saving.** When a dimension passes `analytics.top_values` (default 1000)
+  the least-viewed value is folded into `(other)`. Its views stay correct; its visitors are not kept.
+- **D10 time zone: process `time.Local`.** No configured dashboard time zone exists in the settings
+  registry; the plan's wording could not be followed. Changing the zone affects new days only.
+- **D11 restart watermark:** the watermark is the newest counted second. Lines with the same second
+  as the watermark can be counted twice after a restart (at most one second of lines).
+- **D4 page sketches:** visitor sketches for `page` only for the first 100 pages of each day
+  (`pagePrecision`), to bound memory. Pages past 100 show views only.
+- **X2 seam:** built as `Collector.Observe(func(Request))` in `internal/wafmon/observe.go`, one
+  goroutine and one buffered channel (4096) per subscriber, non-blocking emit, drop counter
+  `ObserverDropped()`. `collector.go` only changed `ingest` to call `emit` after releasing the lock.
+- **Backfill salt:** each historic day gets its own random salt, generated and discarded; historic
+  days are written with `INSERT OR IGNORE`, so a second run adds nothing.
+
+**Step 0 measurements (what was possible here):**
+
+- HLL error (tests): 200 000 distinct at p14 within 2%; p10 within 10%; small-range linear counting.
+- UA parser coverage: the in-repo corpus (`internal/analytics/ua/testdata/corpus.txt`, ~38 real
+  strings) has under 2% unknown browsers among human lines. This is a corpus, not a production log.
+- Rows and DB growth, aggregator CPU per 10 000 lines, backfill speed for 1 GB of gzipped logs:
+  **not measured** — no 30-day log set was available. Unproven.
+
+**Unproven:** host behaviour (smoke `scripts/smoke/21-analytics.sh` is written but was not run; the
+sandbox was not contacted), GeoIP answers for the fixture, EL9, day-close salt deletion across a real
+midnight, real-log CPU and disk numbers, and the browser UI (not viewed).
+
 ## 7. Risks
 
 - **R1 CDN / reverse proxy in front.** Every visitor looks like a few addresses in one country;
