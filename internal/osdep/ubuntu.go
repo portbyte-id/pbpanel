@@ -105,11 +105,17 @@ func (u *Ubuntu) PurgePackages(ctx context.Context, pkgs []string) error {
 // a different uid or gid is an error rather than a silent change: those numbers
 // already own files, and moving them is the operator's decision, not an install step.
 func (u *Ubuntu) EnsureUser(ctx context.Context, name string, uid, gid int) error {
+	return u.ensureAccount(ctx, "EnsureUser", name, uid, gid, "/www")
+}
+
+// ensureAccount is EnsureUser with the home directory given: the panel's own
+// service account keeps /www as its home, a site's user has none.
+func (u *Ubuntu) ensureAccount(ctx context.Context, op, name string, uid, gid int, home string) error {
 	if name == "" || strings.ContainsAny(name, ":\n/") {
-		return fmt.Errorf("osdep: EnsureUser: invalid user name %q", name)
+		return fmt.Errorf("osdep: %s: invalid user name %q", op, name)
 	}
 	if uid <= 0 || gid <= 0 {
-		return fmt.Errorf("osdep: EnsureUser(%q): uid %d and gid %d must both be positive", name, uid, gid)
+		return fmt.Errorf("osdep: %s(%q): uid %d and gid %d must both be positive", op, name, uid, gid)
 	}
 
 	users, err := readPasswd(u.passwdPath)
@@ -149,7 +155,7 @@ func (u *Ubuntu) EnsureUser(ctx context.Context, name string, uid, gid int) erro
 		"--uid", strconv.Itoa(uid),
 		"--gid", strconv.Itoa(gid),
 		"--no-create-home",
-		"--home-dir", "/www",
+		"--home-dir", home,
 		"--shell", "/usr/sbin/nologin",
 		name,
 	)

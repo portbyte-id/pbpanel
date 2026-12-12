@@ -22,6 +22,7 @@ import (
 	"github.com/portbyte-id/server-panel/internal/install"
 	"github.com/portbyte-id/server-panel/internal/jobs"
 	"github.com/portbyte-id/server-panel/internal/nginx"
+	"github.com/portbyte-id/server-panel/internal/osdep"
 	"github.com/portbyte-id/server-panel/internal/php"
 	"github.com/portbyte-id/server-panel/internal/settings"
 	"github.com/portbyte-id/server-panel/internal/sites"
@@ -323,6 +324,13 @@ func newNginxStack(st *store.Store, reg *settings.Registry, layout install.Layou
 	mgr, err := sites.New(sites.Options{
 		Store: st, Applier: ed, Service: live, Paths: paths, PHP: phpMgr, TLS: tlsState,
 		WAF: wafEngine, Appsec: appsecSvc,
+		// Per-site users (site-isolation plan D1): the journals live beside the
+		// panel's own state, and the health check asks nginx on loopback.
+		Isolation: &sites.IsolationOptions{
+			Accounts:   osdep.NewUbuntu(osdep.DefaultRunner()),
+			JournalDir: filepath.Join(layout.PanelDir(), "isolation"),
+			Probe:      sites.LoopbackProbe("127.0.0.1:80"),
+		},
 		Settings: func(ctx context.Context) ([]confedit.File, error) {
 			s, err := global.Settings(ctx)
 			if err != nil {

@@ -160,7 +160,30 @@ type Pool struct {
 	Version  string
 	Root     string
 	Settings PoolSettings
+	// Isolation makes the pool run as its site's own user, with its own temp,
+	// session and upload directories. The zero value is the shared pool every
+	// site had before isolation: it runs as www and renders exactly as it did.
+	Isolation Isolation
 }
+
+// Isolation is what a pool needs to run as its site's own user (docs/design/
+// site-isolation-plan.md, D4 and D5).
+type Isolation struct {
+	// User is the site's system user. Empty means the pool is not isolated.
+	User string
+	// DataDir is the site's data directory, outside its web root. Its tmp,
+	// sessions and uploads subdirectories are where PHP writes its own files.
+	DataDir string
+	// Hardened adds the disable_functions preset: the functions that run a
+	// command. Off by default, because many apps need some of them.
+	Hardened bool
+}
+
+// HardenedDisabledFunctions is the disable_functions preset of a hardened site.
+const HardenedDisabledFunctions = "exec,passthru,shell_exec,system,proc_open,popen,pcntl_exec"
+
+// Isolated reports whether the pool runs as its own user.
+func (i Isolation) Isolated() bool { return i.User != "" }
 
 // idlePool is the pool php-fpm.conf itself defines. FPM refuses to run with no
 // pool at all, and the master must stay up after its last site is removed
@@ -201,11 +224,11 @@ date.timezone = {{.DateTimezone}}
 
 const poolTemplate = `; Managed by PB panel for {{.Domain}} (PHP pool). Rewritten on every save.
 [{{.Name}}]
-user = {{.User}}
-group = {{.User}}
+user = {{.RunAs}}
+group = {{.RunAs}}
 listen = {{.Socket}}
-listen.owner = {{.User}}
-listen.group = {{.User}}
+listen.owner = {{.RunAs}}
+listen.group = {{.ListenGroup}}
 listen.mode = 0660
 chdir = {{.Root}}
 
@@ -224,6 +247,18 @@ pm.max_requests = {{.S.MaxRequests}}
 catch_workers_output = yes
 php_admin_flag[log_errors] = on
 php_admin_value[error_log] = {{.ErrorLog}}
+{{- if .Iso.Isolated}}
+; Isolated: PHP sees its web root and its own data directory only, and keeps
+; its temp files, sessions and uploads there, not in a place another site uses.
+php_admin_value[open_basedir] = {{.OpenBasedir}}
+php_admin_value[sys_temp_dir] = {{.Tmp}}
+php_admin_value[upload_tmp_dir] = {{.Uploads}}
+php_admin_value[session.save_path] = {{.Sessions}}
+env[TMPDIR] = {{.Tmp}}
+{{- if .Iso.Hardened}}
+php_admin_value[disable_functions] = {{.Disabled}}
+{{- end}}
+{{- end}}
 `
 
 var tmpl = template.Must(template.New("php").Option("missingkey=error").Parse(""))
@@ -285,11 +320,56 @@ func (p Paths) RenderPool(pool Pool) ([]byte, error) {
 	if !p.ServesRoot(pool.Root) || path.Clean(pool.Root) != pool.Root {
 		return nil, fmt.Errorf("php: web root %q is outside %s and the allowed web roots, where FPM cannot be given it", pool.Root, p.SitesRoot())
 	}
-	return execute("pool", struct {
-		Name, Domain, User, Socket, Root, ErrorLog string
-		S                                          PoolSettings
-	}{
-		pool.Name, pool.Domain, WWWUser, p.Socket(pool.Version, pool.Name), pool.Root,
-		p.ErrorLog(pool.Domain), pool.Settings,
-	})
+	iso := pool.Isolation
+	view := poolView{
+		Name: pool.Name, Domain: pool.Domain, Socket: p.Socket(pool.Version, pool.Name), Root: pool.Root,
+		ErrorLog: p.ErrorLog(pool.Domain), S: pool.Settings,
+		RunAs: WWWUser, ListenGroup: WWWUser, Iso: iso,
+	}
+	if iso.Isolated() {
+		if err := p.checkIsolation(iso); err != nil {
+			return nil, err
+		}
+		view.RunAs = iso.User
+		view.OpenBasedir = strings.Join([]string{pool.Root, iso.DataDir + "/tmp", iso.DataDir + "/sessions", iso.DataDir + "/uploads"}, ":")
+		view.Tmp = iso.DataDir + "/tmp"
+		view.Uploads = iso.DataDir + "/uploads"
+		view.Sessions = iso.DataDir + "/sessions"
+		view.Disabled = HardenedDisabledFunctions
+	}
+	return execute("pool", view)
 }
+
+// poolView is the data the pool template is rendered from.
+type poolView struct {
+	Name, Domain, Socket, Root, ErrorLog string
+	RunAs, ListenGroup                   string
+	S                                    PoolSettings
+	Iso                                  Isolation
+	OpenBasedir, Tmp, Uploads, Sessions  string
+	Disabled                             string
+}
+
+// checkIsolation refuses an isolated pool whose user or data directory could not
+// be written into a pool file safely, or that sits outside the site data root.
+func (p Paths) checkIsolation(iso Isolation) error {
+	if !isolatedUserRe.MatchString(iso.User) {
+		return fmt.Errorf("php: %q is not a site user name", iso.User)
+	}
+	if iso.DataDir == "" || path.Clean(iso.DataDir) != iso.DataDir || !strings.HasPrefix(iso.DataDir, p.SiteDataRoot()+"/") {
+		return fmt.Errorf("php: data directory %q is not under %s", iso.DataDir, p.SiteDataRoot())
+	}
+	if strings.ContainsAny(iso.DataDir, " \t\r\n;\"'\\#[]=$:\x00") {
+		return fmt.Errorf("php: data directory %q cannot be written into a pool file", iso.DataDir)
+	}
+	return nil
+}
+
+var isolatedUserRe = regexp.MustCompile(`^s_[a-z0-9_]{1,30}$`)
+
+// SiteDataRoot is the directory holding each isolated site's data directory. It
+// is outside every web root, and the unit lists it as writable.
+func (p Paths) SiteDataRoot() string { return path.Join(p.Root, "services", "site-data") }
+
+// SiteDataDir is one site's data directory: tmp, sessions and uploads live under it.
+func (p Paths) SiteDataDir(domain string) string { return path.Join(p.SiteDataRoot(), domain) }

@@ -163,7 +163,7 @@ func serve(ctx context.Context, _ []string) error {
 		}
 	}
 
-	files := newFileManager(ctx, st, reg, layout, logger)
+	files := newFileManager(ctx, st, reg, layout, logger, nginxStack)
 	appsSvc, runtimesSvc := newApps(st, ed, layout, logger)
 
 	// A nil *sites.Manager inside the interface would not compare equal to nil.

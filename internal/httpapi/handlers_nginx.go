@@ -103,6 +103,7 @@ func (s *server) nginxRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/services/nginx", h(s.handleNginxService))
 
 	s.phpRoutes(mux, h)
+	s.isolationRoutes(mux, h)
 	s.nginxImageRoutes(mux, h)
 }
 

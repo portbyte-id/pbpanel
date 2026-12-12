@@ -28,6 +28,9 @@ type Options struct {
 	// Limits is read on every operation. Nil means DefaultLimits.
 	Limits func(context.Context) Limits
 	Now    func() time.Time
+	// Owner gives created, moved and uploaded paths inside an isolated site's
+	// root that site's owner. Nil changes no owner.
+	Owner OwnerFunc
 }
 
 // Service is the file manager: the descriptor-based FS plus the state that
@@ -59,6 +62,9 @@ func New(o Options) (*Service, error) {
 		trashDir:  path.Join(panel, "trash"),
 		uploadDir: path.Join(panel, "uploads"),
 		limits:    o.Limits, now: o.Now,
+	}
+	if o.Owner != nil {
+		s.SetOwner(o.Owner)
 	}
 	// The trash and uploads trees are reachable only through the Trash and
 	// Upload APIs: a rename in there would orphan an index row.

@@ -206,11 +206,15 @@ type Options struct {
 	// change on a host that predates the firewall uses it to bring them current,
 	// because they carry the include lines that read the firewall's files.
 	Settings func(ctx context.Context) ([]confedit.File, error)
+	// Isolation is the per-site user hooks. Nil leaves isolation unavailable.
+	Isolation *IsolationOptions
 }
 
 // Manager owns the sites model. It is safe for concurrent use; changes run one
 // at a time.
 type Manager struct {
+	// iso is Options.Isolation.
+	iso *IsolationOptions
 	st  *store.Store
 	ap  nginx.Applier
 	svc confedit.Service
@@ -233,7 +237,7 @@ func New(o Options) (*Manager, error) {
 	if o.Store == nil || o.Applier == nil || o.Service == nil {
 		return nil, errors.New("sites: store, applier and service are required")
 	}
-	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings}
+	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings, iso: o.Isolation}
 	if m.fs == nil {
 		m.fs = OSFS{}
 	}
@@ -640,6 +644,15 @@ func (m *Manager) Delete(ctx context.Context, domain string) (DeleteResult, erro
 	s, err := m.get(ctx, m.st.DB(), domain)
 	if err != nil {
 		return DeleteResult{}, err
+	}
+	// An isolated site gives its files back to www and loses its user before the
+	// site goes: a UID that still owns files could be handed to the next site.
+	if r, ok, err := m.isoRowOf(ctx, s.Domain); err != nil {
+		return DeleteResult{}, err
+	} else if ok {
+		if err := m.dismantle(ctx, s, r.state, nil, func(string) {}); err != nil {
+			return DeleteResult{}, fmt.Errorf("sites: remove the isolation of %s before deleting it: %w", s.Domain, err)
+		}
 	}
 	files := []confedit.File{{Path: m.p.SiteFile(s.Domain), Delete: true}}
 	for _, name := range []string{nginx.IncludeListen, nginx.IncludeNames, nginx.IncludeACME, nginx.IncludeProxy, nginx.IncludePHP} {

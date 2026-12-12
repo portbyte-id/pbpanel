@@ -14,8 +14,9 @@ type passwdEntry struct {
 }
 
 type groupEntry struct {
-	name string
-	gid  int
+	members []string
+	name    string
+	gid     int
 }
 
 // readPasswd parses /etc/passwd. Reading the file rather than calling getent keeps
@@ -68,7 +69,11 @@ func readGroups(path string) ([]groupEntry, error) {
 		if err != nil {
 			return nil, fmt.Errorf("osdep: %s:%d: gid %q is not a number", path, i+1, fields[2])
 		}
-		groups = append(groups, groupEntry{name: fields[0], gid: gid})
+		var members []string
+		if len(fields) > 3 && fields[3] != "" {
+			members = strings.Split(fields[3], ",")
+		}
+		groups = append(groups, groupEntry{name: fields[0], gid: gid, members: members})
 	}
 	return groups, nil
 }

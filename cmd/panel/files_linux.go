@@ -16,10 +16,11 @@ import (
 // newFileManager builds the file manager over the panel tree. Its limits are
 // read from the settings registry on every operation, so a change on the
 // Settings page applies at once. A failure leaves the /api/fm routes at 503.
-func newFileManager(ctx context.Context, st *store.Store, reg *settings.Registry, layout install.Layout, logger *slog.Logger) httpapi.FileManager {
+func newFileManager(ctx context.Context, st *store.Store, reg *settings.Registry, layout install.Layout, logger *slog.Logger, stack *nginxStack) httpapi.FileManager {
 	svc, err := fm.New(fm.Options{
 		Store:    st,
 		PanelDir: layout.PanelDir(),
+		Owner:    siteOwner(stack),
 		Limits: func(c context.Context) fm.Limits {
 			d := fm.DefaultLimits()
 			get := func(key string, into *int64) {
@@ -49,4 +50,16 @@ func newFileManager(ctx context.Context, st *store.Store, reg *settings.Registry
 	}
 	go svc.RunPurgeLoop(ctx, func(err error) { logger.Warn("file manager housekeeping", "error", err) })
 	return svc
+}
+
+// siteOwner is the file manager's owner hook: a path inside an isolated site's
+// web root belongs to that site's user (site-isolation plan D8). Without the
+// nginx stack there are no sites to ask, so the hook is nil.
+func siteOwner(stack *nginxStack) fm.OwnerFunc {
+	if stack == nil || stack.Sites == nil {
+		return nil
+	}
+	return func(real string) (int, int, bool, error) {
+		return stack.Sites.OwnerOf(context.Background(), real)
+	}
 }

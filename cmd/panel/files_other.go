@@ -14,6 +14,6 @@ import (
 
 // newFileManager: the file manager needs Linux descriptors and /proc, so on any
 // other host the /api/fm routes answer 503.
-func newFileManager(context.Context, *store.Store, *settings.Registry, install.Layout, *slog.Logger) httpapi.FileManager {
+func newFileManager(context.Context, *store.Store, *settings.Registry, install.Layout, *slog.Logger, *nginxStack) httpapi.FileManager {
 	return nil
 }
