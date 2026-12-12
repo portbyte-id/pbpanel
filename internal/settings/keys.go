@@ -205,6 +205,11 @@ func validatePHPVersions(value string) error {
 // is why the registry's subscribers apply it (see cmd/panel).
 const KeySitesWebRoots = "sites.web_roots"
 
+// KeySitesIsolateNew gives every new PHP site its own user (site-isolation plan
+// D12). It is read on every create, so a change applies to the next site. Off
+// until the isolation host gate has passed on a release.
+const KeySitesIsolateNew = "sites.isolate_new"
+
 // webRootsInstallRoot is the install root the allowlist is checked against,
 // written out because install imports settings. install.DefaultRoot is the same
 // value; the apply path checks again against the installed root.
@@ -316,6 +321,15 @@ func coreKeys() []key {
 				Group:       groupSites,
 			},
 			check: validateWebRoots,
+		},
+		{
+			meta: Meta{
+				Name:        KeySitesIsolateNew,
+				Type:        TypeBool,
+				Default:     "false",
+				Description: "Give each new PHP site its own system user, so its PHP cannot read or change another site's files. Existing sites are not changed; isolate them from their Isolation section. A site whose isolation fails is still created, and the failure is reported as a warning.",
+				Group:       groupSites,
+			},
 		},
 		{
 			meta: Meta{

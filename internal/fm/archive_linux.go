@@ -756,5 +756,6 @@ func (s *Service) Extract(ctx context.Context, archive, dest string, overwrite b
 			progress.say("extracted %d entries, %d bytes", run.entries, run.bytes)
 		}
 	}
-	return nil
+	// What was extracted belongs to the site the destination lies in.
+	return s.adopt(cdest)
 }

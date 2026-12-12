@@ -98,8 +98,12 @@ type Job struct {
 	Schedule string `json:"schedule"`
 	Kind     Kind   `json:"kind"`
 	// Builtin names the registered function a built-in job runs; empty otherwise.
-	Builtin    string   `json:"builtin,omitempty"`
-	User       string   `json:"user"`
+	Builtin string `json:"builtin,omitempty"`
+	User    string `json:"user"`
+	// Site is the site the job belongs to, or empty. An attached job runs as the
+	// site's account: the site user while the site is isolated, www otherwise.
+	// User then mirrors that account and cannot be set by hand.
+	Site       string   `json:"site"`
 	Argv       []string `json:"argv,omitempty"`
 	ScriptPath string   `json:"script_path,omitempty"`
 	ScriptBody string   `json:"script_body,omitempty"`
@@ -130,6 +134,7 @@ type JobSpec struct {
 	Schedule       string
 	Kind           Kind
 	User           string
+	Site           string // empty means unattached; User is then the account it runs as
 	Argv           []string
 	ScriptPath     string
 	ScriptBody     string

@@ -245,6 +245,10 @@ func (s *Service) UploadComplete(ctx context.Context, id, wholeSum string) (stri
 	if err := s.placePart(ctx, part, dp, mode, uid, gid, u.Overwrite); err != nil {
 		return "", err
 	}
+	// An upload into an isolated site belongs to that site, not to the panel.
+	if err := s.adopt(path.Join(dp.dir, dp.base)); err != nil {
+		return "", err
+	}
 	_, _ = s.st.DB().ExecContext(context.WithoutCancel(ctx), `DELETE FROM fm_uploads WHERE id = ?`, id)
 	s.locks.Delete(id)
 	return dp.full(), nil

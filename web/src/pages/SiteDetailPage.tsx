@@ -10,6 +10,7 @@ import { SiteAnalytics } from "@/components/SiteAnalytics"
 import { SiteMetrics } from "@/components/SiteMetrics"
 import { SitePHP } from "@/components/SitePHP"
 import { SiteTLS } from "@/components/SiteTLS"
+import { SiteIsolation } from "@/components/SiteIsolation"
 import { SiteWAF, type WafPrefill } from "@/components/SiteWAF"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -45,6 +46,7 @@ export type SiteSection =
   | "config"
   | "ssl"
   | "waf"
+  | "isolation"
   | "php"
   | "rewrite"
   | "metrics"
@@ -58,6 +60,7 @@ const SECTION_IDS: readonly string[] = [
   "config",
   "ssl",
   "waf",
+  "isolation",
   "php",
   "rewrite",
   "metrics",
@@ -120,6 +123,7 @@ export function siteSectionList(php: boolean): { id: SiteSection; label: string 
     { id: "config", label: "Config" },
     { id: "ssl", label: "SSL" },
     { id: "waf", label: "Firewall" },
+    ...(php ? [{ id: "isolation" as const, label: "Isolation" }] : []),
     ...(php ? [{ id: "php" as const, label: "PHP version" }] : []),
     ...(php ? [{ id: "rewrite" as const, label: "URL rewrite" }] : []),
     { id: "metrics", label: "Metrics" },
@@ -135,6 +139,7 @@ const SECTION_ICONS: Record<SiteSection, IconName> = {
   config: "code",
   ssl: "lock",
   waf: "shield",
+  isolation: "user",
   php: "cpu",
   rewrite: "sliders",
   metrics: "chart-capsule",
@@ -162,6 +167,7 @@ function SiteSectionContent({
       {section === "config" && <SiteConfig detail={detail} />}
       {section === "ssl" && <SiteTLS detail={detail} />}
       {section === "waf" && <SiteWAF domain={detail.domain} prefill={wafPrefill} />}
+      {section === "isolation" && detail.php_version && <SiteIsolation domain={detail.domain} />}
       {section === "php" && detail.php_version && <SitePHP detail={detail} />}
       {section === "rewrite" && detail.php_version && <SiteRewriteSection detail={detail} />}
       {section === "metrics" && <SiteMetrics domain={detail.domain} />}

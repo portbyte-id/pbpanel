@@ -130,6 +130,7 @@ func newM7(st *store.Store, reg *settings.Registry, layout install.Layout, appsS
 	if svc, err := cron.New(cron.Options{
 		Store:         st,
 		AllowShell:    allowShell,
+		SiteAccount:   func(ctx context.Context, site string) (string, error) { return sites.AccountOf(ctx, st.DB(), site) },
 		LogRoot:       cronLogs,
 		ScriptDir:     filepath.Join(layout.DataDir(), "cron"),
 		Builtins:      builtins,

@@ -25,6 +25,11 @@ type Options struct {
 	Executor Executor
 	// LookupUser resolves the account a job runs as; nil means LookupOSUser.
 	LookupUser func(name string) (Account, error)
+	// SiteAccount names the account a job attached to a site runs as: the site
+	// user while the site is isolated, www otherwise. It is read on every create,
+	// update and run, so an isolation change takes effect without an edit. Nil
+	// refuses site attachments.
+	SiteAccount func(ctx context.Context, site string) (string, error)
 	// AllowShell reports whether shell jobs are permitted. It is read on every
 	// create, update and run, so a setting change takes effect without a restart.
 	// Nil refuses shell jobs.
@@ -57,6 +62,7 @@ type Service struct {
 	clock         Clock
 	exec          Executor
 	lookup        func(string) (Account, error)
+	siteAccount   func(ctx context.Context, site string) (string, error)
 	allowShell    func() bool
 	logRoot       string
 	scriptDir     string
@@ -88,7 +94,7 @@ func New(o Options) (*Service, error) {
 	}
 	s := &Service{
 		db: o.Store.DB(), clock: o.Clock, exec: o.Executor, lookup: o.LookupUser, onRunFinished: o.OnRunFinished,
-		allowShell: o.AllowShell, logRoot: o.LogRoot, scriptDir: o.ScriptDir,
+		siteAccount: o.SiteAccount, allowShell: o.AllowShell, logRoot: o.LogRoot, scriptDir: o.ScriptDir,
 		defRetain: o.DefaultRetention, loc: o.Location, tailBytes: o.OutputTailBytes,
 		maxLog: o.MaxLogBytes, states: make(map[int64]*jobState),
 		builtins: make(map[string]BuiltinFunc, len(o.Builtins)),
@@ -135,7 +141,7 @@ func (s *Service) Wait() { s.wg.Wait() }
 
 func (s *Service) stamp() string { return s.clock.Now().UTC().Format(time.RFC3339Nano) }
 
-const selectJob = `SELECT id, name, schedule, kind, run_user, argv, script_path, script_body, workdir,
+const selectJob = `SELECT id, name, schedule, kind, run_user, site, argv, script_path, script_body, workdir,
 	timeout_seconds, overlap, retention, enabled, created_at, updated_at, builtin FROM cron_jobs`
 
 type scanner interface{ Scan(dest ...any) error }
@@ -147,7 +153,7 @@ func scanJob(r scanner) (Job, error) {
 		enabled          int
 		created, updated string
 	)
-	if err := r.Scan(&j.ID, &j.Name, &j.Schedule, &j.Kind, &j.User, &argv, &j.ScriptPath, &j.ScriptBody,
+	if err := r.Scan(&j.ID, &j.Name, &j.Schedule, &j.Kind, &j.User, &j.Site, &argv, &j.ScriptPath, &j.ScriptBody,
 		&j.Workdir, &j.TimeoutSeconds, &j.Overlap, &j.Retention, &enabled, &created, &updated, &j.Builtin); err != nil {
 		return Job{}, err
 	}
@@ -168,9 +174,29 @@ func scanJob(r scanner) (Job, error) {
 	return j, nil
 }
 
-// prepare validates a spec and everything about it that needs the host: the shell
-// allowlist and the account.
-func (s *Service) prepare(spec JobSpec) (JobSpec, error) {
+// siteUser is the account a job attached to site runs as now.
+func (s *Service) siteUser(ctx context.Context, site string) (string, error) {
+	if s.siteAccount == nil {
+		return "", invalid("site attachment is not available on this host")
+	}
+	name, err := s.siteAccount(ctx, site)
+	if err != nil {
+		return "", invalid("site %q: %v", site, err)
+	}
+	return name, nil
+}
+
+// prepare validates a spec and everything about it that needs the host: the site,
+// the shell allowlist and the account. An attached job takes its account from its
+// site, so the spec's user is replaced.
+func (s *Service) prepare(ctx context.Context, spec JobSpec) (JobSpec, error) {
+	if spec.Site != "" {
+		user, err := s.siteUser(ctx, spec.Site)
+		if err != nil {
+			return spec, err
+		}
+		spec.User = user
+	}
 	spec, err := normalize(spec, s.defRetain)
 	if err != nil {
 		return spec, err
@@ -186,7 +212,7 @@ func (s *Service) prepare(spec JobSpec) (JobSpec, error) {
 
 // Create validates and stores a new job.
 func (s *Service) Create(ctx context.Context, spec JobSpec) (Job, error) {
-	spec, err := s.prepare(spec)
+	spec, err := s.prepare(ctx, spec)
 	if err != nil {
 		return Job{}, err
 	}
@@ -204,9 +230,9 @@ func (s *Service) Create(ctx context.Context, spec JobSpec) (Job, error) {
 			return ErrDuplicate
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO cron_jobs
-			(name, schedule, kind, run_user, argv, script_path, script_body, workdir, timeout_seconds, overlap, retention, enabled, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			spec.Name, spec.Schedule, spec.Kind, spec.User, string(argv), spec.ScriptPath, spec.ScriptBody, spec.Workdir,
+			(name, schedule, kind, run_user, site, argv, script_path, script_body, workdir, timeout_seconds, overlap, retention, enabled, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			spec.Name, spec.Schedule, spec.Kind, spec.User, spec.Site, string(argv), spec.ScriptPath, spec.ScriptBody, spec.Workdir,
 			spec.TimeoutSeconds, spec.Overlap, spec.Retention, boolInt(enabled), now, now)
 		if err != nil {
 			return err
@@ -233,7 +259,7 @@ func (s *Service) Update(ctx context.Context, id int64, spec JobSpec) (Job, erro
 	if cur.Kind == KindBuiltin {
 		return s.updateBuiltin(ctx, cur, spec)
 	}
-	spec, err = s.prepare(spec)
+	spec, err = s.prepare(ctx, spec)
 	if err != nil {
 		return Job{}, err
 	}
@@ -242,9 +268,9 @@ func (s *Service) Update(ctx context.Context, id int64, spec JobSpec) (Job, erro
 		enabled = *spec.Enabled
 	}
 	argv, _ := json.Marshal(append([]string{}, spec.Argv...))
-	_, err = s.db.ExecContext(ctx, `UPDATE cron_jobs SET schedule=?, kind=?, run_user=?, argv=?, script_path=?, script_body=?,
+	_, err = s.db.ExecContext(ctx, `UPDATE cron_jobs SET schedule=?, kind=?, run_user=?, site=?, argv=?, script_path=?, script_body=?,
 		workdir=?, timeout_seconds=?, overlap=?, retention=?, enabled=?, updated_at=? WHERE id=?`,
-		spec.Schedule, spec.Kind, spec.User, string(argv), spec.ScriptPath, spec.ScriptBody, spec.Workdir,
+		spec.Schedule, spec.Kind, spec.User, spec.Site, string(argv), spec.ScriptPath, spec.ScriptBody, spec.Workdir,
 		spec.TimeoutSeconds, spec.Overlap, spec.Retention, boolInt(enabled), s.stamp(), id)
 	if err != nil {
 		return Job{}, err
@@ -304,13 +330,66 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// detachedUser is the account a job falls back to when its site goes away: the
+// shared www account. The job is disabled as well, so nothing runs as it.
+const detachedUser = "www"
+
+// DetachSite detaches every job that belongs to a deleted site. Each is disabled,
+// loses its site and falls back to www, and keeps its schedule and command so an
+// operator can reattach it. It returns the names of the jobs it detached. Running
+// jobs are not stopped: a run already started finishes under its account.
+func (s *Service) DetachSite(ctx context.Context, site string) ([]string, error) {
+	var names []string
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT name FROM cron_jobs WHERE site = ? ORDER BY name`, site)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			names = append(names, name)
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		_ = rows.Close()
+		if len(names) == 0 {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx,
+			`UPDATE cron_jobs SET enabled = 0, site = '', run_user = ?, updated_at = ? WHERE site = ?`,
+			detachedUser, s.stamp(), site)
+		return err
+	})
+	return names, err
+}
+
 // Get returns one job.
 func (s *Service) Get(ctx context.Context, id int64) (Job, error) {
 	j, err := scanJob(s.db.QueryRowContext(ctx, selectJob+` WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, ErrNotFound
 	}
+	if err == nil {
+		s.showSiteUser(ctx, &j)
+	}
 	return j, err
+}
+
+// showSiteUser sets an attached job's User to the account it runs as now. A site
+// that cannot be resolved keeps the stored value: the run reports the failure.
+func (s *Service) showSiteUser(ctx context.Context, j *Job) {
+	if j.Site == "" {
+		return
+	}
+	if u, err := s.siteUser(ctx, j.Site); err == nil {
+		j.User = u
+	}
 }
 
 // List returns every job ordered by name.
@@ -323,16 +402,25 @@ func (s *Service) listJobs(ctx context.Context, query string) ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	var out []Job
 	for rows.Next() {
 		j, err := scanJob(rows)
 		if err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, j)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	// Closed before the site lookups: they query the same database.
+	_ = rows.Close()
+	for i := range out {
+		s.showSiteUser(ctx, &out[i])
+	}
+	return out, nil
 }
 
 const selectRun = `SELECT id, job_id, source, started_at, finished_at, exit_code, status, log_path, output_tail, truncated, error FROM cron_runs`

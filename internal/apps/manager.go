@@ -48,6 +48,9 @@ type Options struct {
 	RemoveLogs func(dir string) error
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// SiteAccount names the account an app attached to a site runs as. Nil
+	// refuses site attachments.
+	SiteAccount func(ctx context.Context, site string) (string, error)
 }
 
 // Manager owns the apps: their rows, their program files and their processes.
@@ -62,6 +65,7 @@ type Manager struct {
 	mkdir func(string) error
 	rmLog func(string) error
 	now   func() time.Time
+	site  func(ctx context.Context, site string) (string, error)
 }
 
 // New returns a Manager.
@@ -69,7 +73,7 @@ func New(o Options) (*Manager, error) {
 	if o.Store == nil || o.Applier == nil || o.Supervisor == nil {
 		return nil, errors.New("apps: Store, Applier and Supervisor are required")
 	}
-	m := &Manager{db: o.Store.DB(), ed: o.Applier, sv: o.Supervisor, p: o.Paths, node: o.Node, prep: o.PrepareDirs, now: o.Now}
+	m := &Manager{db: o.Store.DB(), ed: o.Applier, sv: o.Supervisor, p: o.Paths, node: o.Node, prep: o.PrepareDirs, now: o.Now, site: o.SiteAccount}
 	if m.now == nil {
 		m.now = time.Now
 	}
@@ -168,7 +172,7 @@ func (m *Manager) Get(ctx context.Context, name string) (Status, error) {
 	return m.status(a, procs, known), nil
 }
 
-const selectApp = `SELECT id, name, type, command, args, workdir, env, run_user, node_version, autostart, restart, port, created_at FROM apps`
+const selectApp = `SELECT id, name, type, command, args, workdir, env, run_user, site, node_version, autostart, restart, port, created_at FROM apps`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -179,7 +183,7 @@ func scanApp(r scanner) (App, error) {
 		autostart int
 		port      sql.NullInt64
 	)
-	if err := r.Scan(&a.ID, &a.Name, &a.Type, &a.Command, &args, &a.WorkDir, &env, &a.User,
+	if err := r.Scan(&a.ID, &a.Name, &a.Type, &a.Command, &args, &a.WorkDir, &env, &a.User, &a.Site,
 		&a.NodeVersion, &autostart, &a.Restart, &port, &a.CreatedAt); err != nil {
 		return a, err
 	}
@@ -261,6 +265,9 @@ func (m *Manager) Create(ctx context.Context, in Input) (Status, []string, error
 	} else if !errors.Is(err, ErrNotFound) {
 		return Status{}, nil, err
 	}
+	if err := m.attach(ctx, &a); err != nil {
+		return Status{}, nil, err
+	}
 	content, err := m.render(a)
 	if err != nil {
 		return Status{}, nil, err
@@ -280,6 +287,122 @@ func (m *Manager) Create(ctx context.Context, in Input) (Status, []string, error
 	}
 	st, _ := m.Get(ctx, a.Name)
 	return st, append(res.Warnings, m.rel.takeWarnings()...), nil
+}
+
+// attach gives an app attached to a site the site's account. The account is
+// looked up now, so an app saved while its site is not isolated runs as www and
+// is rewritten when the site is isolated (ResyncSite).
+func (m *Manager) attach(ctx context.Context, a *App) error {
+	if a.Site == "" {
+		return nil
+	}
+	if m.site == nil {
+		return invalid("site", "attaching an app to a site is not available on this host")
+	}
+	user, err := m.site(ctx, a.Site)
+	if err != nil {
+		return invalid("site", "%s: %v", a.Site, err)
+	}
+	a.User = user
+	return nil
+}
+
+// attachedTo returns the apps that belong to a site, by name.
+func (m *Manager) attachedTo(ctx context.Context, site string) ([]App, error) {
+	rows, err := m.db.QueryContext(ctx, selectApp+` WHERE site = ? ORDER BY name`, site)
+	if err != nil {
+		return nil, err
+	}
+	var out []App
+	for rows.Next() {
+		a, err := scanApp(rows)
+		if err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	_ = rows.Close()
+	return out, nil
+}
+
+// DetachSite is called when a site is deleted. Each app that belonged to it is
+// stopped, loses its site and runs as the shared www account from then on, so no
+// app keeps the account of a removed site. Stopped apps stay stopped until the
+// operator starts them. It returns the names of the apps it detached.
+func (m *Manager) DetachSite(ctx context.Context, site string) ([]string, error) {
+	attached, err := m.attachedTo(ctx, site)
+	if err != nil {
+		return nil, err
+	}
+	if len(attached) == 0 {
+		return nil, nil
+	}
+	files := make([]confedit.File, 0, len(attached))
+	names := make([]string, 0, len(attached))
+	for i := range attached {
+		a := &attached[i]
+		a.Site, a.User = "", DefaultUser
+		content, err := m.render(*a)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, confedit.File{Path: m.p.ConfFile(a.Name), Content: content})
+		names = append(names, a.Name)
+	}
+	for _, name := range names {
+		if err := m.sv.Stop(ctx, name); err != nil && !errors.Is(err, ErrNotRunning) {
+			return nil, fmt.Errorf("apps: stop %s: %w", name, err)
+		}
+	}
+	if _, err := m.ed.Apply(ctx, confedit.Change{Files: files, Services: []confedit.Service{m.rel}, Reason: "site " + site + " deleted: detach apps"}); err != nil {
+		return nil, err
+	}
+	for _, a := range attached {
+		if _, err := m.db.ExecContext(ctx, `UPDATE apps SET site = '', run_user = ? WHERE name = ?`, DefaultUser, a.Name); err != nil {
+			return nil, err
+		}
+	}
+	return names, nil
+}
+
+// ResyncSite rewrites the program files of the apps attached to a site after the
+// site's account changed, because the site was isolated or its isolation was
+// removed. supervisord restarts each program whose file changed, so it runs as
+// the new account from then on.
+func (m *Manager) ResyncSite(ctx context.Context, site string) error {
+	attached, err := m.attachedTo(ctx, site)
+	if err != nil {
+		return err
+	}
+	if len(attached) == 0 {
+		return nil
+	}
+	files := make([]confedit.File, 0, len(attached))
+	for i := range attached {
+		a := &attached[i]
+		if err := m.attach(ctx, a); err != nil {
+			return err
+		}
+		content, err := m.render(*a)
+		if err != nil {
+			return err
+		}
+		files = append(files, confedit.File{Path: m.p.ConfFile(a.Name), Content: content})
+	}
+	if _, err := m.ed.Apply(ctx, confedit.Change{Files: files, Services: []confedit.Service{m.rel}, Reason: "site " + site + ": account of attached apps"}); err != nil {
+		return err
+	}
+	for _, a := range attached {
+		if _, err := m.db.ExecContext(ctx, `UPDATE apps SET run_user = ? WHERE name = ?`, a.User, a.Name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (m *Manager) prepareDirs(a App) error {
@@ -303,9 +426,9 @@ func (m *Manager) insert(ctx context.Context, a *App) error {
 		port = *a.Port
 	}
 	res, err := m.db.ExecContext(ctx,
-		`INSERT INTO apps (name, type, command, args, workdir, env, run_user, node_version, autostart, restart, port, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.Name, string(a.Type), a.Command, string(args), a.WorkDir, string(env), a.User, a.NodeVersion,
+		`INSERT INTO apps (name, type, command, args, workdir, env, run_user, site, node_version, autostart, restart, port, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.Name, string(a.Type), a.Command, string(args), a.WorkDir, string(env), a.User, a.Site, a.NodeVersion,
 		boolInt(a.Autostart), string(a.Restart), port, a.CreatedAt)
 	if err != nil {
 		return portErr(err)
@@ -344,6 +467,9 @@ func (m *Manager) Update(ctx context.Context, name string, in Input) (Status, []
 	if err != nil {
 		return Status{}, nil, err
 	}
+	if err := m.attach(ctx, &a); err != nil {
+		return Status{}, nil, err
+	}
 	content, err := m.render(a)
 	if err != nil {
 		return Status{}, nil, err
@@ -372,8 +498,8 @@ func (m *Manager) write(ctx context.Context, a App) error {
 		port = *a.Port
 	}
 	_, err := m.db.ExecContext(ctx,
-		`UPDATE apps SET type=?, command=?, args=?, workdir=?, env=?, run_user=?, node_version=?, autostart=?, restart=?, port=? WHERE name=?`,
-		string(a.Type), a.Command, string(args), a.WorkDir, string(env), a.User, a.NodeVersion,
+		`UPDATE apps SET type=?, command=?, args=?, workdir=?, env=?, run_user=?, site=?, node_version=?, autostart=?, restart=?, port=? WHERE name=?`,
+		string(a.Type), a.Command, string(args), a.WorkDir, string(env), a.User, a.Site, a.NodeVersion,
 		boolInt(a.Autostart), string(a.Restart), port, a.Name)
 	return portErr(err)
 }

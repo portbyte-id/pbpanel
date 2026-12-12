@@ -13,6 +13,7 @@ import (
 	"github.com/portbyte-id/server-panel/internal/nginx"
 	"github.com/portbyte-id/server-panel/internal/php"
 	"github.com/portbyte-id/server-panel/internal/runtimes"
+	"github.com/portbyte-id/server-panel/internal/sites"
 	"github.com/portbyte-id/server-panel/internal/store"
 )
 
@@ -65,6 +66,7 @@ func newApps(st *store.Store, ed *confedit.Editor, layout install.Layout, logger
 		Store: st, Applier: ed, Paths: paths, Node: rt,
 		Supervisor:  apps.NewClient(filepath.Join(layout.SupervisorDir(), "supervisord.sock")),
 		PrepareDirs: prepareAppDir,
+		SiteAccount: func(ctx context.Context, site string) (string, error) { return sites.AccountOf(ctx, st.DB(), site) },
 	})
 	if err != nil {
 		logger.Error("apps are not available", "error", err)

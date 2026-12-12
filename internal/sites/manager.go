@@ -206,11 +206,18 @@ type Options struct {
 	// change on a host that predates the firewall uses it to bring them current,
 	// because they carry the include lines that read the firewall's files.
 	Settings func(ctx context.Context) ([]confedit.File, error)
+	// Isolation is the per-site user hooks. Nil leaves isolation unavailable.
+	Isolation *IsolationOptions
+	// IsolateNew reports whether a new PHP site is isolated when it is created
+	// (sites.isolate_new). Nil means no.
+	IsolateNew func(ctx context.Context) bool
 }
 
 // Manager owns the sites model. It is safe for concurrent use; changes run one
 // at a time.
 type Manager struct {
+	// iso is Options.Isolation.
+	iso *IsolationOptions
 	st  *store.Store
 	ap  nginx.Applier
 	svc confedit.Service
@@ -224,6 +231,10 @@ type Manager struct {
 	appsec confedit.Service
 	// settings is Options.Settings.
 	settings func(ctx context.Context) ([]confedit.File, error)
+	// isolateNew is Options.IsolateNew.
+	isolateNew func(ctx context.Context) bool
+	// detach is set by SetDetacher: it detaches the cron jobs and apps of a deleted site.
+	detach func(ctx context.Context, domain string) (Detached, error)
 
 	mu sync.Mutex
 }
@@ -233,7 +244,7 @@ func New(o Options) (*Manager, error) {
 	if o.Store == nil || o.Applier == nil || o.Service == nil {
 		return nil, errors.New("sites: store, applier and service are required")
 	}
-	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings}
+	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings, iso: o.Isolation, isolateNew: o.IsolateNew}
 	if m.fs == nil {
 		m.fs = OSFS{}
 	}
@@ -274,6 +285,9 @@ type CreateInput struct {
 type CreateResult struct {
 	Site  Site
 	Apply confedit.Result
+	// IsolationWarning is why a site created with sites.isolate_new is not
+	// isolated. The site itself exists and serves.
+	IsolationWarning string
 }
 
 // Create adds a site: the database row, the web root with a placeholder page,
@@ -331,7 +345,11 @@ func (m *Manager) Create(ctx context.Context, in CreateInput) (CreateResult, err
 		var res confedit.Result
 		res, err = m.ap.Apply(ctx, confedit.Change{Files: files, Services: services, Reason: "create site " + site.Domain})
 		if err == nil {
-			return CreateResult{Site: site, Apply: res}, nil
+			out := CreateResult{Site: site, Apply: res}
+			if site.PHPVersion != nil && m.isolateNew != nil && m.isolateNew(ctx) {
+				out.IsolationWarning = m.isolateNewSite(ctx, site.Domain)
+			}
+			return out, nil
 		}
 	}
 
@@ -346,6 +364,23 @@ func (m *Manager) Create(ctx context.Context, in CreateInput) (CreateResult, err
 		_ = m.fs.Remove(site.Root)
 	}
 	return CreateResult{}, err
+}
+
+// isolateNewSite gives a site Create has just made its own user. It runs under the
+// lock Create holds (isolateLocked does not take it), so no other isolate or
+// removal of the site can interleave. It returns why the site was not isolated, or
+// "" when it was. The site stays: a failed isolation is rolled back by isolateLocked.
+func (m *Manager) isolateNewSite(ctx context.Context, domain string) string {
+	if err := m.isolationAvailable(); err != nil {
+		return "the site was created without isolation: " + err.Error()
+	}
+	if err := m.isolateLocked(ctx, domain, func(string) {}); err != nil {
+		return "the site was created without isolation: " + err.Error()
+	}
+	if err := m.accountChanged(ctx, domain); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // checkCreate validates a new site and returns the row to store: the kind, the
@@ -629,6 +664,15 @@ type DeleteResult struct {
 	Apply confedit.Result
 	// WebRoot is the static site's web root, which is kept rather than removed.
 	WebRoot string
+	// Detached is what happened to the cron jobs and apps that belonged to the
+	// site: they were disabled or stopped and no longer belong to any site.
+	Detached Detached
+}
+
+// Detached names the cron jobs and apps a deleted site left behind.
+type Detached struct {
+	CronJobs []string `json:"cron_jobs"`
+	Apps     []string `json:"apps"`
 }
 
 // Delete removes the site's config through confedit, then its database row. The
@@ -640,6 +684,15 @@ func (m *Manager) Delete(ctx context.Context, domain string) (DeleteResult, erro
 	s, err := m.get(ctx, m.st.DB(), domain)
 	if err != nil {
 		return DeleteResult{}, err
+	}
+	// An isolated site gives its files back to www and loses its user before the
+	// site goes: a UID that still owns files could be handed to the next site.
+	if r, ok, err := m.isoRowOf(ctx, s.Domain); err != nil {
+		return DeleteResult{}, err
+	} else if ok {
+		if err := m.dismantle(ctx, s, r.state, nil, func(string) {}); err != nil {
+			return DeleteResult{}, fmt.Errorf("sites: remove the isolation of %s before deleting it: %w", s.Domain, err)
+		}
 	}
 	files := []confedit.File{{Path: m.p.SiteFile(s.Domain), Delete: true}}
 	for _, name := range []string{nginx.IncludeListen, nginx.IncludeNames, nginx.IncludeACME, nginx.IncludeProxy, nginx.IncludePHP} {
@@ -695,7 +748,21 @@ func (m *Manager) Delete(ctx context.Context, domain string) (DeleteResult, erro
 	if s.Root != "" {
 		out.WebRoot = s.Root
 	}
+	if m.detach != nil {
+		d, err := m.detach(ctx, s.Domain)
+		if err != nil {
+			return out, fmt.Errorf("sites: %s is deleted, but its cron jobs and apps were not detached: %w", s.Domain, err)
+		}
+		out.Detached = d
+	}
 	return out, nil
+}
+
+// SetDetacher sets the hook Delete calls after a site's row is gone, to detach the
+// cron jobs and apps that belonged to it. The panel sets it once the scheduler and
+// the apps manager exist.
+func (m *Manager) SetDetacher(fn func(ctx context.Context, domain string) (Detached, error)) {
+	m.detach = fn
 }
 
 // List returns every site, ordered by domain.

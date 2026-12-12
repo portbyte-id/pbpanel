@@ -189,3 +189,82 @@ for 100 000 files.
 - Disk quotas per site user.
 - Isolation for proxied apps that run in Docker (they are already separate containers).
 - Isolating static-only sites (nothing executes there; they keep `www` ownership).
+
+## Implementation status (2026-12-12)
+
+Built on `claude/feat-site-isolation-dfed78`: the isolation backend (`internal/isolation`,
+`internal/sites/isolation*.go`), the pool and unit changes (`internal/php`), the file-manager
+owner hook (`internal/fm`), the `/api/sites/{domain}/isolation` routes, migration 0032 and
+smoke script `scripts/smoke/23-isolation.sh`. Gate: `go test` green in WSL (the isolate
+tests run as root); CI golangci-lint clean.
+
+**Built since (2026-12-12, completion):**
+
+- Cron jobs and apps attach to a site (`site` column, migration 0032). An attached job runs as the
+  site's account, looked up at run time (`sites.AccountOf`); attached apps are rewritten when a site's
+  account changes (`apps.ResyncSite`, called from the isolate and remove jobs).
+- `sites.isolate_new` (D12, default off) isolates a new PHP site inside `Create`, under the same
+  manager lock `Isolate` takes (`isolateLocked`). A failed isolation keeps the site and returns a
+  warning on the create response.
+- The UI: an Isolation section on PHP sites, a Shared/Own user chip and a warning banner on the sites
+  list, and a "Belongs to site" select on the cron and app forms.
+- The runbook has a per-site isolation section in `docs/RUNBOOK.md`.
+
+**Gate (WSL):** `go test` green, including the isolation and sites tests run as root; golangci-lint
+0 issues; web tsc, vite build and vitest 605/605 pass; `audit_ui` clean on the touched snippets.
+
+**Not done / gaps:**
+
+- Deleting a site detaches its cron jobs and apps (done): jobs are disabled, apps are stopped, both
+  clear their `site` and run as `www`. Nothing is re-run as root. The delete result lists them. A
+  delete whose detach fails returns an error saying the site is gone but its jobs were not detached.
+- `audit_ui` ran on the new and changed snippets, not on every line of the large pre-existing files.
+
+
+**Unproven:** Step 0's host spike, the host gate (smoke 23), and `sites.isolate_new` on a host. The sandbox hosts (`10.10.11.106`, `.107`) timed out on
+port 22 when this work ran, so every host-level claim is code-level only. Smoke 23 has been
+dry-run only.
+
+### Findings from the code-level spike
+
+- The PHP error log is created `www:www 0640` by `prepareLog` and written by the pool workers.
+  Isolation has to give it to the site user too, or the workers lose their log. Added as
+  `chownLog`; restored on removal. This was not in the plan.
+- All pools of one PHP version share the unit's `PrivateTmp`, and the pool template set no
+  `session.save_path`. The isolated pool sets its own session, tmp and upload paths.
+- The unit's `ReadWritePaths` must include the site-data root, and that directory must exist
+  before the unit is written. Added to `writeUnit` and `UnitText`.
+- nginx workers read supplementary groups at start, so `www` needs a reload after joining the
+  site group, before the chown. Done as an nginx apply in `runIsolate`.
+
+### Decisions taken (deviations and choices)
+
+- No maintenance window. PHP keeps serving during the chown: the old `www` pool reads through
+  group membership, and writes the old pool makes during the window can fail. The health check
+  after the change is the gate, and a failed check rolls back from the journal.
+- Delete on an isolated site first dismantles the isolation (D11).
+- Revert (`RemoveIsolation`) walks the tree back to `www` with mode 0755/0644, journaled. The
+  journal is removed on success and on rollback.
+- `FixOwnership` is journal-less: its target is the site owner, not a remembered state.
+- `OwnerOf` for the file manager is a database lookup per call, over isolated sites only.
+- `IsolationOf` reports two checks (nginx in the site group, web root owner). The "stray files"
+  walk is not built.
+- The health probe is `GET http://127.0.0.1:80/` with `Host: <domain>`, redirects not followed.
+- `ProtectProc=invisible` is added to the PHP unit, so it changes the unit text for every pool.
+
+### Hard links
+
+All sites share `www` until they are isolated, so one site can put a hard link to another
+site's file inside its own root, and a plain tree walk would hand that file over. A regular file
+with more than one name is therefore changed only when this site's user already owns it, is left
+alone when it already has the target owner, and otherwise fails the job with `ErrHardLink`
+naming the path. Isolating a site with any hard-linked file fails and rolls back; replace the file
+with a copy (`cp --preserve=all file tmp && mv tmp file`) and retry. Accepting links whose names
+are all inside the tree was rejected: counting names races with renames during the walk.
+
+### Rollback and symlinks
+
+The site user may own its tree while the journal is replayed, so `OSOwners` opens every component
+from the site root down without following symlinks. A path that was swapped for a symlink fails the
+restore, which keeps the journal and the store row for a retry. It also restores setuid, setgid and
+sticky bits, which the earlier `os.Chmod` call dropped.

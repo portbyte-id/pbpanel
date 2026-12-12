@@ -32,6 +32,9 @@ type FS struct {
 	// a create target or a move/copy destination; the Trash and Upload APIs
 	// write into those trees on purpose.
 	guard func(real string) error
+	// owner, when set, gives a created, moved or copied path its site's owner
+	// (owner_linux.go). Set by Service for the isolated sites' roots.
+	owner OwnerFunc
 
 	mu     sync.Mutex
 	users  map[uint32]string
@@ -391,7 +394,10 @@ func (f *FS) create(clean string, fn func(*parent) error) error {
 			return err
 		}
 	}
-	return fn(p)
+	if err := fn(p); err != nil {
+		return err
+	}
+	return f.adopt(clean)
 }
 
 // renameNoReplace renames without overwriting. Kernels or filesystems without
@@ -457,7 +463,10 @@ func (f *FS) Move(ctx context.Context, src, dst string, progress Progress) error
 	}
 	err = renameNoReplace(sp.fd, sp.base, dp.fd, dp.base)
 	if !errors.Is(err, unix.EXDEV) {
-		return mapErr(err)
+		if err := mapErr(err); err != nil {
+			return err
+		}
+		return f.adopt(path.Join(dst, sp.base))
 	}
 	progress.say("moving %s across filesystems: copy, then remove", sp.full())
 	if err := f.copyTree(ctx, sp, dp, true, progress); err != nil {
@@ -465,7 +474,10 @@ func (f *FS) Move(ctx context.Context, src, dst string, progress Progress) error
 		_ = f.removeTree(ctx, dp.fd, dp.base, nil)
 		return err
 	}
-	return f.removeTree(ctx, sp.fd, sp.base, progress)
+	if err := f.removeTree(ctx, sp.fd, sp.base, progress); err != nil {
+		return err
+	}
+	return f.adopt(path.Join(dst, sp.base))
 }
 
 // Copy duplicates src into the directory dst, recursively. Symlinks are
@@ -495,7 +507,10 @@ func (f *FS) Copy(ctx context.Context, src, dst string, progress Progress) error
 	if Within(sp.full(), dp.dir) {
 		return ErrIntoItself
 	}
-	return f.copyTree(ctx, sp, dp, false, progress)
+	if err := f.copyTree(ctx, sp, dp, false, progress); err != nil {
+		return err
+	}
+	return f.adopt(path.Join(dst, sp.base))
 }
 
 // copyTree copies sp.base to dp.base. preserve keeps owner and times, which a

@@ -415,6 +415,8 @@ export interface PanelApp {
   workdir: string
   env: Record<string, string>
   user: string
+  /** The site the app belongs to, empty when unattached. Its account is the one `user` names. */
+  site?: string
   node_version: string
   autostart: boolean
   restart: AppRestart
@@ -438,6 +440,8 @@ export interface AppInput {
   workdir?: string
   env?: Record<string, string>
   user?: string
+  /** The site to belong to; empty detaches. An attached app runs as the site's account. */
+  site?: string
   node_version?: string
   autostart?: boolean
   restart?: AppRestart

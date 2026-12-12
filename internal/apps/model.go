@@ -38,19 +38,23 @@ const DefaultUser = "www"
 
 // App is one supervised program.
 type App struct {
-	ID          int64             `json:"id"`
-	Name        string            `json:"name"`
-	Type        Type              `json:"type"`
-	Command     string            `json:"command"`
-	Args        []string          `json:"args"`
-	WorkDir     string            `json:"workdir"`
-	Env         map[string]string `json:"env"`
-	User        string            `json:"user"`
-	NodeVersion string            `json:"node_version"`
-	Autostart   bool              `json:"autostart"`
-	Restart     Restart           `json:"restart"`
-	Port        *int              `json:"port"`
-	CreatedAt   string            `json:"created_at"`
+	ID      int64             `json:"id"`
+	Name    string            `json:"name"`
+	Type    Type              `json:"type"`
+	Command string            `json:"command"`
+	Args    []string          `json:"args"`
+	WorkDir string            `json:"workdir"`
+	Env     map[string]string `json:"env"`
+	User    string            `json:"user"`
+	// Site is the site the app belongs to, or empty. An attached app runs as the
+	// site's account (the site user while it is isolated, www otherwise), and User
+	// mirrors that account.
+	Site        string  `json:"site"`
+	NodeVersion string  `json:"node_version"`
+	Autostart   bool    `json:"autostart"`
+	Restart     Restart `json:"restart"`
+	Port        *int    `json:"port"`
+	CreatedAt   string  `json:"created_at"`
 }
 
 // Input is what an operator submits to create or replace an app. Optional fields
@@ -63,6 +67,7 @@ type Input struct {
 	WorkDir     string            `json:"workdir"`
 	Env         map[string]string `json:"env"`
 	User        string            `json:"user"`
+	Site        string            `json:"site"`
 	NodeVersion string            `json:"node_version"`
 	Autostart   *bool             `json:"autostart"`
 	Restart     Restart           `json:"restart"`
@@ -119,7 +124,7 @@ var reserved = map[string]bool{"panel": true, "supervisord": true, "all": true}
 func (in Input) Normalize(defaultWorkDir func(name string) string) (App, error) {
 	a := App{
 		Name: in.Name, Type: in.Type, Command: in.Command, Args: in.Args,
-		WorkDir: in.WorkDir, Env: in.Env, User: in.User, NodeVersion: in.NodeVersion,
+		WorkDir: in.WorkDir, Env: in.Env, User: in.User, Site: in.Site, NodeVersion: in.NodeVersion,
 		Restart: in.Restart, Port: in.Port, Autostart: true,
 	}
 	if in.Autostart != nil {

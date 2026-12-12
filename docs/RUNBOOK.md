@@ -91,6 +91,33 @@ restart the daemon.
 `panel.db` is SQLite. Back it up with the SQLite backup API (or stop the daemon and copy it, with
 `secret.key`) to `/www/panel/data/backups/`.
 
+### Per-site isolation
+
+A PHP site can run as its own system user (`s_<pool>`, uid and gid 20000-29999). Settings:
+`sites.isolate_new` (default off) isolates each new PHP site at creation; existing sites are
+isolated one at a time from their **Isolation** section.
+
+- **The state.** The site shows `Isolating`, `Isolated`, or `Removing isolation`. A site stuck in
+  `Isolating` or `Removing isolation` means a job was interrupted. Open the site's Isolation section
+  and choose **Remove isolation**: it finishes or rolls back the change from the journal.
+- **The journal.** While a job runs, its owner journal is `<panel dir>/isolation/<domain>.journal`
+  (mode 0700 directory). It is removed on success and on rollback. If it is still there after the
+  job reported failure, the rollback did not finish: run **Remove isolation** again before anything
+  else. Do not delete the journal by hand while the site is in a half-changed state.
+- **A refused isolation.** A file with a second name (hard link) stops the job and is named in its
+  output. Replace that file with a copy (`cp --preserve=all file tmp && mv tmp file`) and retry. A
+  site that already fails its health check before the change is refused, not isolated.
+- **Ownership drift.** An upload that bypassed the file manager can leave root-owned files in an
+  isolated tree. **Fix ownership** runs the job that gives the tree back to the site's user; it can
+  be run again safely.
+- **Cron jobs and apps.** A job attached to a site runs as the site's account at run time. After an
+  isolation change, attached apps are rewritten and restarted by supervisord. Deleting a site
+  detaches its jobs and apps: each attached cron job is disabled, each attached app is stopped, and
+  both lose the site and run as `www` (never as the removed account). The delete result lists them
+  in its warnings; re-enable or restart them by hand once you have chosen their new site.
+- **Hardened preset.** Off by default. Turning it on disables `exec`, `system`, `shell_exec`,
+  `passthru`, `proc_open`, `popen` and `pcntl_exec` for that site's PHP.
+
 ## Rollback
 
 1. **Binary.** `pbp upgrade` rolls back automatically when the health check fails. To roll back by

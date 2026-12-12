@@ -107,7 +107,9 @@ func (r *Runtime) writeUnit(ctx context.Context) (bool, error) {
 	if r.p.DataDir == "" {
 		return false, ErrNoDataDir
 	}
-	for _, d := range []string{r.p.RunDir(), r.p.SiteLogDir(), path.Dir(r.p.FPMErrorLog(r.ver))} {
+	// The site data root is listed in ReadWritePaths, and systemd refuses a unit
+	// that names a missing path, so it exists before the unit is written.
+	for _, d := range []string{r.p.RunDir(), r.p.SiteLogDir(), path.Dir(r.p.FPMErrorLog(r.ver)), r.p.SiteDataRoot()} {
 		if err := os.MkdirAll(filepath.FromSlash(d), 0o755); err != nil {
 			return false, err
 		}
@@ -271,7 +273,7 @@ func (r *Runtime) Status(ctx context.Context) (native.Status, error) {
 //
 // No NoNewPrivileges: a sendmail wrapper relies on a setgid helper.
 func UnitText(p Paths, ver string) string {
-	readWrite := []string{p.RunDir(), p.SiteLogDir(), p.FPMErrorLog(ver), p.SitesRoot()}
+	readWrite := []string{p.RunDir(), p.SiteLogDir(), p.FPMErrorLog(ver), p.SitesRoot(), p.SiteDataRoot()}
 	readWrite = append(readWrite, p.Roots.List()...)
 	slices.Sort(readWrite)
 	return fmt.Sprintf(`# Managed by PB panel. Rewritten when it differs; do not edit.
@@ -295,6 +297,7 @@ LimitNOFILE=65536
 ProtectSystem=strict
 ProtectHome=read-only
 PrivateTmp=true
+ProtectProc=invisible
 ReadWritePaths=%[7]s
 InaccessiblePaths=%[8]s
 

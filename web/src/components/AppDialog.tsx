@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
+import type { Site } from "@/lib/api"
 import {
   ApiError,
   api,
@@ -24,7 +25,7 @@ import {
   type NodeVersion,
   type PanelApp,
 } from "@/lib/api"
-import { useCreateSite, useRuntimes, useSaveApp } from "@/lib/queries"
+import { useCreateSite, useRuntimes, useSaveApp, useSites } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 import { parseAliases } from "@/components/CreateSiteDialog"
 
@@ -163,6 +164,7 @@ export function AppForm({
   part,
   onPartChange,
   nodeVersions,
+  sites = [],
   onSubmit,
   onCancel,
   pending,
@@ -170,6 +172,8 @@ export function AppForm({
 }: {
   /** Set when editing: the name is then fixed. */
   app: PanelApp | null
+  /** The sites an app can belong to. */
+  sites?: Site[]
   /** The kind: a new app's comes from the sidebar; an existing app's from the Kind box. */
   type: AppType
   onTypeChange: (type: AppType) => void
@@ -195,6 +199,7 @@ export function AppForm({
   const [workdir, setWorkdir] = useState(app?.workdir ?? "")
   const [env, setEnv] = useState(formatEnv(app?.env ?? {}))
   const [user, setUser] = useState(app?.user ?? "www")
+  const [site, setSite] = useState(app?.site ?? "")
   const majors = nodeMajors(nodeVersions, app?.node_version ?? "")
   // An app saved without a version (e.g. a Go app switched to Node.js) starts on the
   // first offered one, so the select never shows a value the form would not send.
@@ -325,6 +330,7 @@ export function AppForm({
     }
     if (workdir.trim() !== "") input.workdir = workdir.trim()
     if (user.trim() !== "") input.user = user.trim()
+    if (site !== "" || (app?.site ?? "") !== "") input.site = site
     if (type === "node") {
       if (nodeVersion.trim() === "") {
         failSettings("node_version", "Choose the Node.js version this app runs on.")
@@ -578,11 +584,30 @@ export function AppForm({
               </p>
             </div>
             <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}-site`}>Belongs to site</Label>
+              <Select id={`${id}-site`} value={site} onChange={(e) => setSite(e.target.value)}>
+                <option value="">None</option>
+                {site !== "" && !sites.some((s) => s.domain === site) && (
+                  <option value={site}>{site} (no longer a site)</option>
+                )}
+                {sites.map((s) => (
+                  <option key={s.domain} value={s.domain}>
+                    {s.domain}
+                  </option>
+                ))}
+              </Select>
+              <p className="text-muted-foreground text-xs">
+                An app that belongs to a site runs as the site's account: www, or the site's own user
+                once it is isolated.
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-user`}>Runs as</Label>
               <Input
                 id={`${id}-user`}
                 value={user}
                 onChange={(e) => setUser(e.target.value)}
+                disabled={site !== ""}
                 autoComplete="off"
                 spellCheck={false}
                 aria-invalid={invalid("user")}
@@ -719,6 +744,7 @@ export function AppDialog({
   const save = useSaveApp()
   const createSite = useCreateSite()
   const runtimes = useRuntimes()
+  const sites = useSites()
   const startKind = app?.type ?? defaultType ?? "go"
   // The kind and the part of the form on show. A new app's sidebar sets both.
   const [kind, setKind] = useState<AppType>(startKind)
@@ -794,6 +820,7 @@ export function AppDialog({
             // Remounted when the runtimes arrive, so the Node picker starts on one.
             key={(runtimes.data?.node ?? []).map((n) => n.version).join(",")}
             app={app}
+            sites={sites.data ?? []}
             type={kind}
             onTypeChange={setKind}
             part={part}

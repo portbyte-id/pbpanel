@@ -128,9 +128,21 @@ func (m *Manager) savePool(ctx context.Context, domain string, s php.PoolSetting
 	return err
 }
 
-func (m *Manager) poolFile(s Site, ver string, ps php.PoolSettings) (confedit.File, error) {
+// poolFile renders a site's pool with the isolation the store records for it:
+// only an isolated site's pool runs as its own user. Call sites: phpFiles and
+// the boot reconcile. Reads the site_users table (migration 0032).
+func (m *Manager) poolFile(ctx context.Context, s Site, ver string, ps php.PoolSettings) (confedit.File, error) {
+	iso, err := m.poolIsolation(ctx, s.Domain)
+	if err != nil {
+		return confedit.File{}, err
+	}
+	return m.renderPoolFile(s, ver, ps, iso)
+}
+
+// renderPoolFile renders a site's pool with the given isolation.
+func (m *Manager) renderPoolFile(s Site, ver string, ps php.PoolSettings, iso php.Isolation) (confedit.File, error) {
 	pp := m.php.Paths()
-	b, err := pp.RenderPool(php.Pool{Name: s.PHPPool, Domain: s.Domain, Version: ver, Root: s.Root, Settings: ps})
+	b, err := pp.RenderPool(php.Pool{Name: s.PHPPool, Domain: s.Domain, Version: ver, Root: s.Root, Settings: ps, Isolation: iso})
 	if err != nil {
 		return confedit.File{}, err
 	}
@@ -144,7 +156,7 @@ func (m *Manager) phpFiles(ctx context.Context, s Site, ps php.PoolSettings) ([]
 	if err != nil {
 		return nil, err
 	}
-	pool, err := m.poolFile(s, ver, ps)
+	pool, err := m.poolFile(ctx, s, ver, ps)
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +378,7 @@ func (m *Manager) reconcileVersion(ctx context.Context, ver string, sites []Site
 		if err != nil {
 			return "", err
 		}
-		f, err := m.poolFile(s, ver, ps)
+		f, err := m.poolFile(ctx, s, ver, ps)
 		if err != nil {
 			return "", err
 		}
