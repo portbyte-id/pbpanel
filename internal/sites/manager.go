@@ -233,6 +233,8 @@ type Manager struct {
 	settings func(ctx context.Context) ([]confedit.File, error)
 	// isolateNew is Options.IsolateNew.
 	isolateNew func(ctx context.Context) bool
+	// detach is set by SetDetacher: it detaches the cron jobs and apps of a deleted site.
+	detach func(ctx context.Context, domain string) (Detached, error)
 
 	mu sync.Mutex
 }
@@ -662,6 +664,15 @@ type DeleteResult struct {
 	Apply confedit.Result
 	// WebRoot is the static site's web root, which is kept rather than removed.
 	WebRoot string
+	// Detached is what happened to the cron jobs and apps that belonged to the
+	// site: they were disabled or stopped and no longer belong to any site.
+	Detached Detached
+}
+
+// Detached names the cron jobs and apps a deleted site left behind.
+type Detached struct {
+	CronJobs []string `json:"cron_jobs"`
+	Apps     []string `json:"apps"`
 }
 
 // Delete removes the site's config through confedit, then its database row. The
@@ -737,7 +748,21 @@ func (m *Manager) Delete(ctx context.Context, domain string) (DeleteResult, erro
 	if s.Root != "" {
 		out.WebRoot = s.Root
 	}
+	if m.detach != nil {
+		d, err := m.detach(ctx, s.Domain)
+		if err != nil {
+			return out, fmt.Errorf("sites: %s is deleted, but its cron jobs and apps were not detached: %w", s.Domain, err)
+		}
+		out.Detached = d
+	}
 	return out, nil
+}
+
+// SetDetacher sets the hook Delete calls after a site's row is gone, to detach the
+// cron jobs and apps that belonged to it. The panel sets it once the scheduler and
+// the apps manager exist.
+func (m *Manager) SetDetacher(fn func(ctx context.Context, domain string) (Detached, error)) {
+	m.detach = fn
 }
 
 // List returns every site, ordered by domain.

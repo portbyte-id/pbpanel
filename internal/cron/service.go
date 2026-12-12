@@ -330,6 +330,45 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// detachedUser is the account a job falls back to when its site goes away: the
+// shared www account. The job is disabled as well, so nothing runs as it.
+const detachedUser = "www"
+
+// DetachSite detaches every job that belongs to a deleted site. Each is disabled,
+// loses its site and falls back to www, and keeps its schedule and command so an
+// operator can reattach it. It returns the names of the jobs it detached. Running
+// jobs are not stopped: a run already started finishes under its account.
+func (s *Service) DetachSite(ctx context.Context, site string) ([]string, error) {
+	var names []string
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT name FROM cron_jobs WHERE site = ? ORDER BY name`, site)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			names = append(names, name)
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		_ = rows.Close()
+		if len(names) == 0 {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx,
+			`UPDATE cron_jobs SET enabled = 0, site = '', run_user = ?, updated_at = ? WHERE site = ?`,
+			detachedUser, s.stamp(), site)
+		return err
+	})
+	return names, err
+}
+
 // Get returns one job.
 func (s *Service) Get(ctx context.Context, id int64) (Job, error) {
 	j, err := scanJob(s.db.QueryRowContext(ctx, selectJob+` WHERE id = ?`, id))

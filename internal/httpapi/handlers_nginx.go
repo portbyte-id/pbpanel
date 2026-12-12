@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path"
 	"regexp"
@@ -356,6 +357,11 @@ func (s *server) handleDeleteSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 		return
 	}
 	warn := warningsOf(res.Apply)
+	if d := res.Detached; len(d.CronJobs)+len(d.Apps) > 0 {
+		warn = append(warn, fmt.Sprintf(
+			"%d cron job(s) and %d app(s) belonged to this site and no longer do: the cron jobs were disabled (%s), the apps were stopped (%s). Each runs as www if you enable or start it again.",
+			len(d.CronJobs), len(d.Apps), strings.Join(d.CronJobs, ", "), strings.Join(d.Apps, ", ")))
+	}
 	if s.deps.TLS != nil {
 		// The certificate store's rows and files belong to the site: leaving
 		// them would keep the renewer ordering for a domain nothing serves.

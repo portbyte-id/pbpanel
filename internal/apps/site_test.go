@@ -71,3 +71,37 @@ func TestResyncWithNoAttachedAppsDoesNothing(t *testing.T) {
 		t.Fatalf("ResyncSite with no attached apps: %v", err)
 	}
 }
+
+// TestDetachSiteStopsAndClearsTheApp: a deleted site's apps are stopped, lose the
+// site and run as www; the program file no longer names the removed account.
+func TestDetachSiteStopsAndClearsTheApp(t *testing.T) {
+	r := newRig(t)
+	sites := fakeSites{"a.test": "www"}
+	r.m.site = sites.account
+	ctx := context.Background()
+	in := goApp("worker")
+	in.Site = "a.test"
+	if _, _, err := r.m.Create(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	sites["a.test"] = "s_a"
+	if err := r.m.ResyncSite(ctx, "a.test"); err != nil {
+		t.Fatal(err)
+	}
+
+	names, err := r.m.DetachSite(ctx, "a.test")
+	if err != nil || len(names) != 1 || names[0] != "worker" {
+		t.Fatalf("DetachSite = %v, %v; want [worker]", names, err)
+	}
+	got, err := r.m.Get(ctx, "worker")
+	if err != nil || got.Site != "" || got.User != "www" {
+		t.Fatalf("after detach = %+v, %v; want no site, user www", got.App, err)
+	}
+	conf, err := os.ReadFile(filepath.FromSlash(r.m.p.ConfFile("worker")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(conf), "s_a") || !strings.Contains(string(conf), "user=www") {
+		t.Fatalf("program file still names the removed account:\n%s", conf)
+	}
+}

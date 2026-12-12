@@ -184,6 +184,29 @@ func serve(ctx context.Context, _ []string) error {
 	builtins := cronBuiltins(tlsSvc)
 	builtins[cron.BuiltinNotifySweep] = sweep.run
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
+	// A deleted site's cron jobs and apps are detached, so none keeps its account.
+	if nginxStack != nil && nginxStack.Sites != nil {
+		nginxStack.Sites.SetDetacher(func(ctx context.Context, domain string) (sites.Detached, error) {
+			var d sites.Detached
+			if m7.cron != nil {
+				names, err := m7.cron.DetachSite(ctx, domain)
+				if err != nil {
+					return d, err
+				}
+				d.CronJobs = names
+			}
+			if ap, ok := appsSvc.(interface {
+				DetachSite(ctx context.Context, site string) ([]string, error)
+			}); ok {
+				names, err := ap.DetachSite(ctx, domain)
+				if err != nil {
+					return d, err
+				}
+				d.Apps = names
+			}
+			return d, nil
+		})
+	}
 
 	// Traffic and WAF events come from the logs nginx writes; the collector only
 	// reads them, so it runs whether or not nginx is up.

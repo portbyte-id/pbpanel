@@ -103,3 +103,42 @@ func TestAttachedJobWithoutSiteSupportRefuses(t *testing.T) {
 		t.Fatalf("Create without a site resolver = %v, want ErrInvalid", err)
 	}
 }
+
+// TestDetachSiteDisablesJobsAndFallsBackToWww: when a site is deleted its jobs are
+// disabled, lose the site and run as www, and no other job is touched.
+func TestDetachSiteDisablesJobsAndFallsBackToWww(t *testing.T) {
+	r, _ := siteRig(t)
+	ctx := context.Background()
+	spec := argvSpec("attached")
+	spec.Site = "a.test"
+	if _, err := r.svc.Create(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.Create(ctx, argvSpec("free")); err != nil {
+		t.Fatal(err)
+	}
+
+	names, err := r.svc.DetachSite(ctx, "a.test")
+	if err != nil || len(names) != 1 || names[0] != "attached" {
+		t.Fatalf("DetachSite = %v, %v; want [attached]", names, err)
+	}
+	list, err := r.svc.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, j := range list {
+		switch j.Name {
+		case "attached":
+			if j.Site != "" || j.Enabled || j.User != "www" {
+				t.Fatalf("detached job = %+v; want no site, disabled, user www", j)
+			}
+		case "free":
+			if !j.Enabled || j.Site != "" {
+				t.Fatalf("unrelated job changed: %+v", j)
+			}
+		}
+	}
+	if again, err := r.svc.DetachSite(ctx, "a.test"); err != nil || len(again) != 0 {
+		t.Fatalf("second DetachSite = %v, %v; want nothing", again, err)
+	}
+}

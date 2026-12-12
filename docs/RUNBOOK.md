@@ -111,8 +111,10 @@ isolated one at a time from their **Isolation** section.
   isolated tree. **Fix ownership** runs the job that gives the tree back to the site's user; it can
   be run again safely.
 - **Cron jobs and apps.** A job attached to a site runs as the site's account at run time. After an
-  isolation change, attached apps are rewritten and restarted by supervisord. A deleted site leaves
-  its attached cron jobs failing with "no such site" until they are detached or reassigned.
+  isolation change, attached apps are rewritten and restarted by supervisord. Deleting a site
+  detaches its jobs and apps: each attached cron job is disabled, each attached app is stopped, and
+  both lose the site and run as `www` (never as the removed account). The delete result lists them
+  in its warnings; re-enable or restart them by hand once you have chosen their new site.
 - **Hardened preset.** Off by default. Turning it on disables `exec`, `system`, `shell_exec`,
   `passthru`, `proc_open`, `popen` and `pcntl_exec` for that site's PHP.
 

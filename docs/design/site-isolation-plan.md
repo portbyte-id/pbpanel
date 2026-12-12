@@ -215,8 +215,9 @@ tests run as root); CI golangci-lint clean.
 
 **Not done / gaps:**
 
-- Deleting an isolated or attached site does not detach its cron jobs and apps. Cron jobs then fail
-  with "no such site"; apps keep their last account until restarted.
+- Deleting a site detaches its cron jobs and apps (done): jobs are disabled, apps are stopped, both
+  clear their `site` and run as `www`. Nothing is re-run as root. The delete result lists them. A
+  delete whose detach fails returns an error saying the site is gone but its jobs were not detached.
 - `audit_ui` ran on the new and changed snippets, not on every line of the large pre-existing files.
 
 

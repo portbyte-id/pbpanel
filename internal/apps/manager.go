@@ -307,29 +307,78 @@ func (m *Manager) attach(ctx context.Context, a *App) error {
 	return nil
 }
 
+// attachedTo returns the apps that belong to a site, by name.
+func (m *Manager) attachedTo(ctx context.Context, site string) ([]App, error) {
+	rows, err := m.db.QueryContext(ctx, selectApp+` WHERE site = ? ORDER BY name`, site)
+	if err != nil {
+		return nil, err
+	}
+	var out []App
+	for rows.Next() {
+		a, err := scanApp(rows)
+		if err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	_ = rows.Close()
+	return out, nil
+}
+
+// DetachSite is called when a site is deleted. Each app that belonged to it is
+// stopped, loses its site and runs as the shared www account from then on, so no
+// app keeps the account of a removed site. Stopped apps stay stopped until the
+// operator starts them. It returns the names of the apps it detached.
+func (m *Manager) DetachSite(ctx context.Context, site string) ([]string, error) {
+	attached, err := m.attachedTo(ctx, site)
+	if err != nil {
+		return nil, err
+	}
+	if len(attached) == 0 {
+		return nil, nil
+	}
+	files := make([]confedit.File, 0, len(attached))
+	names := make([]string, 0, len(attached))
+	for i := range attached {
+		a := &attached[i]
+		a.Site, a.User = "", DefaultUser
+		content, err := m.render(*a)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, confedit.File{Path: m.p.ConfFile(a.Name), Content: content})
+		names = append(names, a.Name)
+	}
+	for _, name := range names {
+		if err := m.sv.Stop(ctx, name); err != nil && !errors.Is(err, ErrNotRunning) {
+			return nil, fmt.Errorf("apps: stop %s: %w", name, err)
+		}
+	}
+	if _, err := m.ed.Apply(ctx, confedit.Change{Files: files, Services: []confedit.Service{m.rel}, Reason: "site " + site + " deleted: detach apps"}); err != nil {
+		return nil, err
+	}
+	for _, a := range attached {
+		if _, err := m.db.ExecContext(ctx, `UPDATE apps SET site = '', run_user = ? WHERE name = ?`, DefaultUser, a.Name); err != nil {
+			return nil, err
+		}
+	}
+	return names, nil
+}
+
 // ResyncSite rewrites the program files of the apps attached to a site after the
 // site's account changed, because the site was isolated or its isolation was
 // removed. supervisord restarts each program whose file changed, so it runs as
 // the new account from then on.
 func (m *Manager) ResyncSite(ctx context.Context, site string) error {
-	rows, err := m.db.QueryContext(ctx, selectApp+` WHERE site = ? ORDER BY name`, site)
+	attached, err := m.attachedTo(ctx, site)
 	if err != nil {
 		return err
 	}
-	var attached []App
-	for rows.Next() {
-		a, err := scanApp(rows)
-		if err != nil {
-			_ = rows.Close()
-			return err
-		}
-		attached = append(attached, a)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	_ = rows.Close()
 	if len(attached) == 0 {
 		return nil
 	}
