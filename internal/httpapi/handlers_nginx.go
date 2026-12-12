@@ -294,7 +294,11 @@ func (s *server) handleCreateSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 		s.writeNginxError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, siteResponse{res.Site, applyResponse{warningsOf(res.Apply)}})
+	warnings := warningsOf(res.Apply)
+	if res.IsolationWarning != "" {
+		warnings = append(warnings, res.IsolationWarning)
+	}
+	writeJSON(w, http.StatusCreated, siteResponse{res.Site, applyResponse{warnings}})
 }
 
 func (s *server) handleGetSite(n *NginxDeps, w http.ResponseWriter, r *http.Request) {

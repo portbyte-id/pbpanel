@@ -331,6 +331,11 @@ func newNginxStack(st *store.Store, reg *settings.Registry, layout install.Layou
 			JournalDir: filepath.Join(layout.PanelDir(), "isolation"),
 			Probe:      sites.LoopbackProbe("127.0.0.1:80"),
 		},
+		// sites.isolate_new: read on every create, so a change applies to the next site.
+		IsolateNew: func(ctx context.Context) bool {
+			ok, err := reg.Bool(ctx, settings.KeySitesIsolateNew)
+			return err == nil && ok
+		},
 		Settings: func(ctx context.Context) ([]confedit.File, error) {
 			s, err := global.Settings(ctx)
 			if err != nil {

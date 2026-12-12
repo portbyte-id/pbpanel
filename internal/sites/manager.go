@@ -208,6 +208,9 @@ type Options struct {
 	Settings func(ctx context.Context) ([]confedit.File, error)
 	// Isolation is the per-site user hooks. Nil leaves isolation unavailable.
 	Isolation *IsolationOptions
+	// IsolateNew reports whether a new PHP site is isolated when it is created
+	// (sites.isolate_new). Nil means no.
+	IsolateNew func(ctx context.Context) bool
 }
 
 // Manager owns the sites model. It is safe for concurrent use; changes run one
@@ -228,6 +231,8 @@ type Manager struct {
 	appsec confedit.Service
 	// settings is Options.Settings.
 	settings func(ctx context.Context) ([]confedit.File, error)
+	// isolateNew is Options.IsolateNew.
+	isolateNew func(ctx context.Context) bool
 
 	mu sync.Mutex
 }
@@ -237,7 +242,7 @@ func New(o Options) (*Manager, error) {
 	if o.Store == nil || o.Applier == nil || o.Service == nil {
 		return nil, errors.New("sites: store, applier and service are required")
 	}
-	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings, iso: o.Isolation}
+	m := &Manager{st: o.Store, ap: o.Applier, svc: o.Service, p: o.Paths, php: o.PHP, tls: o.TLS, fs: o.FS, now: o.Now, waf: o.WAF, appsec: o.Appsec, settings: o.Settings, iso: o.Isolation, isolateNew: o.IsolateNew}
 	if m.fs == nil {
 		m.fs = OSFS{}
 	}
@@ -278,6 +283,9 @@ type CreateInput struct {
 type CreateResult struct {
 	Site  Site
 	Apply confedit.Result
+	// IsolationWarning is why a site created with sites.isolate_new is not
+	// isolated. The site itself exists and serves.
+	IsolationWarning string
 }
 
 // Create adds a site: the database row, the web root with a placeholder page,
@@ -335,7 +343,11 @@ func (m *Manager) Create(ctx context.Context, in CreateInput) (CreateResult, err
 		var res confedit.Result
 		res, err = m.ap.Apply(ctx, confedit.Change{Files: files, Services: services, Reason: "create site " + site.Domain})
 		if err == nil {
-			return CreateResult{Site: site, Apply: res}, nil
+			out := CreateResult{Site: site, Apply: res}
+			if site.PHPVersion != nil && m.isolateNew != nil && m.isolateNew(ctx) {
+				out.IsolationWarning = m.isolateNewSite(ctx, site.Domain)
+			}
+			return out, nil
 		}
 	}
 
@@ -350,6 +362,23 @@ func (m *Manager) Create(ctx context.Context, in CreateInput) (CreateResult, err
 		_ = m.fs.Remove(site.Root)
 	}
 	return CreateResult{}, err
+}
+
+// isolateNewSite gives a site Create has just made its own user. It runs under the
+// lock Create holds (isolateLocked does not take it), so no other isolate or
+// removal of the site can interleave. It returns why the site was not isolated, or
+// "" when it was. The site stays: a failed isolation is rolled back by isolateLocked.
+func (m *Manager) isolateNewSite(ctx context.Context, domain string) string {
+	if err := m.isolationAvailable(); err != nil {
+		return "the site was created without isolation: " + err.Error()
+	}
+	if err := m.isolateLocked(ctx, domain, func(string) {}); err != nil {
+		return "the site was created without isolation: " + err.Error()
+	}
+	if err := m.accountChanged(ctx, domain); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // checkCreate validates a new site and returns the row to store: the kind, the
