@@ -85,13 +85,17 @@ type PoolSettings struct {
 	MaxRequests int `json:"max_requests"`
 	// IdleTimeout is how long an ondemand child lives without work, in seconds.
 	IdleTimeout int `json:"idle_timeout"`
+	// SlowlogTimeout writes a stack trace to the pool's slow log for a request
+	// that runs longer than this many seconds. 0 turns the slow log off. A pool
+	// saved before this field existed reads 0 until its settings are saved.
+	SlowlogTimeout int `json:"slowlog_timeout"`
 }
 
 // DefaultPoolSettings suit a small site.
 func DefaultPoolSettings() PoolSettings {
 	return PoolSettings{
 		PM: "dynamic", MaxChildren: 5, StartServers: 2, MinSpareServers: 1, MaxSpareServers: 3,
-		MaxRequests: 500, IdleTimeout: 10,
+		MaxRequests: 500, IdleTimeout: 10, SlowlogTimeout: 5,
 	}
 }
 
@@ -111,6 +115,9 @@ func (s PoolSettings) Validate() error {
 	}
 	if s.IdleTimeout < 1 || s.IdleTimeout > 3600 {
 		return bad("idle_timeout", "must be from 1 to 3600 seconds")
+	}
+	if s.SlowlogTimeout < 0 || s.SlowlogTimeout > 3600 {
+		return bad("slowlog_timeout", "must be from 0 (off) to 3600 seconds")
 	}
 	if s.PM == "dynamic" {
 		switch {
@@ -220,6 +227,8 @@ pm.max_spare_servers = {{.S.MaxSpareServers}}
 pm.process_idle_timeout = {{.S.IdleTimeout}}s
 {{- end}}
 pm.max_requests = {{.S.MaxRequests}}
+request_slowlog_timeout = {{.S.SlowlogTimeout}}s
+slowlog = {{.SlowLog}}
 
 catch_workers_output = yes
 php_admin_flag[log_errors] = on
@@ -286,10 +295,10 @@ func (p Paths) RenderPool(pool Pool) ([]byte, error) {
 		return nil, fmt.Errorf("php: web root %q is outside %s and the allowed web roots, where FPM cannot be given it", pool.Root, p.SitesRoot())
 	}
 	return execute("pool", struct {
-		Name, Domain, User, Socket, Root, ErrorLog string
-		S                                          PoolSettings
+		Name, Domain, User, Socket, Root, ErrorLog, SlowLog string
+		S                                                   PoolSettings
 	}{
 		pool.Name, pool.Domain, WWWUser, p.Socket(pool.Version, pool.Name), pool.Root,
-		p.ErrorLog(pool.Domain), pool.Settings,
+		p.ErrorLog(pool.Domain), p.SlowLog(pool.Name), pool.Settings,
 	})
 }

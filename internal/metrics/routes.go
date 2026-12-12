@@ -58,6 +58,115 @@ type RouteStore struct {
 	o       RouteOptions
 	flushMu sync.Mutex
 	sweepAt time.Time
+
+	poolMu sync.Mutex
+	pools  map[poolKey]*poolDelta // warnings not yet written
+}
+
+type poolKey struct {
+	hour int64
+	pool string
+}
+
+type poolDelta struct {
+	maxChildren, busy int64
+}
+
+// PoolWarning counts one saturation warning from PHP-FPM's error log for a pool
+// (plan D8). It is written with the next flush, added to what is stored.
+func (s *RouteStore) PoolWarning(pool string, at time.Time, maxChildren, busy bool) {
+	if pool == "" || at.IsZero() || (!maxChildren && !busy) {
+		return
+	}
+	k := poolKey{at.Unix() / hourSecs * hourSecs, pool}
+	s.poolMu.Lock()
+	defer s.poolMu.Unlock()
+	if s.pools == nil {
+		s.pools = map[poolKey]*poolDelta{}
+	}
+	d := s.pools[k]
+	if d == nil {
+		d = &poolDelta{}
+		s.pools[k] = d
+	}
+	if maxChildren {
+		d.maxChildren++
+	}
+	if busy {
+		d.busy++
+	}
+}
+
+// hourSecs is one hour in seconds; route and pool rows are hourly.
+const hourSecs = 3600
+
+// flushPools adds the pending pool warnings to pool_1h. The counts are taken out
+// of memory first and put back if the write fails, so nothing is lost or counted
+// twice.
+func (s *RouteStore) flushPools(ctx context.Context) error {
+	s.poolMu.Lock()
+	taken := s.pools
+	s.pools = nil
+	s.poolMu.Unlock()
+	if len(taken) == 0 {
+		return nil
+	}
+	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		for k, d := range taken {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO pool_1h (ts, pool, max_children_hits, busy_warnings) VALUES (?,?,?,?)
+				ON CONFLICT(ts, pool) DO UPDATE SET
+				max_children_hits = max_children_hits + excluded.max_children_hits,
+				busy_warnings = busy_warnings + excluded.busy_warnings`,
+				k.hour, k.pool, d.maxChildren, d.busy); err != nil {
+				return fmt.Errorf("metrics: write pool warnings: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		s.poolMu.Lock()
+		if s.pools == nil {
+			s.pools = map[poolKey]*poolDelta{}
+		}
+		for k, d := range taken {
+			cur := s.pools[k]
+			if cur == nil {
+				cur = &poolDelta{}
+				s.pools[k] = cur
+			}
+			cur.maxChildren += d.maxChildren
+			cur.busy += d.busy
+		}
+		s.poolMu.Unlock()
+	}
+	return err
+}
+
+// PoolHour is one pool's saturation warnings for one hour.
+type PoolHour struct {
+	Ts          int64  `json:"ts"`
+	Pool        string `json:"pool"`
+	MaxChildren int64  `json:"max_children_hits"`
+	Busy        int64  `json:"busy_warnings"`
+}
+
+// PoolWarnings returns a pool's saturation warnings over [from, to).
+func (d *DB) PoolWarnings(ctx context.Context, pool string, from, to time.Time) ([]PoolHour, error) {
+	rows, err := d.st.DB().QueryContext(ctx, `SELECT ts, pool, max_children_hits, busy_warnings FROM pool_1h
+		WHERE pool = ? AND ts >= ? AND ts < ? ORDER BY ts`, pool, from.Unix(), to.Unix())
+	if err != nil {
+		return nil, fmt.Errorf("metrics: read pool warnings: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []PoolHour{}
+	for rows.Next() {
+		var p PoolHour
+		if err := rows.Scan(&p.Ts, &p.Pool, &p.MaxChildren, &p.Busy); err != nil {
+			return nil, fmt.Errorf("metrics: read pool warnings: %w", err)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // NewRouteStore builds a RouteStore on db.
@@ -179,6 +288,9 @@ func (s *RouteStore) seedSlow(site string, day int64) []routestat.SlowRequest {
 func (s *RouteStore) Flush(ctx context.Context, now time.Time) error {
 	s.flushMu.Lock()
 	defer s.flushMu.Unlock()
+	if err := s.flushPools(ctx); err != nil {
+		return err
+	}
 	b := s.agg.Snapshot(now)
 	if len(b.Hours) == 0 && len(b.Slow) == 0 {
 		return nil

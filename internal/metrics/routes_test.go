@@ -203,3 +203,28 @@ func TestRouteSeriesHourByHour(t *testing.T) {
 		t.Fatalf("series = %+v", pts)
 	}
 }
+
+func TestPoolWarningsAddUpAcrossFlushes(t *testing.T) {
+	ctx := context.Background()
+	db := openRouteDB(t)
+	s := NewRouteStore(db, RouteOptions{})
+	for i := 0; i < 3; i++ {
+		s.PoolWarning("a_test", routeBase.Add(time.Duration(i)*time.Minute), true, false)
+	}
+	s.PoolWarning("a_test", routeBase, false, true)
+	s.PoolWarning("a_test", routeBase, false, true)
+	if err := s.Flush(ctx, routeBase.Add(10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	s.PoolWarning("a_test", routeBase.Add(20*time.Minute), true, false)
+	if err := s.Flush(ctx, routeBase.Add(30*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.PoolWarnings(ctx, "a_test", routeBase, routeBase.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].MaxChildren != 4 || got[0].Busy != 2 {
+		t.Fatalf("pool hour = %+v, want one row with 4 max-children and 2 busy", got)
+	}
+}
