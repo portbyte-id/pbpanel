@@ -189,3 +189,46 @@ for 100 000 files.
 - Disk quotas per site user.
 - Isolation for proxied apps that run in Docker (they are already separate containers).
 - Isolating static-only sites (nothing executes there; they keep `www` ownership).
+
+## Implementation status (2026-12-12)
+
+Built on `claude/feat-site-isolation-dfed78`: the isolation backend (`internal/isolation`,
+`internal/sites/isolation*.go`), the pool and unit changes (`internal/php`), the file-manager
+owner hook (`internal/fm`), the `/api/sites/{domain}/isolation` routes, migration 0032 and
+smoke script `scripts/smoke/23-isolation.sh`. Gate: `go test` green in WSL (the isolate
+tests run as root); CI golangci-lint clean.
+
+**Not built yet:** the Ingot UI (site isolation section, list chip, warning banner); the
+`site` column is in the schema but cron and apps do not read or write it; `sites.isolate_new`
+(D12) is not wired, so new sites are never isolated at creation.
+
+**Unproven:** Step 0's host spike. The sandbox hosts (`10.10.11.106`, `.107`) timed out on
+port 22 when this work ran, so every host-level claim is code-level only. Smoke 23 has been
+dry-run only.
+
+### Findings from the code-level spike
+
+- The PHP error log is created `www:www 0640` by `prepareLog` and written by the pool workers.
+  Isolation has to give it to the site user too, or the workers lose their log. Added as
+  `chownLog`; restored on removal. This was not in the plan.
+- All pools of one PHP version share the unit's `PrivateTmp`, and the pool template set no
+  `session.save_path`. The isolated pool sets its own session, tmp and upload paths.
+- The unit's `ReadWritePaths` must include the site-data root, and that directory must exist
+  before the unit is written. Added to `writeUnit` and `UnitText`.
+- nginx workers read supplementary groups at start, so `www` needs a reload after joining the
+  site group, before the chown. Done as an nginx apply in `runIsolate`.
+
+### Decisions taken (deviations and choices)
+
+- No maintenance window. PHP keeps serving during the chown: the old `www` pool reads through
+  group membership, and writes the old pool makes during the window can fail. The health check
+  after the change is the gate, and a failed check rolls back from the journal.
+- Delete on an isolated site first dismantles the isolation (D11).
+- Revert (`RemoveIsolation`) walks the tree back to `www` with mode 0755/0644, journaled. The
+  journal is removed on success and on rollback.
+- `FixOwnership` is journal-less: its target is the site owner, not a remembered state.
+- `OwnerOf` for the file manager is a database lookup per call, over isolated sites only.
+- `IsolationOf` reports two checks (nginx in the site group, web root owner). The "stray files"
+  walk is not built.
+- The health probe is `GET http://127.0.0.1:80/` with `Host: <domain>`, redirects not followed.
+- `ProtectProc=invisible` is added to the PHP unit, so it changes the unit text for every pool.
