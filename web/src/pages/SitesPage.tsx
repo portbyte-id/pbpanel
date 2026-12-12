@@ -2,6 +2,7 @@ import { SkeletonRows } from "@/components/ui/skeleton"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { useMemo, useState } from "react"
 
+import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { CreateSiteDialog } from "@/components/CreateSiteDialog"
 import { ErrorState } from "@/components/ErrorState"
 import { Icon } from "@/components/ingot/icons"
@@ -10,10 +11,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TableFilter, TablePagination, TableToolbar, usePagedRows } from "@/components/ui/table-controls"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { MaintChip } from "@/components/SiteMaintenance"
 import { TLSCell } from "@/components/TLSCell"
 import { type AppType, type Site } from "@/lib/api"
 import { matchesQuery } from "@/lib/table"
-import { useApps, useSites, useTLSCerts } from "@/lib/queries"
+import { useApps, useBulkSiteMaint, useMaintSummary, useSites, useTLSCerts } from "@/lib/queries"
 import { sitesTabs, tabFromSearch, tabOfSite, type SitesTab } from "@/lib/sitesTabs"
 import { AppsTable } from "@/pages/AppsPage"
 import { SiteDetailDialog, sectionFromSearch } from "@/pages/SiteDetailPage"
@@ -82,6 +84,12 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
   const [creating, setCreating] = useState(proxy !== undefined)
   const [filter, setFilter] = useState("")
   const [kindFilter, setKindFilter] = useState("all")
+  // Sites ticked for a bulk maintenance change, and the change being confirmed.
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [confirming, setConfirming] = useState<"on" | "off" | null>(null)
+  const maint = useMaintSummary()
+  const bulk = useBulkSiteMaint()
+  const maintByDomain: Record<string, string> = maint.data ?? {}
 
   const siteList = useMemo(() => sites.data ?? [], [sites.data])
   const appList = useMemo(() => apps.data ?? [], [apps.data])
@@ -106,6 +114,23 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
     [tabSites, filter, kindFilter],
   )
   const pager = usePagedRows(visible, `${tab}|${filter}|${kindFilter}`)
+  const allShownPicked = pager.rows.length > 0 && pager.rows.every((site) => picked.has(site.domain))
+  const togglePick = (domain: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev)
+      if (next.has(domain)) next.delete(domain)
+      else next.add(domain)
+      return next
+    })
+  const toggleAllShown = () =>
+    setPicked((prev) => {
+      const next = new Set(prev)
+      for (const site of pager.rows) {
+        if (allShownPicked) next.delete(site.domain)
+        else next.add(site.domain)
+      }
+      return next
+    })
   const stats = useMemo(() => {
     const certsOfSites = tabSites.map((s) => certByDomain.get(s.domain))
     return {
@@ -187,6 +212,20 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
           ]}
         />
       </TableToolbar>
+      {picked.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-fu-lg border border-fu-line bg-fu-surface p-3 text-sm">
+          <span className="mr-auto">{picked.size} selected</span>
+          <Button variant="outline" onClick={() => setConfirming("on")}>
+            Put in maintenance
+          </Button>
+          <Button variant="outline" onClick={() => setConfirming("off")}>
+            Take out of maintenance
+          </Button>
+          <Button variant="ghost" onClick={() => setPicked(new Set())}>
+            Clear selection
+          </Button>
+        </div>
+      )}
       {pager.total === 0 ? (
         <p className="text-muted-foreground text-sm" role="status">
           No rows match the filters.
@@ -198,8 +237,17 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
         <caption className="sr-only">Sites served by nginx</caption>
         <thead className="bg-fu-sunken text-muted-foreground text-left text-xs">
           <tr>
+            <th scope="col" className="px-3 py-1.5 font-medium">
+              <input
+                type="checkbox"
+                aria-label="Select all sites on this page"
+                checked={allShownPicked}
+                onChange={toggleAllShown}
+              />
+            </th>
             <th scope="col" className="px-3 py-1.5 font-medium">Domain</th>
             <th scope="col" className="px-3 py-1.5 font-medium">Type</th>
+            <th scope="col" className="px-3 py-1.5 font-medium">Maintenance</th>
             <th scope="col" className="px-3 py-1.5 font-medium">HTTPS</th>
             <th scope="col" className="px-3 py-1.5 font-medium">Serves</th>
             <th scope="col" className="px-3 py-1.5 font-medium">Other domains</th>
@@ -217,6 +265,14 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
                 void navigate({ to: "/sites/$domain", params: { domain: site.domain }, search: { tab } })
               }}
             >
+              <td className="px-3 py-1.5 pointer-coarse:py-3" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${site.domain}`}
+                  checked={picked.has(site.domain)}
+                  onChange={() => togglePick(site.domain)}
+                />
+              </td>
               <td className="px-3 py-1.5 pointer-coarse:py-3">
                 <Link
                   to="/sites/$domain"
@@ -229,6 +285,9 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
               </td>
               <td className="px-3 py-1.5">
                 <Badge variant="secondary">{kindLabel(site.kind)}</Badge>
+              </td>
+              <td className="px-3 py-1.5">
+                <MaintChip effective={maintByDomain[site.domain]} />
               </td>
               <td className="px-3 py-1.5 whitespace-nowrap">
                 {certs.isPending ? (
@@ -322,6 +381,37 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
         }}
         onCreated={(domain) => void navigate({ to: "/sites/$domain", params: { domain }, search: { tab } })}
       />
+
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null)
+        }}
+        title={
+          confirming === "on"
+            ? `Put ${picked.size} site${picked.size === 1 ? "" : "s"} in maintenance?`
+            : `Take ${picked.size} site${picked.size === 1 ? "" : "s"} out of maintenance?`
+        }
+        confirmLabel={confirming === "on" ? "Put in maintenance" : "Take out of maintenance"}
+        pendingLabel="Applying…"
+        pending={bulk.isPending}
+        error={bulk.error ? "The change could not be made. No site was changed." : null}
+        onConfirm={() =>
+          bulk.mutate(
+            { domains: [...picked], active: confirming === "on" },
+            {
+              onSuccess: () => {
+                setConfirming(null)
+                setPicked(new Set())
+              },
+            },
+          )
+        }
+      >
+        <p className="text-sm">
+          Each site answers with a 503 and its maintenance page. One nginx test and one reload apply it to all of them. If any site cannot take the change, none does.
+        </p>
+      </ConfirmDialog>
 
       {openDomain !== undefined && (
         <SiteDetailDialog

@@ -65,6 +65,41 @@ type MaintState struct {
 	BypassQuery string `json:"bypass_query"`
 }
 
+// MaintSummary is the effective maintenance of every site that has a window on or
+// waiting, keyed by domain: "on", "scheduled" or "overridden_by_disabled". A site
+// not in the map is off. One query, for the sites list.
+func (m *Manager) MaintSummary(ctx context.Context) (map[string]string, error) {
+	rows, err := m.st.DB().QueryContext(ctx, `SELECT m.domain, m.active, COALESCE(m.starts_at, ''), s.disabled
+		FROM site_maint m JOIN sites s ON s.domain = m.domain
+		WHERE m.active = 1 OR COALESCE(m.starts_at, '') <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("sites: maintenance summary: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := make(map[string]string)
+	for rows.Next() {
+		var (
+			domain, starts string
+			active, dis    int
+		)
+		if err := rows.Scan(&domain, &active, &starts, &dis); err != nil {
+			return nil, fmt.Errorf("sites: maintenance summary: %w", err)
+		}
+		switch {
+		case active == 1 && dis == 1:
+			out[domain] = "overridden_by_disabled"
+		case active == 1:
+			out[domain] = "on"
+		default:
+			out[domain] = "scheduled"
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("sites: maintenance summary: %w", err)
+	}
+	return out, nil
+}
+
 // MaintTransition is one scheduled window the cron job switched on (Started) or
 // off.
 type MaintTransition struct {

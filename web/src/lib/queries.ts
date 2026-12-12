@@ -33,6 +33,7 @@ import type { CronJobInput } from "@/lib/cron"
 import { isActiveJob } from "@/lib/jobs"
 import { isUpgradeActive } from "@/lib/update"
 import type { DockerAction } from "@/lib/docker"
+import type { MaintInput } from "@/lib/api"
 import {
   HISTORY_CAP,
   mergeSnapshots,
@@ -49,6 +50,8 @@ export const queryKeys = {
   audit: (limit?: number, before?: number) => ["audit", limit ?? null, before ?? null] as const,
   sites: ["sites"] as const,
   site: (domain: string) => ["sites", domain] as const,
+  siteMaint: (domain: string) => ["sites", domain, "maintenance"] as const,
+  maintSummary: ["maintenance-summary"] as const,
   siteFile: (domain: string) => ["sites", domain, "file"] as const,
   siteIncludes: (domain: string) => ["sites", domain, "includes"] as const,
   siteInclude: (domain: string, name: string) => ["sites", domain, "includes", name] as const,
@@ -224,6 +227,33 @@ export function useSites() {
 
 export function useSite(domain: string) {
   return useQuery({ queryKey: queryKeys.site(domain), queryFn: () => api.site(domain) })
+}
+
+export function useSiteMaint(domain: string) {
+  return useQuery({ queryKey: queryKeys.siteMaint(domain), queryFn: () => api.siteMaint(domain) })
+}
+
+/** The sites in maintenance, by effective state; a site not listed is off. */
+export function useMaintSummary() {
+  return useQuery({ queryKey: queryKeys.maintSummary, queryFn: () => api.siteMaintSummary() })
+}
+
+export function useSetSiteMaint(domain: string) {
+  const client = useQueryClient()
+  return useMutation({
+    meta: { success: "Maintenance saved" },
+    mutationFn: (input: MaintInput) => api.setSiteMaint(domain, input),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.sites }),
+  })
+}
+
+export function useBulkSiteMaint() {
+  const client = useQueryClient()
+  return useMutation({
+    meta: { success: "Maintenance changed" },
+    mutationFn: ({ domains, active }: { domains: string[]; active: boolean }) => api.bulkSiteMaint(domains, active),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.sites }),
+  })
 }
 
 export function useCreateSite() {

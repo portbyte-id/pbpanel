@@ -6,6 +6,7 @@ import { ConfigFilePanel } from "@/components/ConfigFilePanel"
 import { Icon, type IconName } from "@/components/ingot/icons"
 import { ProxyRouteEditor, routesFromDrafts, type RouteDraft } from "@/components/CreateSiteDialog"
 import { SiteControls } from "@/components/SiteControls"
+import { SiteMaintenance } from "@/components/SiteMaintenance"
 import { SiteMetrics } from "@/components/SiteMetrics"
 import { SitePHP } from "@/components/SitePHP"
 import { SiteTLS } from "@/components/SiteTLS"
@@ -43,6 +44,7 @@ export type SiteSection =
   | "proxy"
   | "config"
   | "ssl"
+  | "maintenance"
   | "waf"
   | "php"
   | "rewrite"
@@ -55,6 +57,7 @@ const SECTION_IDS: readonly string[] = [
   "proxy",
   "config",
   "ssl",
+  "maintenance",
   "waf",
   "php",
   "rewrite",
@@ -116,6 +119,7 @@ export function siteSectionList(php: boolean): { id: SiteSection; label: string 
     { id: "proxy", label: "Reverse proxy" },
     { id: "config", label: "Config" },
     { id: "ssl", label: "SSL" },
+    { id: "maintenance", label: "Maintenance" },
     { id: "waf", label: "Firewall" },
     ...(php ? [{ id: "php" as const, label: "PHP version" }] : []),
     ...(php ? [{ id: "rewrite" as const, label: "URL rewrite" }] : []),
@@ -130,6 +134,7 @@ const SECTION_ICONS: Record<SiteSection, IconName> = {
   proxy: "arrow-up-right",
   config: "code",
   ssl: "lock",
+  maintenance: "wrench",
   waf: "shield",
   php: "cpu",
   rewrite: "sliders",
@@ -156,6 +161,7 @@ function SiteSectionContent({
       {section === "proxy" && <SiteProxyRoutes detail={detail} />}
       {section === "config" && <SiteConfig detail={detail} />}
       {section === "ssl" && <SiteTLS detail={detail} />}
+      {section === "maintenance" && <SiteMaintenance domain={detail.domain} />}
       {section === "waf" && <SiteWAF domain={detail.domain} prefill={wafPrefill} />}
       {section === "php" && detail.php_version && <SitePHP detail={detail} />}
       {section === "rewrite" && detail.php_version && <SiteRewriteSection detail={detail} />}

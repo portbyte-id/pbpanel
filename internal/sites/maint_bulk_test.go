@@ -32,6 +32,11 @@ func TestSetMaintManyOnThenOff(t *testing.T) {
 		}
 	}
 
+	sum, err := r.m.MaintSummary(ctx)
+	if err != nil || sum["a.test"] != "on" || sum["b.test"] != "on" || len(sum) != 2 {
+		t.Fatalf("summary while on: %v err=%v", sum, err)
+	}
+
 	off, err := r.m.SetMaintMany(ctx, []string{"a.test", "b.test"}, false)
 	if err != nil {
 		t.Fatal(err)

@@ -86,6 +86,7 @@ describe("the app dialog's domain menu", () => {
       "Reverse proxy",
       "Config",
       "SSL",
+      "Maintenance",
       "Firewall",
       "Metrics",
       "Site logs",

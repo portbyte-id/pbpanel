@@ -59,3 +59,14 @@ func (s *server) handleBulkSiteMaint(n *NginxDeps, w http.ResponseWriter, r *htt
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sites": st})
 }
+
+// handleSiteMaintSummary returns the sites that are in maintenance or have a window
+// waiting, with what they are: the sites list shows them as chips.
+func (s *server) handleSiteMaintSummary(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
+	eff, err := n.Sites.MaintSummary(r.Context())
+	if err != nil {
+		s.writeNginxError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"effective": eff})
+}
