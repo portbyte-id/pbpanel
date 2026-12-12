@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -167,3 +168,23 @@ func checkCookieName(n string) error {
 
 // ErrBadRoot is returned for a cache root that cannot go into an nginx file.
 var ErrBadRoot = errors.New("cache: root must be a clean absolute path with no spaces or quotes")
+
+var sizePattern = regexp.MustCompile(`^([0-9]{1,7})([mMgG])$`)
+
+// ParseSizeMB reads a size such as "512m" or "1g" into megabytes. The unit is
+// required: a bare number would be read as bytes by one reader and as megabytes
+// by another.
+func ParseSizeMB(v string) (int, error) {
+	m := sizePattern.FindStringSubmatch(strings.TrimSpace(v))
+	if m == nil {
+		return 0, fmt.Errorf("cache: a size is a whole number and a unit, m or g, such as 1g or 512m; got %q", v)
+	}
+	n, err := strconv.Atoi(m[1])
+	if err != nil {
+		return 0, fmt.Errorf("cache: size %q is out of range", v)
+	}
+	if m[2] == "g" || m[2] == "G" {
+		n *= 1024
+	}
+	return n, nil
+}

@@ -118,3 +118,30 @@ func TestDeleteSiteRemovesZones(t *testing.T) {
 		t.Error("the zone directories of a deleted site were left behind")
 	}
 }
+
+func TestCheckPurgeScopesAndPaths(t *testing.T) {
+	good := []struct {
+		scope PurgeScope
+		value string
+	}{{PurgeScopeSite, ""}, {PurgeScopeURL, "/index.html?x=1"}, {PurgeScopePrefix, "/blog/"}}
+	for _, g := range good {
+		if err := CheckPurge(g.scope, g.value); err != nil {
+			t.Errorf("CheckPurge(%s, %q): %v", g.scope, g.value, err)
+		}
+	}
+	bad := []struct {
+		scope PurgeScope
+		value string
+		field string
+	}{
+		{"everything", "", "scope"},
+		{PurgeScopeURL, "index.html", "value"},
+		{PurgeScopePrefix, "/a b", "value"},
+	}
+	for _, b := range bad {
+		var ve *ValidationError
+		if err := CheckPurge(b.scope, b.value); !errors.As(err, &ve) || ve.Field != b.field {
+			t.Errorf("CheckPurge(%s, %q) = %v; want a %s error", b.scope, b.value, err, b.field)
+		}
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strings"
 
 	"github.com/portbyte-id/server-panel/internal/cache"
 	"github.com/portbyte-id/server-panel/internal/confedit"
@@ -221,4 +222,82 @@ func storeCache(ctx context.Context, tx *sql.Tx, domain string, c cache.Config) 
 		return fmt.Errorf("sites: store the cache settings of %s: %w", domain, err)
 	}
 	return nil
+}
+
+// PurgeScope names what a purge removes.
+type PurgeScope string
+
+// The purge scopes: the whole site's cache, one URL, or every URL under a prefix.
+const (
+	PurgeScopeSite   PurgeScope = "site"
+	PurgeScopeURL    PurgeScope = "url"
+	PurgeScopePrefix PurgeScope = "prefix"
+)
+
+// CheckPurge checks a purge request before a job is started, so a bad request is
+// refused without queuing anything: the scope must be known, and a URL or prefix
+// must be a path that starts with a slash and has no whitespace or quotes.
+func CheckPurge(scope PurgeScope, value string) error {
+	switch scope {
+	case PurgeScopeSite:
+		return nil
+	case PurgeScopeURL, PurgeScopePrefix:
+		if !strings.HasPrefix(value, "/") || len(value) > 2048 || strings.ContainsAny(value, " \t\r\n\"'\\;{}") {
+			return invalid("value", "the %s to purge must start with / and contain no spaces or quotes", scope)
+		}
+		return nil
+	}
+	return invalid("scope", "the scope must be site, url or prefix, not %q", scope)
+}
+
+// PurgeCache removes a site's cached responses: all of them, one URL, or every
+// URL under a prefix. It returns how many cached responses were removed; a site
+// purge returns 0, since it empties the zones without counting them. progress,
+// when set, is called as a prefix purge reads files. Other features call this as
+// the hook that clears a site's cache after a change that makes it stale.
+func (m *Manager) PurgeCache(ctx context.Context, domain string, scope PurgeScope, value string, progress func(read int)) (int, error) {
+	if err := CheckPurge(scope, value); err != nil {
+		return 0, err
+	}
+	s, err := m.get(ctx, m.st.DB(), domain)
+	if err != nil {
+		return 0, err
+	}
+	p := m.purger()
+	hosts := append([]string{s.Domain}, s.Aliases...)
+	switch scope {
+	case PurgeScopeURL:
+		return p.PurgeURL(s.Domain, hosts, value)
+	case PurgeScopePrefix:
+		return p.PurgePrefix(s.Domain, hosts, value, progress)
+	}
+	return 0, p.PurgeSite(s.Domain)
+}
+
+// PurgeAllCache empties the zones of every site and returns how many sites it
+// went through. A site with no zone is a no-op.
+func (m *Manager) PurgeAllCache(ctx context.Context) (int, error) {
+	list, err := m.List(ctx)
+	if err != nil {
+		return 0, err
+	}
+	p := m.purger()
+	for i, s := range list {
+		if err := ctx.Err(); err != nil {
+			return i, err
+		}
+		if err := p.PurgeSite(s.Domain); err != nil {
+			return i, err
+		}
+	}
+	return len(list), nil
+}
+
+// CacheBytes is the size on disk of a site's cache zones.
+func (m *Manager) CacheBytes(ctx context.Context, domain string) (int64, error) {
+	s, err := m.get(ctx, m.st.DB(), domain)
+	if err != nil {
+		return 0, err
+	}
+	return m.purger().SiteBytes(s.Domain)
 }

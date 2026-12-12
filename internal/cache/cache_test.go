@@ -268,3 +268,33 @@ func TestMatchesKeyHTTPS(t *testing.T) {
 		t.Fatal("POST key matched")
 	}
 }
+
+func TestParseSizeMB(t *testing.T) {
+	good := map[string]int{"1g": 1024, "512m": 512, "2G": 2048, " 16M ": 16}
+	for in, want := range good {
+		got, err := ParseSizeMB(in)
+		if err != nil || got != want {
+			t.Errorf("ParseSizeMB(%q) = %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "1024", "1t", "g", "1.5g", "-1m"} {
+		if _, err := ParseSizeMB(in); err == nil {
+			t.Errorf("ParseSizeMB(%q) must refuse a size without a whole number and a unit", in)
+		}
+	}
+}
+
+func TestSiteBytesSumsZoneFiles(t *testing.T) {
+	root := t.TempDir()
+	fcgi, proxy := Dirs(root, "sized.test")
+	writeEntry(t, fcgi, "httpsGETsized.test/a")
+	writeEntry(t, proxy, "httpsGETsized.test/b")
+	p := Purger{Root: root}
+	got, err := p.SiteBytes("sized.test")
+	if err != nil || got <= 0 {
+		t.Fatalf("SiteBytes = %d, %v; want the size of the two entries", got, err)
+	}
+	if empty, err := p.SiteBytes("never.test"); err != nil || empty != 0 {
+		t.Fatalf("a site with no zone must be 0 bytes, got %d, %v", empty, err)
+	}
+}

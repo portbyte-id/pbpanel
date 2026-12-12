@@ -568,7 +568,7 @@ func TestGroupsAreOrderedAndComplete(t *testing.T) {
 		"Login":   {"login.max_attempts", "login.lockout"},
 		"Session": {"session.idle_timeout"},
 		"PHP":     {"php.versions"},
-		"Sites":   {"sites.web_roots"},
+		"Sites":   {"sites.web_roots", "cache.default_max_size", "cache.zone_mb"},
 		"Files": {"fm.editor.max_bytes", "fm.upload.chunk_max_bytes", "fm.upload.sweep_age",
 			"fm.trash.max_bytes", "fm.trash.retention_days", "fm.archive.max_bytes", "fm.archive.max_entries"},
 		"TLS": {"tls.acme.directory", "tls.acme.email", "tls.acme.eab_kid", "tls.acme.eab_hmac_key",

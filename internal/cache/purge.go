@@ -210,3 +210,35 @@ func matchesKey(key string, hosts map[string]bool, prefix string) bool {
 	host, uri := rest[:slash], rest[slash:]
 	return hosts[host] && strings.HasPrefix(uri, prefix)
 }
+
+// SiteBytes is the size on disk of a site's zones. It walks the files, so it is
+// slow on a large zone; the caller decides how often to ask.
+func (p Purger) SiteBytes(domain string) (int64, error) {
+	var total int64
+	for _, dir := range p.zoneDirs(domain) {
+		err := filepath.WalkDir(dir, func(f string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if os.IsNotExist(err) {
+					return nil
+				}
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			info, err := d.Info()
+			if err != nil {
+				if os.IsNotExist(err) {
+					return nil
+				}
+				return err
+			}
+			total += info.Size()
+			return nil
+		})
+		if err != nil {
+			return total, err
+		}
+	}
+	return total, nil
+}
