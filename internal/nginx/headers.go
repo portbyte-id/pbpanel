@@ -273,3 +273,12 @@ func checkOrigins(in []string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// Empty reports whether the configuration sends nothing at all: no alias
+// redirect, no preset, no CSP, no CORS and no custom header. The site file then
+// needs no headers or redirects block, and an existing one is left empty.
+func (c HeaderConfig) Empty() bool {
+	return (c.AliasRedirect == "" || c.AliasRedirect == AliasOff) &&
+		c.Security == (Security{}) && c.CSP == (CSP{}) &&
+		len(c.CORS.Origins) == 0 && !c.CORS.Credentials && len(c.Custom) == 0
+}

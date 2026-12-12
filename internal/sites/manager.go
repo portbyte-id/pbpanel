@@ -616,6 +616,11 @@ func (m *Manager) allFiles(ctx context.Context, s Site) ([]confedit.File, error)
 		return nil, err
 	}
 	files = append(files, sf)
+	docs, err := m.storedSiteHTTP(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, confedit.File{Path: m.p.SiteHTTPFile(s.Domain), Content: docs.File})
 	if rendered, ok, err := m.wafSiteFiles(ctx, s.Domain); err != nil {
 		return nil, err
 	} else if ok {
@@ -645,6 +650,7 @@ func (m *Manager) Delete(ctx context.Context, domain string) (DeleteResult, erro
 	for _, name := range []string{nginx.IncludeListen, nginx.IncludeNames, nginx.IncludeACME, nginx.IncludeProxy, nginx.IncludePHP} {
 		files = append(files, confedit.File{Path: m.p.SiteInclude(s.Domain, name), Delete: true})
 	}
+	files = append(files, confedit.File{Path: m.p.SiteHTTPFile(s.Domain), Delete: true})
 	if m.waf != nil {
 		files = append(files, m.waf.RemovedFiles(s.Domain)...)
 		// The module loader goes too when this was the last site that needed it,
@@ -945,6 +951,12 @@ func (m *Manager) deleteRow(ctx context.Context, domain string) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM site_proxy_routes WHERE domain = ?`, domain); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM site_redirects WHERE domain = ?`, domain); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM site_headers WHERE domain = ?`, domain); err != nil {
 			return err
 		}
 		if err := waf.DeleteTx(ctx, tx, domain); err != nil {

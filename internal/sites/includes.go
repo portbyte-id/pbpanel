@@ -560,5 +560,19 @@ func (m *Manager) managedFiles(ctx context.Context, s Site) ([]confedit.File, er
 		}
 		patch.set(FeaturePHP, body)
 	}
+	// The redirect and header blocks of a site made before they existed are
+	// inserted here, but only when there is something to say; the boot reconcile
+	// runs this for every site.
+	docs, err := m.storedSiteHTTP(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	if err := patch.putBlock(nginx.BlockRedirects, docs.RedirectsBlock, docs.redirectsWanted()); err != nil {
+		return nil, err
+	}
+	if err := patch.putBlock(nginx.BlockHeaders, docs.HeadersBlock, !docs.Headers.Empty()); err != nil {
+		return nil, err
+	}
+	files = append(files, confedit.File{Path: m.p.SiteHTTPFile(s.Domain), Content: docs.File})
 	return append(patch.files(), files...), nil
 }
