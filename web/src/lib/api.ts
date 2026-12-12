@@ -624,6 +624,44 @@ export interface NginxSettings {
   server_tokens: boolean
   /** Comma-separated cipher names from chacha20, aes128, aes256, most preferred first. */
   tls_ciphers: string
+  compression: NginxCompression
+  http3: NginxHTTP3
+}
+
+/** How response bodies are compressed. Levels: brotli 1-11, zstd 1-19, gzip 1-9. */
+export interface NginxCompression {
+  brotli: boolean
+  brotli_level: number
+  zstd: boolean
+  zstd_level: number
+  gzip_level: number
+  /** MIME types every algorithm compresses; text/html is added for brotli and zstd. */
+  types: string[]
+  /** Serve precompressed .br, .zst and .gz files beside an asset when they exist. */
+  static: boolean
+}
+
+export interface NginxHTTP3 {
+  enabled: boolean
+  retry: boolean
+  gso: boolean
+}
+
+/** One site's row of the HTTP/3 status. Alt-Svc is "" when the site did not send it. */
+export interface HTTP3Site {
+  domain: string
+  certificate: boolean
+  alt_svc: string
+  error?: string
+}
+
+/** What the panel can see of HTTP/3 on this host, without a QUIC client. */
+export interface HTTP3Status {
+  enabled: boolean
+  /** listening: a UDP socket is bound to 443; closed: none is; unknown: the kernel table cannot be read. */
+  udp_443: "listening" | "closed" | "unknown"
+  sites: HTTP3Site[]
+  note: string
 }
 
 export interface ReconcileStep {
@@ -1349,6 +1387,11 @@ export class ApiClient {
       body: JSON.stringify(input),
     })
     return res.job_id
+  }
+
+  /** The HTTP/3 status: the switch, each site's Alt-Svc and UDP 443 on this host. */
+  async nginxHTTP3(): Promise<HTTP3Status> {
+    return this.request<HTTP3Status>("/api/nginx/http3")
   }
 
   async nginxSettings(): Promise<NginxSettings> {
