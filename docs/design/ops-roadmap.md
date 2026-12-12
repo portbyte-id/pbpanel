@@ -8,7 +8,7 @@ build them, and the decisions that cross plan boundaries. Each plan's own §3 li
 | # | Feature | Plan | New package | Migration | Smoke script |
 |---|---|---|---|---|---|
 | 3 | Notifications and alerts | `notifications-plan.md` | `internal/notify` | 0022 | `10-notifications.sh` |
-| 1 | Site and panel backups | `backups-plan.md` | `internal/backup` | 0023 | `11-backups.sh` |
+| 1 | Panel configuration backups (site data: zerobyte) | `backups-plan.md` | `internal/backup` | 0023 | `11-backups.sh` |
 | 4 | Metrics history | `metrics-history-plan.md` | (extends `sysinfo`, `wafmon`) + `metrics.db` | 0024 | `12-metrics-history.sh` |
 | 15 | Automatic IP bans | `auto-ban-plan.md` | `internal/autoban` | 0025 | `13-autoban.sh` |
 | 16 | Security checks | `security-checks-plan.md` | `internal/security` | 0026 | `14-security.sh` |
@@ -59,7 +59,7 @@ Merge those one at a time.
 | X2 | **Plain-text secret settings.** Backups, notifications and config-as-code all found that `Secret` settings (Turnstile secret, EAB HMAC key) are stored unencrypted. | Fix once, as a separate small change before backups: seal `Secret` settings with secretbox. Each plan currently works around it on its own. |
 | X3 | **New dependencies.** zstd (backups D2), YAML (config D1), age (X1). | Accept all three. Each one replaces hand-written code that would be larger and riskier. |
 | X4 | **Daemon-down CLI commands.** `pbp restore panel` (backups D11) and `pbp config apply` (config D9) both refuse while the daemon runs. | Keep that for v1. A root-only Unix socket to the daemon would serve both later; design it once, not twice. |
-| X5 | **Config-as-code scope.** Should it export the tables the other five plans add? | Yes: notification channels, backup plans and targets, jails, alert rules and accepted security risks are all declarative. Credentials follow config D3 (left out unless encrypted). |
+| X5 | **Config-as-code scope.** Should it export the tables the other five plans add? | Yes: notification channels, the backup plan, jails, alert rules and accepted security risks are all declarative. Credentials follow config D3 (left out unless encrypted). |
 
 ## 4. Existing defects found while planning (not fixed by any plan)
 

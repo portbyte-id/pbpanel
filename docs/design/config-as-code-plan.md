@@ -38,7 +38,7 @@ web roots, restored on the same panel version, for disaster recovery. This featu
 human-readable, diffable, portable layer: a document a person reviews in a pull request, applies to
 a different host or a newer panel version, and partially (one site). It never carries web-root
 content, the ACME account, issued private keys, job history, audit rows, sessions or the admin
-password. To clone a host fully: restore web roots from a backup, then apply a config document.
+password. To clone a host fully: restore the panel from a backup (configuration), restore site data from zerobyte, then apply a config document.
 
 What does **not** change: the confedit pipeline, the service methods (they are called, not
 bypassed: no applier writes SQL to a definition table), the firewall's 60 s confirm-or-rollback,
@@ -226,7 +226,7 @@ The passphrase and decrypted secrets are never written to job rows, audit rows o
 
 | Thing | Why | Import does |
 |---|---|---|
-| Web-root content, app binaries | bytes, not config | creates an empty root with the placeholder page only if missing; points to the backups plan |
+| Web-root content, app binaries | bytes, not config | creates an empty root with the placeholder page only if missing; site data is zerobyte's, not the backup plan's |
 | ACME-issued certs and keys | bound to the account and CA | queues an issue job per site with `tls.source` http01/dns01; failure is a follow-up, the site serves HTTP |
 | ACME account | per CA, per host | registered on first issue on the new host |
 | PHP builds | runtime artefacts | `php.version` missing or extension set differs: queue `StartPull` / `StartRebuild`, wait |
@@ -369,7 +369,7 @@ the Store; re-confirm IPs before running).
 1. On A, create: a static site, a PHP 8.3 site with Laravel rewrite and a pool tweak, a proxy site
    with two routes, WAF on one site, global WAF bot block, two firewall rules, one block entry, one
    app, one cron job, one DNS provider, a Turnstile secret.
-2. `pbp config export --secrets encrypted -o a.yaml` on A; copy web roots with the backups tool.
+2. `pbp config export --secrets encrypted -o a.yaml` on A; copy web roots with zerobyte.
 3. On B: `pbp config plan -f a.yaml` lists creates only and a PHP 8.3 build follow-up; no blockers.
 4. Apply from the B UI with the passphrase; confirm the firewall within 60 s.
 5. Every site answers on B with `curl --resolve` (static page, `index.php`, both proxy routes); the
@@ -401,7 +401,7 @@ the Store; re-confirm IPs before running).
 
 ## 8. Out of scope
 
-- Byte-exact backup and restore of `panel.db` and web roots (`backups-plan.md`).
+- Byte-exact backup and restore of the panel configuration (`backups-plan.md`); web roots are zerobyte's.
 - Continuous reconciliation / GitOps pull from a repository; drift alerts.
 - Multi-host fleet management, templating, variables or overlays inside the document.
 - Carrying raw hand-edited nginx or php.ini text (D10), Docker containers, SSH keys, users.
