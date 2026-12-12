@@ -61,6 +61,10 @@ The daemon serves a REST/JSON API under `/api` and the embedded SPA elsewhere. T
 | `GET` | `/api/sites/{domain}/includes/{name}` |
 | `PUT` | `/api/sites/{domain}/includes/{name}` |
 | `POST` | `/api/sites/{domain}/regenerate` |
+| `GET` | `/api/sites/{domain}/maintenance` |
+| `PUT` | `/api/sites/{domain}/maintenance` |
+| `GET` | `/api/sites/maintenance` |
+| `POST` | `/api/sites/maintenance` |
 | `GET` | `/api/sites/{domain}/waf` |
 | `PUT` | `/api/sites/{domain}/waf` |
 | `GET` | `/api/waf/status` |
