@@ -8,7 +8,7 @@ to the form. Decisions remain unratified. No migration (settings live in the exi
 `nginx_settings` JSON and in the per-site cache/headers rows).
 
 Written after reading the nginx build (`internal/nginx/builder.Dockerfile`, `builder.go`,
-`prebuilt.go` `RecipeID`, `docs/design/prebuilt-runtimes.md`), the module loaders
+the module loaders
 (`internal/waf/render.go` `ModuleFile`, `internal/waf/openappsec.go`, `Paths.WAFMainDir`,
 `panel-main.conf`), the HTTP settings form (`internal/nginx/settings.go` `HTTPSettings`,
 `httpIncludeTemplate`), the TLS include (`tlsIncludeTemplate`) and the firewall's web ports
@@ -48,8 +48,7 @@ check that a site really answers over HTTP/3.
   allows it on one `listen` per address:port in the whole config). Without it, QUIC packets for
   one connection can reach a worker that does not own it when there is more than one worker;
   nginx handles this with its own packet routing (eBPF on Linux when `quic_bpf on` is set).
-- **The recipe ID** (`RecipeID`) changes when the build recipe changes, so adding modules means a
-  new build for every host and a new prebuilt package from CI.
+- Adding modules means a new nginx build for every host, since nginx is compiled on the host.
 
 ## 3. Decisions (unratified recommendations)
 
@@ -79,7 +78,6 @@ check that a site really answers over HTTP/3.
 - Post-build checks next to the existing ones (`test -f "$P/modules/…so"` for each, and
   `nginx -t` with all `load_module` lines on in a scratch config).
 - The new module files are part of the build directory, so swap/rollback keep working unchanged.
-- `RecipeID` changes; CI's prebuilt workflow picks this up with no code change.
 
 ### 4.2 Settings (`internal/nginx/settings.go`)
 
@@ -116,7 +114,7 @@ switch to h3 (DevTools protocol column) and that `curl --http3` from a client wi
 measure `quic_retry` handshake cost and `quic_gso` support on the sandbox kernel; run 30 minutes
 of mixed traffic with zstd on and check the error log.
 
-### Step 1: build recipe + checks; local build on the sandbox succeeds; RecipeID changes
+### Step 1: build recipe + checks; local build on the sandbox succeeds
 
 ### Step 2: settings fields, validation, render, golden tests (`testdata/panel-http-*.golden`,
 `tls-*.golden`)

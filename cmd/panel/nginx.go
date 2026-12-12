@@ -214,10 +214,7 @@ type nginxStack struct {
 	WAF *waf.Engine
 	// Appsec is the open-appsec agent: the Store card, its install and uninstall
 	// jobs, and the availability the firewall pages report.
-	Appsec *appsec.Manager
-	// Prebuilt reports whether the next nginx build may take a CI-built package.
-	Prebuilt func(ctx context.Context) bool
-
+	Appsec   *appsec.Manager
 	phpMu    sync.Mutex
 	phpSteps []sites.PHPStep
 }
@@ -239,25 +236,7 @@ func newNginxStack(st *store.Store, reg *settings.Registry, layout install.Layou
 		return nil, err
 	}
 	run := nginx.ExecRunner{}
-	// A build takes a package CI already compiled when the operator turned that on
-	// and one fits this host; otherwise Docker compiles it here. Both settings are
-	// read per build, so the Settings page applies to the next one.
-	prebuiltOn := func(ctx context.Context) bool {
-		on, err := reg.Bool(ctx, settings.KeyRuntimesPrebuilt)
-		return err == nil && on
-	}
-	builder := &nginx.Prebuilt{
-		Fallback: nginx.DockerBuilder{Eng: eng, P: paths},
-		P:        paths,
-		Enabled:  prebuiltOn,
-		URL: func(ctx context.Context) string {
-			u, err := reg.Str(ctx, settings.KeyRuntimesURL)
-			if err != nil {
-				return ""
-			}
-			return u
-		},
-	}
+	builder := nginx.DockerBuilder{Eng: eng, P: paths}
 	imgs, err := nginx.NewImages(paths, run, builder, images.NewCatalog(st), logger)
 	if err != nil {
 		return nil, err
@@ -410,7 +389,7 @@ func newNginxStack(st *store.Store, reg *settings.Registry, layout install.Layou
 
 	return &nginxStack{
 		Editor: ed, Service: live, Global: global, Sites: mgr, Paths: paths, PHP: phpMgr, Images: imgs, Runtime: runtime,
-		Guard: guardHandler, WAF: wafEngine, Appsec: appsecMgr, Prebuilt: prebuiltOn,
+		Guard: guardHandler, WAF: wafEngine, Appsec: appsecMgr,
 		Reconciler: &sites.Reconciler{
 			Sites: mgr, Global: global,
 			Recover: ed.Recover,
@@ -475,7 +454,6 @@ func (n *nginxStack) deps() *httpapi.NginxDeps {
 		Sites: n.Sites, Global: n.Global, History: n.Editor,
 		Service: n.Service, Reconciler: n.Reconciler, Paths: n.Paths,
 		PHP: n.PHP, PHPReconcile: n.phpReconcile, Images: n.Images, Container: n.Runtime,
-		Prebuilt: n.Prebuilt,
 	}
 }
 

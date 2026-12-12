@@ -100,7 +100,6 @@ Done when every item above has a recorded answer and D4/D5 are settled.
   `$P/modules/` and its libraries into `$P/lib/` with the same `patchelf` RUNPATH treatment.
 - `builder.go`: `openAppsecAttachmentVersion`, its digest, and placeholders. Add the module to the
   build's self-check (`test -f ...ngx_cp_attachment_module.so`, `ldd` clean) and to `BuildSource`.
-- The CI package workflow uses `BuildSpec`, so prebuilt nginx picks the change up with no extra work.
 - Test: the existing real-Docker build test asserts the module exists and `nginx -t` passes with a
   config that loads it (agent absent; the module must still load).
 

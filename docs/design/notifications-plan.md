@@ -278,7 +278,7 @@ Absolute links: `notify.panel_url` if set, else `https://<panel.domain>:<panel.p
 | `notify.rate.per_hour` | int | `30` | D5; per channel |
 | `notify.events.keep` | int | `1000` | D13 |
 | `notify.events.retain_age` | duration | `720h` | D13 |
-| `notify.panel_url` | string, optional | `""` | https URL used for links; validated like `runtimes.url` |
+| `notify.panel_url` | string, optional | `""` | https URL used for links; must start with `https://` |
 | `notify.label` | string, optional | `""` | Host label in messages; empty = `os.Hostname()` |
 
 ### 4.5 API routes (`internal/httpapi/handlers_notify.go`, `Deps.Notify`, nil = 503)

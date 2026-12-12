@@ -83,13 +83,6 @@ func (i *Images) family(version string) (*images.Family, error) {
 			Swap: i.swap,
 		},
 	}
-	// A builder that can take a prebuilt package names the ID it will build under,
-	// because that ID is compiled into the package's prefix.
-	if picker, ok := i.b.(IDPicker); ok {
-		opts.ChooseID = func(ctx context.Context, exists func(id string) bool) (string, bool) {
-			return picker.PickID(ctx, version, exists)
-		}
-	}
 	fam, err := images.NewFamily(opts)
 	if err != nil {
 		return nil, err

@@ -393,7 +393,7 @@ the Store; re-confirm IPs before running).
   factor is age's default. Unencrypted exports with `secretRef`s are safe to commit.
 - **Schema drift** as packages grow fields: the reflection test (D14) and the golden export fail
   first; every new field needs a schema entry and, if renamed, an upgrader.
-- **Long PHP builds** inside one job: minutes per version; prebuilt runtimes setting shortens it.
+- **Long PHP builds** inside one job: minutes per version.
 - **Service methods built for the UI** may do more than the applier wants (e.g. `Create` writes a
   placeholder page). Accepted: calling them is what keeps validation honest.
 - **CLI apply needs the daemon stopped** (D9): awkward for a fresh host; the UI path is the

@@ -92,7 +92,6 @@ group:
 | Firewall | `waf.turnstile.site_key`, `waf.turnstile.secret` |
 | Cron | `cron.allow_shell` |
 | Logs | `logs.rotate.max_bytes`, `logs.rotate.max_age`, `logs.rotate.keep`, `logs.rotate.retain_age` |
-| Runtimes | `runtimes.prebuilt`, `runtimes.url` |
 
 Each key's default, validation and restart flag are defined next to it in `internal/settings/keys.go`.
 <!-- END AUTO-GENERATED -->

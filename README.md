@@ -21,7 +21,7 @@ Out of scope: databases, a web terminal, multiple users or roles, Git deployment
 
 ## Cryptography
 
-Every nginx the panel installs, whether built on the host or taken from a CI-built package, is compiled against OpenSSL 3.5 (the newest patch at build time) and links it statically. Each site's TLS therefore comes from one known crypto library rather than whatever the host ships. OpenSSL 3.5 is a long-term release and the first with the post-quantum algorithms ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) built in.
+Every nginx the panel installs is compiled on the host against OpenSSL 3.5 (the newest patch at build time) and links it statically. Each site's TLS therefore comes from one known crypto library rather than whatever the host ships. OpenSSL 3.5 is a long-term release and the first with the post-quantum algorithms ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) built in.
 
 - **Post-quantum key exchange, on by default.** OpenSSL 3.5 puts the hybrid `X25519MLKEM768` group first in its default group list, and the panel leaves nginx's `ssl_ecdh_curve` at its default of `auto`, which does not override that list. A TLS 1.3 client that offers the hybrid group therefore gets a post-quantum handshake, and one that does not falls back to X25519 or P-256. There is no per-site setting to turn on.
 - **Protocols.** TLS 1.3 and TLS 1.2, HTTP/2, and HTTP/3 over QUIC on UDP 443.
