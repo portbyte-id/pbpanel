@@ -1,6 +1,10 @@
 # Brotli and zstd compression, and HTTP/3 that browsers actually use: plan
 
-Status: **plan, not started; decisions unratified.** No migration (settings live in the existing
+Status: **built on the branch, not run on a host.** Steps 1–5 are committed (`65e53f8`, `2d4d3f7`,
+`dc40874`, `657520b`, and the smoke commit). Unproven: the builder image compile, a real HTTP/3
+request (`curl --http3`), the zstd soak, and the host gate `scripts/smoke/19-compression-http3.sh`
+(dry-run only). Not built: per-site compression off (D7), HTTPS DNS hint (D11), capability reporting
+to the form. Decisions remain unratified. No migration (settings live in the existing
 `nginx_settings` JSON and in the per-site cache/headers rows).
 
 Written after reading the nginx build (`internal/nginx/builder.Dockerfile`, `builder.go`,
