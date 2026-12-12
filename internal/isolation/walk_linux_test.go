@@ -4,8 +4,10 @@ package isolation
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -131,5 +133,70 @@ func TestChownTreeStopsWhenTheContextIsCancelled(t *testing.T) {
 	cancel()
 	if _, err := ChownTree(ctx, root, os.Getuid(), os.Getgid(), 0o750, 0o640, nil, nil); err == nil {
 		t.Fatal("a cancelled walk reported success")
+	}
+}
+
+func ownerOf(t *testing.T, path string) int {
+	t.Helper()
+	uid, _, err := Owner(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return uid
+}
+
+// A hard link is a second name for the same file, so changing the owner through
+// the name inside the tree would take the file from whoever holds the other one.
+func TestChownTreeRefusesAFileAlsoNamedOutsideTheTree(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("changing owners needs root")
+	}
+	root, outside := makeTree(t)
+	planted := filepath.Join(root, "dir", "planted")
+	if err := os.Link(outside, planted); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ChownTree(context.Background(), root, 23456, 23456, 0o750, 0o640, nil, nil)
+	if !errors.Is(err, ErrHardLink) || !strings.Contains(err.Error(), planted) {
+		t.Fatalf("ChownTree error = %v, want ErrHardLink naming %s", err, planted)
+	}
+	if got := ownerOf(t, outside); got != 0 {
+		t.Errorf("the other name's owner is %d, want it still 0", got)
+	}
+	if got := modeOf(t, outside); got != 0o600 {
+		t.Errorf("the other name's mode is %o, want it still 600", got)
+	}
+}
+
+// Un-isolating must still work: the site's user may link its own files, and a
+// link to a file that already has the shared owner needs no change.
+func TestReturnTreeTakesBackTheSitesOwnHardLinks(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("changing owners needs root")
+	}
+	root, outside := makeTree(t)
+	ctx := context.Background()
+	const site, shared = 23456, 34567
+	if _, err := ChownTree(ctx, root, site, site, 0o750, 0o640, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	file, again := filepath.Join(root, "dir", "file"), filepath.Join(root, "again")
+	if err := os.Link(file, again); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(outside, shared, shared); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(outside, filepath.Join(root, "shared")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReturnTree(ctx, root, site, shared, shared, 0o755, 0o644, nil, nil); err != nil {
+		t.Fatalf("ReturnTree: %v", err)
+	}
+	if got := ownerOf(t, again); got != shared {
+		t.Errorf("the site's own link is owned by %d, want %d", got, shared)
+	}
+	if got := modeOf(t, outside); got != 0o600 {
+		t.Errorf("a file that already had the shared owner was changed: mode %o, want 600", got)
 	}
 }

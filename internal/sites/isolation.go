@@ -383,7 +383,7 @@ func (m *Manager) dismantle(ctx context.Context, s Site, state string, st *isoSt
 		}
 	} else {
 		say("giving the web root back to " + nginx.WWWUser)
-		errs = append(errs, m.revertTree(ctx, s.Root, jpath, say))
+		errs = append(errs, m.revertTree(ctx, s.Root, r.uid, jpath, say))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err
@@ -427,12 +427,12 @@ func (m *Manager) restorePool(ctx context.Context, s Site, ver string) error {
 
 // revertTree walks a tree to www, journaled. A failure is returned as it is: the
 // row stays reverting and a retry walks the tree again.
-func (m *Manager) revertTree(ctx context.Context, root, jpath string, say func(string)) error {
+func (m *Manager) revertTree(ctx context.Context, root string, siteUID int, jpath string, say func(string)) error {
 	j, err := isolation.OpenJournal(jpath)
 	if err != nil {
 		return err
 	}
-	_, err = isolation.ChownTree(ctx, root, nginx.WWWUID, nginx.WWWGID, sharedDirMode, sharedFileMode, j, func(n int) {
+	_, err = isolation.ReturnTree(ctx, root, siteUID, nginx.WWWUID, nginx.WWWGID, sharedDirMode, sharedFileMode, j, func(n int) {
 		say(fmt.Sprintf("%d inodes changed", n))
 	})
 	if cerr := j.Close(); err == nil && cerr != nil {

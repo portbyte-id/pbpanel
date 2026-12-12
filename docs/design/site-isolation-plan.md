@@ -232,3 +232,13 @@ dry-run only.
   walk is not built.
 - The health probe is `GET http://127.0.0.1:80/` with `Host: <domain>`, redirects not followed.
 - `ProtectProc=invisible` is added to the PHP unit, so it changes the unit text for every pool.
+
+### Hard links
+
+All sites share `www` until they are isolated, so one site can put a hard link to another
+site's file inside its own root, and a plain tree walk would hand that file over. A regular file
+with more than one name is therefore changed only when this site's user already owns it, is left
+alone when it already has the target owner, and otherwise fails the job with `ErrHardLink`
+naming the path. Isolating a site with any hard-linked file fails and rolls back; replace the file
+with a copy (`cp --preserve=all file tmp && mv tmp file`) and retry. Accepting links whose names
+are all inside the tree was rejected: counting names races with renames during the walk.

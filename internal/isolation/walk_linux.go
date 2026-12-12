@@ -11,7 +11,18 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ChownTree changes the owner of root and everything under it to uid and gid:
+// ChownTree gives a site's tree to the site's user, uid. See walk for the rules.
+func ChownTree(ctx context.Context, root string, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
+	return walk(ctx, root, uid, uid, gid, dirMode, fileMode, j, progress)
+}
+
+// ReturnTree takes a tree back from the site's user, siteUID, and gives it to
+// uid. See walk for the rules.
+func ReturnTree(ctx context.Context, root string, siteUID, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
+	return walk(ctx, root, siteUID, uid, gid, dirMode, fileMode, j, progress)
+}
+
+// walk changes the owner of root and everything under it to uid and gid:
 // directories get dirMode, regular files get fileMode, symlinks keep their mode.
 //
 // The walk is descriptor-based. Every name is opened relative to its parent
@@ -20,7 +31,12 @@ import (
 // another filesystem and belongs to nothing here. Each inode is written to the
 // journal, when one is given, before it is changed. It returns how many inodes
 // it changed.
-func ChownTree(ctx context.Context, root string, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
+//
+// siteUID is the user that belongs to this site alone. A regular file with
+// several names may be named from outside the tree too, by another site sharing
+// the same user, so it is changed only when siteUID already owns it. One that
+// already has the target owner is left as it is, and any other is ErrHardLink.
+func walk(ctx context.Context, root string, siteUID, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
 	if !filepath.IsAbs(root) {
 		return 0, fmt.Errorf("isolation: tree root %q is not absolute", root)
 	}
@@ -30,7 +46,7 @@ func ChownTree(ctx context.Context, root string, uid, gid int, dirMode, fileMode
 	if err := unix.Lstat(root, &lst); err != nil {
 		return 0, fmt.Errorf("isolation: stat %s: %w", root, err)
 	}
-	w := &walker{ctx: ctx, uid: uid, gid: gid, dirMode: dirMode, fileMode: fileMode, j: j, progress: progress, dev: lst.Dev}
+	w := &walker{ctx: ctx, siteUID: siteUID, uid: uid, gid: gid, dirMode: dirMode, fileMode: fileMode, j: j, progress: progress, dev: lst.Dev}
 	if lst.Mode&unix.S_IFMT == unix.S_IFLNK {
 		if err := w.j.Record(Entry{Path: root, UID: int(lst.Uid), GID: int(lst.Gid), Mode: uint32(lst.Mode)}); err != nil {
 			return 0, err
@@ -66,6 +82,7 @@ func ChownTree(ctx context.Context, root string, uid, gid int, dirMode, fileMode
 
 type walker struct {
 	ctx               context.Context
+	siteUID           int
 	uid, gid          int
 	dirMode, fileMode uint32
 	j                 *Journal
@@ -83,6 +100,12 @@ func (w *walker) change(fd int, p string, st unix.Stat_t) error {
 	}
 	if cur.Ino != st.Ino || cur.Dev != st.Dev {
 		return fmt.Errorf("isolation: %s changed while it was being walked", p)
+	}
+	if cur.Mode&unix.S_IFMT == unix.S_IFREG && cur.Nlink > 1 && int(cur.Uid) != w.siteUID {
+		if int(cur.Uid) == w.uid && int(cur.Gid) == w.gid {
+			return nil
+		}
+		return fmt.Errorf("%w: %s has %d names and belongs to uid %d; replace it with a copy and retry", ErrHardLink, p, cur.Nlink, cur.Uid)
 	}
 	if err := w.j.Record(Entry{Path: p, UID: int(cur.Uid), GID: int(cur.Gid), Mode: uint32(cur.Mode)}); err != nil {
 		return err

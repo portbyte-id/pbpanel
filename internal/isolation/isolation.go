@@ -22,6 +22,9 @@ const maxName = 32
 // ErrNoFreeID means every number in the range is in use.
 var ErrNoFreeID = errors.New("isolation: no free uid or gid left in the site range")
 
+// ErrHardLink is a file with more than one name that the walk may not take over.
+var ErrHardLink = errors.New("isolation: file has a hard link")
+
 // UserName is the system user of a PHP pool: `s_` and the pool name, cut to the
 // host's limit. Pool names are already [a-z0-9_]{1,48} and unique.
 func UserName(pool string) string {
