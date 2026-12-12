@@ -1,6 +1,9 @@
 # Slow-request view per site: plan
 
-Status: **plan, not started; decisions unratified.** No main-database migration; adds
+Status: **built on `claude/finish-slow-requests-8e159e`; host gate not run.** See "Build status" below.
+Decisions were recorded as unratified; the build followed the recommendations, with the deviations listed there.
+
+Original plan header: No main-database migration; adds
 `internal/metrics/migrations/0002_routes.sql` (see `site-features-roadmap.md` §2: the
 analytics plan adds `0003`). Shares the request-observer seam with the analytics and auto-ban
 plans (`site-features-roadmap.md` X2).
@@ -158,6 +161,42 @@ panel's PHP unit (`ptrace` from the FPM master to its workers; Ubuntu's `kernel.
 ### Step 6: UI
 
 ### Step 7: host gate and docs
+
+## Build status
+
+Commits on `claude/finish-slow-requests-8e159e`:
+
+- `c312736` routestat (grouping, bounded route table, slow top-50) and `0002_routes.sql`
+- `bce0d63` route history flush, watermark, retention and queries on the wafmon observer
+- `e81b520` FPM slowlog in the pool template, slow-log parser, FPM error-log saturation watcher
+- `e238a77` API routes, settings keys, wiring in `cmd/panel`
+- `1485f52` route retention can change while the daemon runs
+- `ba9b4ae` per-site Performance view (routes, slow requests, saturation banner, PHP slow log)
+- smoke 20 dry run and this section: see the commit that adds `scripts/smoke/20-slow-requests.sh`
+
+Verified: Go tests for httpapi, metrics, php, routestat, settings and wafmon pass in WSL; golangci-lint
+clean with `--max-same-issues=0`; web typecheck, 605 vitest tests and the build pass; `audit_ui`
+clean on every touched UI file.
+
+Left or changed from the plan:
+
+- The slow threshold is one global key (`metrics.slow_threshold_ms`), not per site (D6).
+- Route patterns per site (D2 operator patterns) are in routestat but not exposed in settings or API.
+- `PUT /api/sites/{domain}/perf` (§4.3) is not implemented.
+- The saturation watcher covers only `php.DefaultVersions` (8.3, 8.4, 8.5), not the installed list.
+- The `php.pool_saturated` notify kind (D8) is not implemented; the banner is the only signal.
+- The slow-log timeout is 0 (off) for existing pools until their settings are saved.
+- `metrics.routes_per_site`, `metrics.slow_keep_query` and `metrics.slow_full_ip` apply after restart.
+- The slow-request table has no link into the Logs page (request-id links).
+- `web/dist` is not rebuilt in the commits; only the tracked `index.html` is in git.
+
+Unproven (host not reachable from the sandbox during this build):
+
+- The §6 host gate (smoke 20 is a dry run only and exits 2 without `SMOKE_DRY_RUN=1`).
+- The FPM slowlog under the panel's PHP unit, including ptrace behaviour under `ProtectSystem=strict`.
+- The saturation banner on a real pool at `max_children = 1`.
+- Restart behaviour (no double count) on a live daemon.
+- EL9 behaviour.
 
 ## 6. Host gate (`scripts/smoke/20-slow-requests.sh`)
 

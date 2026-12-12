@@ -149,6 +149,14 @@ func ParseAccess(line string) (Request, bool) {
 	return r, true
 }
 
+// HasTime reports whether the line carried a request time (rt=). A line in the
+// plain combined format does not.
+func (r Request) HasTime() bool { return r.hasMS }
+
+// HasUpstream reports whether the line carried an upstream time (urt=) for a
+// request that reached an upstream.
+func (r Request) HasUpstream() bool { return r.hasURT }
+
 // quoted reads a double-quoted field at the start of s and returns its content
 // and the text after the closing quote.
 func quoted(s string) (string, string, bool) {

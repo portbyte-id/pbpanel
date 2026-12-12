@@ -30,14 +30,22 @@ beforeEach(() => {
   vi.mocked(api.request).mockReset()
 })
 
+// The history section and the performance section both call api.request; answer each by its path.
+function respondWith(history: ReturnType<typeof siteHistory>) {
+  vi.mocked(api.request).mockImplementation((async (path: string) =>
+    path.startsWith("/api/metrics/sites/a.test?")
+      ? history
+      : { routes: [], requests: [], hours: [], entries: [], sort: "total" }) as never)
+}
+
 describe("SiteMetrics", () => {
   it("shows requests by status class, bytes, request time and upstream time", async () => {
-    vi.mocked(api.request).mockResolvedValue(siteHistory())
+    respondWith(siteHistory())
     renderSection()
     for (const name of ["Requests by status class", "Bytes sent", "Request time", "Upstream time"]) {
       expect(await screen.findByRole("figure", { name })).toBeInTheDocument()
     }
-    expect(vi.mocked(api.request).mock.calls[0][0]).toBe("/api/metrics/sites/a.test?range=1h")
+    expect(vi.mocked(api.request).mock.calls.map((c) => c[0])).toContain("/api/metrics/sites/a.test?range=1h")
 
     // The status classes keep the names the traffic chart uses, so colour is not the only cue.
     const legend = screen.getByRole("list", { name: "Requests by status class legend" })
@@ -51,7 +59,7 @@ describe("SiteMetrics", () => {
   })
 
   it("states that the percentiles are estimates good to about 20%, in the footnote and the tooltip", async () => {
-    vi.mocked(api.request).mockResolvedValue(siteHistory())
+    respondWith(siteHistory())
     renderSection()
     const fig = await screen.findByRole("figure", { name: "Request time" })
     expect(within(fig).getByText(/estimates from fixed histogram bins, good to about 20%/)).toBeInTheDocument()
@@ -60,7 +68,7 @@ describe("SiteMetrics", () => {
   })
 
   it("replaces the upstream chart with one line when every upstream point is null", async () => {
-    vi.mocked(api.request).mockResolvedValue(siteHistory(5, { urt_p50: fill(5, null), urt_p95: fill(5, null) }))
+    respondWith(siteHistory(5, { urt_p50: fill(5, null), urt_p95: fill(5, null) }))
     renderSection()
     expect(await screen.findByTestId("upstream-pending")).toHaveTextContent(UPSTREAM_PENDING_TEXT)
     expect(UPSTREAM_PENDING_TEXT).toBe(
@@ -72,7 +80,7 @@ describe("SiteMetrics", () => {
   })
 
   it("says history starts after the first minute for a site with no points", async () => {
-    vi.mocked(api.request).mockResolvedValue(siteHistory(0))
+    respondWith(siteHistory(0))
     renderSection()
     expect(await screen.findByText(/History starts recording after the first minute/)).toBeInTheDocument()
   })

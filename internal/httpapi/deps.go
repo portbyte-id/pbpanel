@@ -85,6 +85,14 @@ type Deps struct {
 	// /api/alerts answering 503.
 	Alerts AlertsService
 
+	// Routes is the slow-request view: per-route totals, the slowest requests
+	// and pool saturation warnings. Nil leaves those routes answering 503.
+	Routes RouteService
+
+	// PHPSlowlog reads a site's PHP-FPM slow log. Nil leaves its route
+	// answering 503.
+	PHPSlowlog SlowlogReader
+
 	// WAFMon is the traffic monitor and WAF event reader. Nil leaves
 	// /api/waf/traffic, /requests and /events answering 503.
 	WAFMon WAFMonitor

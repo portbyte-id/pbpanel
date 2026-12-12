@@ -2,6 +2,7 @@ import { useMemo } from "react"
 
 import { EMPTY_HISTORY_TEXT, HistoryNotice } from "@/components/HistoryCard"
 import { RangePicker } from "@/components/RangePicker"
+import { SitePerformance } from "@/components/SitePerformance"
 import { CLASS_SERIES } from "@/components/TrafficChart"
 import { TimeSeriesChart } from "@/components/TimeSeriesChart"
 import { SkeletonRows } from "@/components/ui/skeleton"
@@ -115,6 +116,7 @@ export function SiteMetrics({ domain }: { domain: string }) {
         <RangePicker value={range} onChange={setRange} />
       </div>
       {body}
+      <SitePerformance domain={domain} />
     </section>
   )
 }

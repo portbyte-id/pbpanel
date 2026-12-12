@@ -3,12 +3,16 @@ package main
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/portbyte-id/server-panel/internal/httpapi"
 	"github.com/portbyte-id/server-panel/internal/install"
 	"github.com/portbyte-id/server-panel/internal/metrics"
 	"github.com/portbyte-id/server-panel/internal/notify"
+	"github.com/portbyte-id/server-panel/internal/php"
 	"github.com/portbyte-id/server-panel/internal/settings"
 	"github.com/portbyte-id/server-panel/internal/store"
 	"github.com/portbyte-id/server-panel/internal/sysinfo"
@@ -24,6 +28,10 @@ type metricsStack struct {
 	Alerts  *metrics.Alerts
 	db      *metrics.DB
 	rec     *metrics.Recorder
+	// routes is the slow-request store, fed by the access-log collector. watchers
+	// follow the FPM error logs for pool saturation warnings.
+	routes   *metrics.RouteStore
+	watchers []*php.SaturationWatcher
 }
 
 // newMetrics opens metrics.db and wires the recorder to the sampler, the service
@@ -60,6 +68,29 @@ func newMetrics(ctx context.Context, st *store.Store, reg *settings.Registry, la
 	if waf != nil {
 		opts.Sites = metrics.SitesFrom(waf)
 	}
+	// The slow threshold is read on every request, so a change applies at once.
+	slowMS := &atomic.Int64{}
+	slowMS.Store(int64(intSetting(ctx, reg, settings.KeyMetricsSlowThreshold, 1000)))
+	routes := metrics.NewRouteStore(db, metrics.RouteOptions{
+		Routes:    intSetting(ctx, reg, settings.KeyMetricsRoutesPerSite, 300),
+		KeepQuery: boolSetting(ctx, reg, settings.KeyMetricsSlowKeepQuery, false),
+		FullIP:    boolSetting(ctx, reg, settings.KeyMetricsSlowFullIP, false),
+		Threshold: func(string) float64 { return float64(slowMS.Load()) },
+		Retention: routeRetention(ctx, reg),
+		OnError: func(err error) {
+			logger.Warn("slow-request history could not be written", "error", err)
+		},
+	})
+	if waf != nil {
+		routes.Attach(waf)
+	}
+	var watchers []*php.SaturationWatcher
+	if versions, err := php.ParseVersions(php.DefaultVersions); err == nil {
+		for _, ver := range versions {
+			watchers = append(watchers, php.NewSaturationWatcher(php.Paths{Root: layout.Root}.FPMErrorLog(ver)))
+		}
+	}
+
 	rec, err := metrics.NewRecorder(opts)
 	if err != nil {
 		logger.Error("metrics history is not available", "error", err)
@@ -106,11 +137,57 @@ func newMetrics(ctx context.Context, st *store.Store, reg *settings.Registry, la
 			rec.SetEnabled(c.New == "true")
 		case settings.KeyMetricsSitesEnabled:
 			rec.SetSitesEnabled(c.New == "true")
+		case settings.KeyMetricsSlowThreshold:
+			if v, err := strconv.Atoi(c.New); err == nil {
+				slowMS.Store(int64(v))
+			}
+		case settings.KeyMetricsRoutesRetention, settings.KeyMetricsSlowRetention:
+			routes.SetRetention(routeRetention(context.Background(), reg))
 		case settings.KeyMetricsRawRetention, settings.KeyMetricsMinuteRetention, settings.KeyMetricsCoarseRetention:
 			rec.SetRetention(metricsRetention(context.Background(), reg))
 		}
 	})
-	return &metricsStack{Service: svc, Alerts: alerts, db: db, rec: rec}
+	return &metricsStack{Service: svc, Alerts: alerts, db: db, rec: rec, routes: routes, watchers: watchers}
+}
+
+// routeService is the slow-request reader the API serves. Nil when the history
+// could not be built, so the routes answer 503.
+func (m *metricsStack) routeService() httpapi.RouteService {
+	if m == nil || m.routes == nil {
+		return nil
+	}
+	return m.db
+}
+
+// slowlogReader reads a site's PHP-FPM slow log from its pool's file.
+func slowlogReader(layout install.Layout) httpapi.SlowlogReader {
+	paths := php.Paths{Root: layout.Root}
+	return func(_ context.Context, domain string, limit int) ([]php.SlowEntry, error) {
+		return php.ReadSlowlog(paths.SlowLog(php.PoolName(domain)), limit, 1<<20)
+	}
+}
+
+// watchSaturation polls the FPM error logs and counts each warning into the
+// route store, until ctx ends.
+func (m *metricsStack) watchSaturation(ctx context.Context) {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			for _, w := range m.watchers {
+				list, err := w.Poll()
+				if err != nil {
+					continue // the next poll tries again; the log is advisory
+				}
+				for _, pw := range list {
+					m.routes.PoolWarning(pw.Pool, pw.At, pw.MaxChildren, pw.Busy)
+				}
+			}
+		}
+	}
 }
 
 // start runs the recorder until ctx ends. The returned function waits for its
@@ -127,6 +204,15 @@ func (m *metricsStack) start(ctx context.Context) (wait func(grace time.Duration
 		defer wg.Done()
 		m.rec.Run(ctx)
 	}()
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		m.routes.Run(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		m.watchSaturation(ctx)
+	}()
 	return func(grace time.Duration) {
 		done := make(chan struct{})
 		go func() { wg.Wait(); close(done) }()
@@ -134,7 +220,20 @@ func (m *metricsStack) start(ctx context.Context) (wait func(grace time.Duration
 		case <-done:
 		case <-time.After(grace):
 		}
+		// Write the open hour and the day's slow list before the file closes.
+		flushCtx, cancel := context.WithTimeout(context.Background(), grace)
+		_ = m.routes.Close(flushCtx)
+		cancel()
 		_ = m.db.Close()
+	}
+}
+
+// routeRetention reads the slow-request retentions.
+func routeRetention(ctx context.Context, reg *settings.Registry) metrics.RouteRetention {
+	def := metrics.DefaultRouteRetention()
+	return metrics.RouteRetention{
+		Routes: durationSetting(ctx, reg, settings.KeyMetricsRoutesRetention, def.Routes),
+		Slow:   durationSetting(ctx, reg, settings.KeyMetricsSlowRetention, def.Slow),
 	}
 }
 
