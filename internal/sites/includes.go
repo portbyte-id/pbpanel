@@ -560,5 +560,14 @@ func (m *Manager) managedFiles(ctx context.Context, s Site) ([]confedit.File, er
 		}
 		patch.set(FeaturePHP, body)
 	}
+	// A site in maintenance keeps its window through a rebuild (see maint.go).
+	next, extra, err := m.maintRebuild(ctx, s, patch.content)
+	if err != nil {
+		return nil, err
+	}
+	if string(next) != string(patch.content) {
+		patch.content, patch.changed = next, true
+	}
+	files = append(files, extra...)
 	return append(patch.files(), files...), nil
 }

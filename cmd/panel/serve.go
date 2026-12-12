@@ -186,6 +186,12 @@ func serve(ctx context.Context, _ []string) error {
 	trashClean, uploadClean := diskCleanups(files)
 	diskSvc := newDisk(st, layout.Root, siteList, trashClean, uploadClean, reg, logger)
 	builtins[cron.BuiltinDiskScan] = runDiskScan(diskSvc, reg)
+	// A nil sites manager (nginx not available) leaves the interface nil too.
+	var maint maintScheduler
+	if nginxStack != nil && nginxStack.Sites != nil {
+		maint = nginxStack.Sites
+	}
+	builtins[cron.BuiltinSiteMaint] = siteMaintBuiltin(maint, notifySvc)
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
 	// A deleted site's cron jobs and apps are detached, so none keeps its account.
 	if nginxStack != nil && nginxStack.Sites != nil {

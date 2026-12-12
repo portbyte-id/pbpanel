@@ -129,6 +129,29 @@ isolated one at a time from their **Isolation** section.
    a console with no network, `pbp firewall disable` flushes the panel chains.
 4. **Runtime images.** Activate the previous build from the PHP page or the nginx Image card.
 
+## Site maintenance
+
+A site in maintenance answers `503` with `Retry-After` and a maintenance page. Its
+own `pb:maint` block and two panel files change; the rest of the site file is not
+re-rendered, so hand edits stay.
+
+- **Turn on or off:** Sites → the site → Maintenance. Turning on makes a new bypass
+  link. Addresses listed under "Addresses that still see the site" and the bypass
+  link still reach the real site.
+- **Schedule:** set "Starts at" and "Ends at" and choose "Schedule the window". The
+  `site-maint` cron job (every minute) switches it on and off, so each change can be
+  up to a minute late. Turning off cancels any schedule.
+- **Many sites:** tick sites on the list and use "Put in maintenance" or "Take out of
+  maintenance". One nginx test and one reload apply it to all of them; if one site
+  cannot take the change, none does.
+- **Disabled as well:** a disabled site shows its disabled page; maintenance returns
+  when the site is enabled.
+- **Detached:** if the `pb:maint` markers were removed by hand, the switch reports the
+  site as detached and stays off. Put the two marker lines back inside the server
+  block, or regenerate the site file.
+- **Check it:** `curl -i https://<domain>/` should show `503` and `Retry-After`; using
+  the bypass link should give `302`, then the real site.
+
 ## Common issues
 
 | Symptom | Likely cause and fix |

@@ -20,6 +20,9 @@ const BuiltinNotifySweep = "notify.sweep"
 // BuiltinDiskScan is the built-in that scans the mounts that are filling up, so
 // the disk explorer has numbers ready when a disk alert fires.
 const BuiltinDiskScan = "du.scan"
+// BuiltinSiteMaint is the built-in that switches scheduled maintenance windows on
+// and off when their start or end time has come.
+const BuiltinSiteMaint = "site.maint"
 
 // BuiltinFunc is what a built-in job runs. It writes its report to out, which
 // becomes the run's output; a non-nil error fails the run.
@@ -41,6 +44,7 @@ var defaultJobs = []defaultJob{
 	{name: "ssl-renew", builtin: BuiltinSSLRenew, schedule: "17 3 * * *", user: "root", timeout: 2 * time.Hour},
 	{name: "notify-sweep", builtin: BuiltinNotifySweep, schedule: "*/5 * * * *", user: "root", timeout: 2 * time.Minute},
 	{name: "disk-scan", builtin: BuiltinDiskScan, schedule: "23 4 * * *", user: "root", timeout: 6 * time.Hour},
+	{name: "site-maint", builtin: BuiltinSiteMaint, schedule: "* * * * *", user: "root", timeout: 2 * time.Minute},
 }
 
 // EnsureDefaults creates the default built-in jobs that do not exist yet. It is

@@ -581,6 +581,38 @@ export interface ApplyResponse {
   warnings: string[]
 }
 
+/** A site's maintenance, as the server reports it (internal/sites/maint.go). */
+export interface MaintState {
+  domain: string
+  active: boolean
+  /** A scheduled window's start while it waits; empty when on now or off. */
+  starts_at: string
+  /** When the window ends by itself; empty means until switched off. */
+  ends_at: string
+  /** The custom page's HTML; empty means the built-in page. */
+  page: string
+  allow: string[]
+  open_paths: string[]
+  /** The bypass secret. Empty when maintenance is off. */
+  token: string
+  updated_at: string
+  attached: boolean
+  disabled: boolean
+  effective: "off" | "scheduled" | "on" | "overridden_by_disabled"
+  bypass_query: string
+}
+
+/** A change to a site's maintenance. */
+export interface MaintInput {
+  active: boolean
+  starts_at: string
+  ends_at: string
+  page: string
+  allow: string[]
+  open_paths: string[]
+  rotate_token: boolean
+}
+
 export interface SiteResponse extends ApplyResponse {
   site: Site
 }
@@ -1001,6 +1033,32 @@ export class ApiClient {
 
   async createSite(input: CreateSiteInput): Promise<SiteResponse> {
     return this.request<SiteResponse>("/api/sites", { method: "POST", body: JSON.stringify(input) })
+  }
+
+  /** GET /api/sites/{domain}/maintenance. */
+  async siteMaint(domain: string): Promise<MaintState> {
+    return this.request<MaintState>(`/api/sites/${encodeURIComponent(domain)}/maintenance`)
+  }
+
+  /** PUT /api/sites/{domain}/maintenance. */
+  async setSiteMaint(domain: string, input: MaintInput): Promise<MaintState> {
+    return this.request<MaintState>(`/api/sites/${encodeURIComponent(domain)}/maintenance`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    })
+  }
+
+  /** POST /api/sites/maintenance: one change for many sites. */
+  async bulkSiteMaint(domains: string[], active: boolean): Promise<{ sites: MaintState[] }> {
+    return this.request<{ sites: MaintState[] }>("/api/sites/maintenance", {
+      method: "POST",
+      body: JSON.stringify({ domains, active }),
+    })
+  }
+
+  /** GET /api/sites/maintenance: the sites in maintenance, by effective state. */
+  async siteMaintSummary(): Promise<Record<string, string>> {
+    return (await this.request<{ effective: Record<string, string> }>("/api/sites/maintenance")).effective
   }
 
   /** PUT /api/sites/{domain}. Each field rewrites only its own include file. */

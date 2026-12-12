@@ -1,7 +1,34 @@
 # Maintenance mode per site: plan
 
-Status: **plan, not started; decisions unratified.** Migration number proposed: `0028` (see
-`site-features-roadmap.md` §2 for the numbering).
+Status: **partly built (2026-12-12); decisions still unratified.** Migration number proposed: `0028`
+(see `site-features-roadmap.md` §2 for the numbering).
+
+**Build status (2026-12-12).** Built and tested in WSL (`go test` and CI golangci-lint green for
+`internal/nginx`, `internal/sites`, `internal/store`, `internal/httpapi`): migration `0028_site_maint.sql`,
+`nginx.RenderMaint` and the path helpers, `sites.SetMaint` / `sites.Maint` with rollback and the detached
+rule, the rebuild hook in `managedFiles`, and `GET`/`PUT /api/sites/{domain}/maintenance`.
+
+Built since (2026-12-12): scheduled windows and the `site.maint` cron built-in (every minute), with the
+notify kinds `site.maint_started` and `site.maint_ended` for scheduled windows only (D11); the bulk switch
+(D9, `POST /api/sites/maintenance`, one apply); the site-page section, the list chip and the bulk action in
+the UI; `GET /api/sites/maintenance` for the chips; the dry-run smoke script `scripts/smoke/16-maintenance.sh`;
+and the `docs/API.md` and `docs/RUNBOOK.md` entries.
+
+Not built yet: **the Step 0 spike and the live host gate.** The sandbox hosts are unreachable, so the block has
+not run under real nginx, and smoke 16 is dry-run only. The section's "Add my address" button is not built:
+the API has no endpoint that returns the caller's address.
+
+Deviations from the sketch in §4.2, written down as they were made:
+- Golden files are not used for the block. `internal/nginx/maint_test.go` asserts the directives instead,
+  so the wording can change without a golden refresh.
+- The open-path prefixes are restricted to `[A-Za-z0-9_-]` segments (no dots), so the regex needs no
+  escaping. The root `/` cannot be left open.
+- The bypass link redirects to `/` (the query is dropped), as the plan allowed.
+- A rebuild of the site file (`managedFiles`, used at boot) keeps an active window from the stored row.
+- Turning maintenance on for a site with no block inserts it after `pb:waf`; a site whose block was
+  removed by hand while it had a stored row gets `ErrDetached`.
+- Maintenance applies its files and the settings files in one confedit apply, with nginx as the only
+  service.
 
 Written after reading the site template and the disabled page (`internal/nginx/render.go`:
 `siteTemplate`, `CheckDisabledPage`, `DisabledPage`, `RenderSiteFile`), the update path

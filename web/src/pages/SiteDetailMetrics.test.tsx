@@ -52,6 +52,7 @@ describe("site Metrics section", () => {
       "Reverse proxy",
       "Config",
       "SSL",
+      "Maintenance",
       "Firewall",
       "Metrics",
       "Analytics",
