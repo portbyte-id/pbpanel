@@ -87,6 +87,8 @@ func (s *server) nginxRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/sites/{domain}/regenerate", h(s.handleRegenerateSite))
 	mux.Handle("GET /api/sites/{domain}/waf", h(s.handleGetSiteWAF))
 	mux.Handle("PUT /api/sites/{domain}/waf", h(s.handlePutSiteWAF))
+	mux.Handle("GET /api/sites/{domain}/maintenance", h(s.handleGetSiteMaint))
+	mux.Handle("PUT /api/sites/{domain}/maintenance", h(s.handlePutSiteMaint))
 	mux.Handle("GET /api/waf/status", h(s.handleWAFStatus))
 	mux.Handle("GET /api/waf/global", h(s.handleGetWAFGlobal))
 	mux.Handle("PUT /api/waf/global", h(s.handlePutWAFGlobal))

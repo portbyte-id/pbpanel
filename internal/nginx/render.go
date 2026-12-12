@@ -176,6 +176,9 @@ log_format ` + LogFormat + ` '$remote_addr - $remote_user [$time_local] "$reques
 # The firewall's zones and maps, one file per site.
 include {{.WAFHTTPDir}}/*.conf;
 
+# Maintenance address files, one per site in maintenance.
+include {{.MaintHTTPDir}}/*.conf;
+
 client_max_body_size {{.ClientMaxBodySize}};
 client_body_timeout {{.ClientBodyTimeout}}s;
 client_header_timeout {{.ClientHeaderTimeout}}s;
@@ -416,9 +419,10 @@ func (p Paths) RenderHTTPInclude(s HTTPSettings) ([]byte, error) {
 		HTTPSettings
 		Gzip, ServerTokens string
 		WAFHTTPDir         string
+		MaintHTTPDir       string
 		TLS13, TLS12       string
 		ChaCha             bool
-	}{s, onOff(s.Gzip), onOff(s.ServerTokens), p.WAFHTTPDir(), tls13, tls12, chacha})
+	}{s, onOff(s.Gzip), onOff(s.ServerTokens), p.WAFHTTPDir(), p.MaintHTTPDir(), tls13, tls12, chacha})
 }
 
 // Block names: the parts of a site file the panel keeps up to date in place.
@@ -430,6 +434,9 @@ const (
 	BlockPHP    = "php"
 	// BlockWAF holds the firewall's server-context directives.
 	BlockWAF = "waf"
+	// BlockMaint holds a site's maintenance switch. It comes after BlockWAF, so
+	// blocked addresses stay blocked during maintenance.
+	BlockMaint = "maint"
 )
 
 // BlockMarkers are the two marker lines of a block, without indentation.
@@ -463,7 +470,7 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 		page = DisabledPage
 	}
 	blocks := strings.Join([]string{
-		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF),
+		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF), emptyBlock(BlockMaint),
 	}, "\n")
 	servesRoot := s.Root != ""
 	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/") && !s.Disabled
@@ -771,7 +778,7 @@ func InsertBlock(content []byte, name string) ([]byte, bool) {
 		return content, true
 	}
 	at := -1
-	for _, other := range []string{BlockTLS, BlockACME, BlockNames, BlockListen} {
+	for _, other := range []string{BlockWAF, BlockTLS, BlockACME, BlockNames, BlockListen} {
 		if _, end, ok := findBlock(lines, other); ok {
 			at = end
 			break

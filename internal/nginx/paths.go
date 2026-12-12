@@ -163,6 +163,22 @@ func (p Paths) WAFGlobalHTTP() string { return path.Join(p.WAFHTTPDir(), "_globa
 // panel's files. It exists while the global firewall has a page on.
 func (p Paths) WAFErrorPage() string { return path.Join(p.WAFDir(), "errors", "blocked.html") }
 
+// MaintDir holds the maintenance page files, one per site, and the geo files of
+// the sites in maintenance, under MaintHTTPDir.
+func (p Paths) MaintDir() string { return path.Join(p.Dir(), "maint") }
+
+// MaintHTTPDir holds one http-context geo file per site that is in maintenance.
+// panel-http.conf includes every file in it.
+func (p Paths) MaintHTTPDir() string { return path.Join(p.MaintDir(), "http") }
+
+// MaintHTTPFile is a site's maintenance geo file.
+func (p Paths) MaintHTTPFile(domain string) string {
+	return path.Join(p.MaintHTTPDir(), domain+".conf")
+}
+
+// MaintPage is a site's maintenance page, served by its @pb_maint location.
+func (p Paths) MaintPage(domain string) string { return path.Join(p.MaintDir(), domain+".html") }
+
 // RunDir holds the PHP-FPM sockets, shared with the PHP containers.
 func (p Paths) RunDir() string { return path.Join(p.Root, "panel", "run") }
 
