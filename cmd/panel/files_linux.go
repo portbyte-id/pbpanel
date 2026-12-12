@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/portbyte-id/server-panel/internal/du"
 	"github.com/portbyte-id/server-panel/internal/fm"
 	"github.com/portbyte-id/server-panel/internal/httpapi"
 	"github.com/portbyte-id/server-panel/internal/install"
@@ -63,3 +64,47 @@ func siteOwner(stack *nginxStack) fm.OwnerFunc {
 		return stack.Sites.OwnerOf(context.Background(), real)
 	}
 }
+
+// diskCleanups returns the file manager's bin and upload store for the disk
+// explorer's cleanups. Both are nil when the file manager is not running.
+func diskCleanups(files httpapi.FileManager) (du.TrashCleaner, du.UploadCleaner) {
+	svc, ok := files.(*fm.Service)
+	if !ok || svc == nil {
+		return nil, nil
+	}
+	return fmTrash{svc: svc}, fmUploads{svc: svc}
+}
+
+// fmTrash adapts the file manager's bin to the disk explorer's trash cleanup.
+type fmTrash struct{ svc *fm.Service }
+
+func (t fmTrash) PurgeCandidates(ctx context.Context) ([]du.TrashEntry, error) {
+	items, err := t.svc.PurgeCandidates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]du.TrashEntry, 0, len(items))
+	for _, it := range items {
+		out = append(out, du.TrashEntry{Name: it.OrigPath, Bytes: it.Size})
+	}
+	return out, nil
+}
+
+func (t fmTrash) Purge(ctx context.Context) (int, error) { return t.svc.Purge(ctx) }
+
+// fmUploads adapts the chunked-upload store to the disk explorer's stale-upload cleanup.
+type fmUploads struct{ svc *fm.Service }
+
+func (u fmUploads) StaleUploads(ctx context.Context) ([]du.StaleUpload, error) {
+	items, err := u.svc.StaleUploads(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]du.StaleUpload, 0, len(items))
+	for _, it := range items {
+		out = append(out, du.StaleUpload{Name: it.Name, Bytes: it.Bytes})
+	}
+	return out, nil
+}
+
+func (u fmUploads) SweepUploads(ctx context.Context) (int, error) { return u.svc.SweepUploads(ctx) }

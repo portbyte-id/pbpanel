@@ -161,6 +161,33 @@ timing on a host with many images (it can be slow).
   in the walk and says so in the UI.
 - **R4 Stale results.** Every view shows the scan time.
 
+## 7a. Implementation record: Step 0 results, decisions, deviations
+
+**Step 0 measured** (WSL Ubuntu-26.04, 16 cores, ext4 root):
+
+- `/usr`: 10,314 dirs, 91,716 files, 4.8 s wall. Allocated 3,122,810,880 B against apparent 2,895,999,337 B (ratio 1.078). Heap after scan 3 MiB, total allocation 16 MiB. Three WSL 9p mounts were skipped. `du -s /usr` counts them (9.6 GB, of which 6.4 GB is under `/usr/lib/wsl`); the scanner does not. Per-child totals agree with `du` within about 1%.
+- `/home`: 124,519 dirs, 838,838 files, 48 s wall. Allocated 24,863,641,600 B against apparent 22,497,340,085 B (ratio 1.105). Total allocation 225 MiB, heap after 33 MiB. Stored tree at the default prune: 18 nodes, 3,079 B JSON, 781 B gzip.
+- Docker `/system/df` over the unix socket: 1.7 s, 19 images, Docker 29.10.1.
+- Not measured: the effect of the idle I/O class against a parallel job (no fio run). Sandbox hosts `10.10.11.106` and `.107` were unreachable, so smoke 22 has only been dry-run.
+
+**Decisions taken** (the recommended option of each, unratified):
+
+- Walk: `internal/du` has its own descriptor-based walk (`openat`, `O_NOFOLLOW`, `fstatat` with no symlink follow). `internal/fm` is untouched, so the planned Step 1 (moving shared walk helpers out of `fm`) did not happen.
+- Hard links are counted once by `(dev, ino)`. Mounts below the root are not entered. `/var/lib/docker` is skipped and accounted through the Engine.
+- The idle I/O class is set on a goroutine locked to its OS thread that never unlocks, so the thread is destroyed at exit and the class cannot leak into other threads. Covered by a test on that thread.
+- Rotated-log cleanup deletes directly, not through trash.
+- The settings keys `du.schedule`, `du.min_used_pct`, `du.keep_scans` and `du.max_depth` are not registered. Constants are used instead: scan daily at 04:23 (cron built-in `du.scan`, seeded as job `disk-scan`), only mounts at least 50% used, keep two scans per mount, depth 12, typed confirm above 10 GiB.
+- Migration `0031_du.sql` creates `du_scans`. The gzip JSON payload lives in `tree`; `largest` is unused and NULL.
+- UI: a sorted folder table with drill-down, an owners table and a growth panel, in place of the planned treemap.
+
+**Not built:** trash purge, nginx cache-zone and stale-upload cleanups, the disk-alert trigger (D9), the treemap.
+
+**Verification:** convention lint passes. golangci-lint v2.15.0 with `--max-same-issues=0` reports 0 issues. `go vet` passes. `go test` is green for `internal/du`, `internal/docker`, `internal/cron`, `internal/osdep`, `cmd/panel` and `internal/httpapi`. `audit_ui` on `web/src/pages/DiskPage.tsx` reports 0 findings. `disk.ts` and `disk.tsx` have no UI markup to audit.
+
+**Unproven:** smoke 22 on a real host (dry-run only); the I/O-class effect under load; EL9; Windows, by design never tested.
+
+`internal/du/spike_linux_test.go` stays as a measurement tool. It is skipped unless `DU_SPIKE_ROOT` is set.
+
 ## 8. Out of scope
 
 - Quotas per site (needs filesystem quota support; maybe with the isolation plan later).

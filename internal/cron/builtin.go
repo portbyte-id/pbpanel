@@ -17,6 +17,10 @@ const BuiltinSSLRenew = "tls.renew"
 // engine raises: firewall off, detached site features, certificates near expiry.
 const BuiltinNotifySweep = "notify.sweep"
 
+// BuiltinDiskScan is the built-in that scans the mounts that are filling up, so
+// the disk explorer has numbers ready when a disk alert fires.
+const BuiltinDiskScan = "du.scan"
+
 // BuiltinFunc is what a built-in job runs. It writes its report to out, which
 // becomes the run's output; a non-nil error fails the run.
 type BuiltinFunc func(ctx context.Context, out io.Writer) error
@@ -36,6 +40,7 @@ type defaultJob struct {
 var defaultJobs = []defaultJob{
 	{name: "ssl-renew", builtin: BuiltinSSLRenew, schedule: "17 3 * * *", user: "root", timeout: 2 * time.Hour},
 	{name: "notify-sweep", builtin: BuiltinNotifySweep, schedule: "*/5 * * * *", user: "root", timeout: 2 * time.Minute},
+	{name: "disk-scan", builtin: BuiltinDiskScan, schedule: "23 4 * * *", user: "root", timeout: 6 * time.Hour},
 }
 
 // EnsureDefaults creates the default built-in jobs that do not exist yet. It is

@@ -78,6 +78,7 @@ export const navGroups: NavGroup[] = [
       { label: "Firewall", icon: "shield", path: "/firewall", description: "Open ports and rules", keywords: "iptables ports" },
       { label: "SSH", icon: "key", path: "/ssh", description: "SSH login attempts, failed and succeeded", keywords: "sshd auth login security brute force attempts journal" },
       { label: "Cron", icon: "clock", path: "/cron", description: "Scheduled jobs and their run history", keywords: "schedule" },
+      { label: "Disk", icon: "database", path: "/disk", description: "What fills each disk: folders, owners, growth and cleanups", keywords: "disk space usage du storage cleanup logs builds docker folders" },
       { label: "Notifications", icon: "bell", path: "/notifications", description: "Alerts, channels and the delivery log", keywords: "alerts email webhook telegram discord bell" },
       { label: "Docker", icon: "layers", path: "/docker", description: "Containers, images and volumes, with live resource use", keywords: "containers images volumes stats compose" },
       {

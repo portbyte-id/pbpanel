@@ -330,6 +330,64 @@ func (s *Service) UploadCancel(ctx context.Context, id string) error {
 	return err
 }
 
+// StaleUpload is one unfinished upload SweepUploads would delete: an idle row,
+// or a part file with no row. Bytes is what the server holds for it.
+type StaleUpload struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Bytes int64  `json:"bytes"`
+}
+
+// StaleUploads lists what SweepUploads would delete now. It reads the database
+// and the entries of the uploads folder and removes nothing. Only regular files
+// are reported: a link in the uploads folder is never counted or followed.
+func (s *Service) StaleUploads(ctx context.Context) ([]StaleUpload, error) {
+	age := s.limits(ctx).UploadSweepAge
+	if age <= 0 {
+		return nil, nil
+	}
+	cutoff := s.now().UTC().Add(-age).Format(timeLayout)
+	rows, err := s.st.DB().QueryContext(ctx, `SELECT id, name, received FROM fm_uploads WHERE updated_at < ? ORDER BY updated_at`, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []StaleUpload{}
+	for rows.Next() {
+		var u StaleUpload
+		if err := rows.Scan(&u.ID, &u.Name, &u.Bytes); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(s.uploadDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return out, nil
+		}
+		return nil, err
+	}
+	for _, e := range entries {
+		name := e.Name()
+		id := strings.TrimSuffix(name, ".part")
+		if id == name || !validID(id) || !e.Type().IsRegular() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || s.now().Sub(info.ModTime()) < age+time.Hour {
+			continue
+		}
+		var one int
+		if s.st.DB().QueryRowContext(ctx, `SELECT 1 FROM fm_uploads WHERE id = ?`, id).Scan(&one) == sql.ErrNoRows {
+			out = append(out, StaleUpload{ID: id, Name: name, Bytes: info.Size()})
+		}
+	}
+	return out, nil
+}
+
 // SweepUploads removes uploads idle longer than fm.upload.sweep_age. An upload
 // receiving a chunk or completing holds its lock, and the sweep skips it rather
 // than waiting, so a sweep never deletes a file out from under a complete.

@@ -87,6 +87,7 @@ func (s *server) routes() http.Handler {
 	s.clamavRoutes(mux)
 	s.sshAuthRoutes(mux)
 	s.dockerRoutes(mux)
+	s.diskRoutes(mux)
 	s.updateRoutes(mux)
 
 	// The jobs SSE handler is served by internal/jobs and guarded here, so a job

@@ -125,7 +125,7 @@ func TestFiresOnlyAfterFor(t *testing.T) {
 	}
 	ev := e.emit.events[0]
 	if ev.Kind != notify.KindMetricsThreshold || ev.Resolved || ev.Severity != notify.Warning || ev.Source != "metrics" ||
-		ev.Key != "metrics.threshold:"+itoa(r.ID)+":/" || !strings.Contains(ev.Subject, "Disk / at 92%") || ev.Link != "/" {
+		ev.Key != "metrics.threshold:"+itoa(r.ID)+":/" || !strings.Contains(ev.Subject, "Disk / at 92%") || ev.Link != "/disk" {
 		t.Errorf("event = %+v", ev)
 	}
 	e.at(360, RuleDiskPct, "/", 93)

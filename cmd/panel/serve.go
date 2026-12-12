@@ -183,6 +183,9 @@ func serve(ctx context.Context, _ []string) error {
 	sweep := &notifySweep{}
 	builtins := cronBuiltins(tlsSvc)
 	builtins[cron.BuiltinNotifySweep] = sweep.run
+	trashClean, uploadClean := diskCleanups(files)
+	diskSvc := newDisk(st, layout.Root, siteList, trashClean, uploadClean, reg, logger)
+	builtins[cron.BuiltinDiskScan] = runDiskScan(diskSvc, reg)
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
 	// A deleted site's cron jobs and apps are detached, so none keeps its account.
 	if nginxStack != nil && nginxStack.Sites != nil {
@@ -217,7 +220,7 @@ func serve(ctx context.Context, _ []string) error {
 	// The country database behind the world map. Loaded at once when it was
 	// downloaded before; the first download is an action on the WAF page.
 	geo := geoip.NewStore(filepath.Join(layout.Root, "panel", "geoip"))
-	mstack := newMetrics(ctx, st, reg, layout, notifySvc, certSource(tlsSvc), m7.sampler, m7.services, wafCollector, siteList, logger)
+	mstack := newMetrics(ctx, st, reg, layout, notifySvc, certSource(tlsSvc), m7.sampler, m7.services, wafCollector, siteList, diskSvc, logger)
 	analyticsSvc := newAnalytics(ctx, mstack, reg, geo, wafCollector, layout, logger)
 	go wafCollector.Run(ctx)
 	var metricsSvc httpapi.MetricsService
@@ -272,6 +275,7 @@ func serve(ctx context.Context, _ []string) error {
 		Geo:            geo,
 		SSHAuth:        m7.SSHAuth,
 		Docker:         newDockerMgmt(logger),
+		Disk:           diskSvc,
 		Update:         newUpdate(layout),
 		Rebind: func(p int) error {
 			url, err := listener.ChangePort(p)
@@ -300,6 +304,12 @@ func serve(ctx context.Context, _ []string) error {
 
 	go sweepSessions(ctx, authSvc, logger)
 	waitM7 := m7.start(ctx, logger)
+	if m7.cron != nil {
+		// The default jobs exist now; the disk scan follows du.schedule.
+		if err := applyDiskSchedule(ctx, m7.cron, reg); err != nil {
+			logger.Error("disk scan schedule", "error", err)
+		}
+	}
 	waitMetrics := mstack.start(ctx)
 	if tlsSvc != nil {
 		tlsSvc.startAutoIP(ctx, reg, auditW, logger)
