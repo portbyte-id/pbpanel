@@ -193,7 +193,7 @@ session, so the numbering starts at the plan's step 1:
 | 3 | `a98fe1a` | sites manager apply with rollback; marker insertion into old site files |
 | 4 | `fe3958e` | API routes, CSV import and export, path check, add_header inheritance scan |
 | 5 | `cf6fb1f` | web: Redirects and Response headers sections, typed client, tests |
-| 6 | (this commit) | `scripts/smoke/17-redirects-headers.sh`, dry run only; this section |
+| 6 | `746504e` | `scripts/smoke/17-redirects-headers.sh`, dry run only; this section |
 
 Verified: `go test` on `internal/nginx`, `internal/sites`, `internal/store` passes;
 golangci-lint is clean on those packages. Web: vitest 609/609 and the production build pass;
