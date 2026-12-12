@@ -67,6 +67,8 @@ func (m *memFS) Remove(n string) error {
 
 func (m *memFS) Chown(string, int, int) error { return nil }
 
+func (m *memFS) RemoveAll(string) error { return nil }
+
 // memApplier stands in for confedit: it writes into memFS, or rejects the
 // change and leaves the files alone, which is what a rollback amounts to.
 type memApplier struct {

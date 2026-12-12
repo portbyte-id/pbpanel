@@ -141,6 +141,17 @@ func (p Paths) WAFHTTPFile(domain string) string {
 	return path.Join(p.WAFHTTPDir(), domain+".conf")
 }
 
+// SiteHTTPDir holds one http-context file per site for the features that need
+// maps or zones at that level: redirects and headers now, the cache zones later.
+// panel-http.conf includes every file in it. It is kept apart from WAFDir, whose
+// files are the firewall's alone.
+func (p Paths) SiteHTTPDir() string { return path.Join(p.Dir(), "site-http") }
+
+// SiteHTTPFile is a site's shared http-context file.
+func (p Paths) SiteHTTPFile(domain string) string {
+	return path.Join(p.SiteHTTPDir(), domain+".conf")
+}
+
 // WAFRulesFile is a site's ModSecurity rules file.
 func (p Paths) WAFRulesFile(domain string) string {
 	return path.Join(p.WAFRulesDir(), domain+".conf")

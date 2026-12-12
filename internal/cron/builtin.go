@@ -20,6 +20,7 @@ const BuiltinNotifySweep = "notify.sweep"
 // BuiltinDiskScan is the built-in that scans the mounts that are filling up, so
 // the disk explorer has numbers ready when a disk alert fires.
 const BuiltinDiskScan = "du.scan"
+
 // BuiltinSiteMaint is the built-in that switches scheduled maintenance windows on
 // and off when their start or end time has come.
 const BuiltinSiteMaint = "site.maint"

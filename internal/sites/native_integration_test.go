@@ -34,6 +34,8 @@ type chownless struct{ OSFS }
 
 func (chownless) Chown(string, int, int) error { return nil }
 
+func (chownless) RemoveAll(n string) error { return os.RemoveAll(n) }
+
 // requireNativeHost skips the test unless this host can run the native nginx,
 // and returns the Docker client the builder uses. It skips, rather than remove
 // it, when the unit is already installed: that unit is the host's own nginx.

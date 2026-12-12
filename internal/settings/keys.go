@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/portbyte-id/server-panel/internal/cache"
 	"github.com/portbyte-id/server-panel/internal/cron"
 	"github.com/portbyte-id/server-panel/internal/webroots"
 )
@@ -232,6 +233,28 @@ const KeySitesWebRoots = "sites.web_roots"
 // until the isolation host gate has passed on a release.
 const KeySitesIsolateNew = "sites.isolate_new"
 
+// Page cache defaults (caching plan 4.4). A cache setting saved without a size or
+// zone takes these; the site's own values are stored with it.
+const (
+	// KeyCacheDefaultMaxSize is the size cap of a new site cache, such as "1g".
+	KeyCacheDefaultMaxSize = "cache.default_max_size"
+	// KeyCacheZoneMB is the key index size of a new site cache, in megabytes.
+	KeyCacheZoneMB = "cache.zone_mb"
+)
+
+// validateCacheDefaultSize accepts a size the cache can use: megabytes or
+// gigabytes inside the cache package's bounds.
+func validateCacheDefaultSize(value string) error {
+	mb, err := cache.ParseSizeMB(value)
+	if err != nil {
+		return err
+	}
+	if mb < cache.MinMaxSizeMB || mb > cache.MaxMaxSizeMB {
+		return fmt.Errorf("must be %dm to %dm", cache.MinMaxSizeMB, cache.MaxMaxSizeMB)
+	}
+	return nil
+}
+
 // webRootsInstallRoot is the install root the allowlist is checked against,
 // written out because install imports settings. install.DefaultRoot is the same
 // value; the apply path checks again against the installed root.
@@ -352,6 +375,26 @@ func coreKeys() []key {
 				Description: "Give each new PHP site its own system user, so its PHP cannot read or change another site's files. Existing sites are not changed; isolate them from their Isolation section. A site whose isolation fails is still created, and the failure is reported as a warning.",
 				Group:       groupSites,
 			},
+		},
+		{
+			meta: Meta{
+				Name:        KeyCacheDefaultMaxSize,
+				Type:        TypeString,
+				Default:     "1g",
+				Description: "Largest size on disk a new site cache may use, such as 1g or 512m. Each site's own size is saved with its cache settings, so a change applies to the sites saved after it.",
+				Group:       groupSites,
+			},
+			check: validateCacheDefaultSize,
+		},
+		{
+			meta: Meta{
+				Name:        KeyCacheZoneMB,
+				Type:        TypeInt,
+				Default:     "10",
+				Description: "Shared memory, in megabytes, for the index of each site's cache. About 80 000 cached responses fit in 10 MB. Applies when the site's cache is saved.",
+				Group:       groupSites,
+			},
+			check: rangeInt(1, 1024),
 		},
 		{
 			meta: Meta{

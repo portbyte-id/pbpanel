@@ -8,6 +8,8 @@ import { ProxyRouteEditor, routesFromDrafts, type RouteDraft } from "@/component
 import { SiteControls } from "@/components/SiteControls"
 import { SiteAnalytics } from "@/components/SiteAnalytics"
 import { SiteMaintenance } from "@/components/SiteMaintenance"
+import { SiteCache } from "@/components/SiteCache"
+import { SiteHeaders, SiteRedirects } from "@/components/SiteHTTP"
 import { SiteMetrics } from "@/components/SiteMetrics"
 import { SitePHP } from "@/components/SitePHP"
 import { SiteTLS } from "@/components/SiteTLS"
@@ -49,6 +51,9 @@ export type SiteSection =
   | "maintenance"
   | "waf"
   | "isolation"
+  | "redirects"
+  | "headers"
+  | "cache"
   | "php"
   | "rewrite"
   | "metrics"
@@ -64,6 +69,9 @@ const SECTION_IDS: readonly string[] = [
   "maintenance",
   "waf",
   "isolation",
+  "redirects",
+  "headers",
+  "cache",
   "php",
   "rewrite",
   "metrics",
@@ -128,6 +136,9 @@ export function siteSectionList(php: boolean): { id: SiteSection; label: string 
     { id: "maintenance", label: "Maintenance" },
     { id: "waf", label: "Firewall" },
     ...(php ? [{ id: "isolation" as const, label: "Isolation" }] : []),
+    { id: "redirects", label: "Redirects" },
+    { id: "headers", label: "Response headers" },
+    { id: "cache", label: "Cache" },
     ...(php ? [{ id: "php" as const, label: "PHP version" }] : []),
     ...(php ? [{ id: "rewrite" as const, label: "URL rewrite" }] : []),
     { id: "metrics", label: "Metrics" },
@@ -145,6 +156,9 @@ const SECTION_ICONS: Record<SiteSection, IconName> = {
   maintenance: "wrench",
   waf: "shield",
   isolation: "user",
+  redirects: "arrow-up-right",
+  headers: "sliders",
+  cache: "database",
   php: "cpu",
   rewrite: "sliders",
   metrics: "chart-capsule",
@@ -174,6 +188,9 @@ function SiteSectionContent({
       {section === "maintenance" && <SiteMaintenance domain={detail.domain} />}
       {section === "waf" && <SiteWAF domain={detail.domain} prefill={wafPrefill} />}
       {section === "isolation" && detail.php_version && <SiteIsolation domain={detail.domain} />}
+      {section === "redirects" && <SiteRedirects domain={detail.domain} />}
+      {section === "headers" && <SiteHeaders domain={detail.domain} />}
+      {section === "cache" && <SiteCache domain={detail.domain} />}
       {section === "php" && detail.php_version && <SitePHP detail={detail} />}
       {section === "rewrite" && detail.php_version && <SiteRewriteSection detail={detail} />}
       {section === "metrics" && <SiteMetrics domain={detail.domain} />}

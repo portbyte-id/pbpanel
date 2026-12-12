@@ -27,6 +27,10 @@ type Request struct {
 	Referer   string    `json:"referer"`
 	Agent     string    `json:"agent"`
 	RequestID string    `json:"request_id"`
+	// Cache is $upstream_cache_status: HIT, MISS, BYPASS, EXPIRED, STALE,
+	// UPDATING, REVALIDATED, or "-" when the request never reached the cache.
+	// Empty for a line written before the field existed.
+	Cache string `json:"cache,omitempty"`
 
 	// URT is the upstream response time in milliseconds, summed over retries.
 	URT float64 `json:"-"`
@@ -134,6 +138,9 @@ func ParseAccess(line string) (Request, bool) {
 			}
 		case strings.HasPrefix(f, "rid="):
 			r.RequestID = f[4:]
+		case strings.HasPrefix(f, "cs="):
+			// Optional: lines from before the cache field simply have none.
+			r.Cache = f[3:]
 		}
 	}
 

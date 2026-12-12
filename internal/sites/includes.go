@@ -569,5 +569,27 @@ func (m *Manager) managedFiles(ctx context.Context, s Site) ([]confedit.File, er
 		patch.content, patch.changed = next, true
 	}
 	files = append(files, extra...)
+	// The redirect and header blocks of a site made before they existed are
+	// inserted here, but only when there is something to say; the boot reconcile
+	// runs this for every site.
+	docs, err := m.storedSiteHTTP(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	if err := patch.putBlock(nginx.BlockRedirects, docs.RedirectsBlock, docs.redirectsWanted()); err != nil {
+		return nil, err
+	}
+	if err := patch.putBlock(nginx.BlockHeaders, docs.HeadersBlock, !docs.Headers.Empty()); err != nil {
+		return nil, err
+	}
+	// The cache block sits after the headers block. Its zones must exist before
+	// nginx reloads, so a reconcile recreates them for a site whose preset is on.
+	if err := patch.putBlock(nginx.BlockCache, docs.Cache.Server, len(docs.Cache.Server) > 0); err != nil {
+		return nil, err
+	}
+	if err := m.ensureCacheZones(ctx, s); err != nil {
+		return nil, err
+	}
+	files = append(files, confedit.File{Path: m.p.SiteHTTPFile(s.Domain), Content: docs.File})
 	return append(patch.files(), files...), nil
 }

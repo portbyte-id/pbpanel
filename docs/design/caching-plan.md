@@ -1,7 +1,24 @@
 # Caching controls per site: plan
 
-Status: **plan, not started; decisions unratified.** Migration number proposed: `0030`. Shares
-the per-site http file from `redirects-headers-plan.md` D7; whichever is built first adds it.
+Status: **built in part; decisions still unratified.** Migration `0030` is in. Shares the
+per-site http file from `redirects-headers-plan.md` D7; the redirects work built it first.
+
+## Build status
+
+| Step | Commit | State |
+|---|---|---|
+| 1 `internal/cache` render and purger (cherry-pick of `8b60673`) | `142c453` | built, tested |
+| 1 sites wiring: `pb:cache` block after `pb:headers`, zones in the site http file, zone dirs, rollback | `5d6d8a0` | built, tested (Go) |
+| 2 API, settings, purge job (`cache.default_max_size`, `cache.zone_mb`) | `14ad2e1` | built, tested (Go) |
+| 3 metrics.db `0004` hit and miss counts | — | **skipped**: the `wafmon` `Observe` seam is not on this branch |
+| 4 UI: Cache section on the site page | `beb5a83` | built; web tests and typecheck pass; `audit_ui` clean on the new component |
+| 5 smoke 18 dry run | this commit | dry run only; live checks not run |
+| 6 Redis runtime | — | out of scope for this build |
+| 7 host gate | — | not run: sandbox hosts unreachable |
+
+Not verified: nginx behaviour on a host (cache keys, `Set-Cookie` bypass, zone rename under load,
+HIT latency), the purge walk on a large zone, the hit ratio (needs step 3), and the Cache section in
+a browser. The cache `Observe` counting needs the traffic-analytics seam to land first.
 
 Written after reading the site and include templates (`internal/nginx/render.go`), the nginx
 build (`internal/nginx/builder.Dockerfile`: no cache-purge module, `--http-proxy-temp-path` under

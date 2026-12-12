@@ -180,7 +180,7 @@ include {{.WAFMainDir}}/*.conf;
 const LogFormat = "pbpanel"
 
 const httpIncludeTemplate = `# Managed by PB panel (Nginx settings). Rewritten on every save; edit it there.
-log_format ` + LogFormat + ` '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" rt=$request_time rid=$request_id urt="$upstream_response_time"';
+log_format ` + LogFormat + ` '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" rt=$request_time rid=$request_id urt="$upstream_response_time" cs=$upstream_cache_status';
 
 # The firewall's zones and maps, one file per site.
 include {{.WAFHTTPDir}}/*.conf;
@@ -469,6 +469,7 @@ func (p Paths) RenderHTTPInclude(s HTTPSettings) ([]byte, error) {
 		Gzip, ServerTokens string
 		WAFHTTPDir         string
 		MaintHTTPDir       string
+		SiteHTTPDir        string
 		TLS13, TLS12       string
 		ChaCha             bool
 		GzipLevel          int
@@ -487,6 +488,7 @@ func (p Paths) RenderHTTPInclude(s HTTPSettings) ([]byte, error) {
 		ServerTokens: onOff(s.ServerTokens),
 		WAFHTTPDir:   p.WAFHTTPDir(),
 		MaintHTTPDir: p.MaintHTTPDir(),
+		SiteHTTPDir:  p.SiteHTTPDir(),
 		TLS13:        tls13,
 		TLS12:        tls12,
 		ChaCha:       chacha,
@@ -517,7 +519,21 @@ const (
 	// BlockMaint holds a site's maintenance switch. It comes after BlockWAF, so
 	// blocked addresses stay blocked during maintenance.
 	BlockMaint = "maint"
+	// BlockRedirects holds the redirect rules' server-context part: the alias
+	// redirect and the `if` lines that return a redirect.
+	BlockRedirects = "redirects"
+	// BlockHeaders holds the response headers the panel sends and the duplicates
+	// it hides from the backend.
+	BlockHeaders = "headers"
+	// BlockCache holds the page cache's server-context directives: the
+	// fastcgi_cache and proxy_cache lines that the PHP and proxy locations inherit.
+	BlockCache = "cache"
 )
+
+// blockOrder is the order the managed blocks sit in a server block, from the top
+// of the block down (site-features-roadmap §1). A block inserted into an old file
+// goes after the last block before it in this list that the file has.
+var blockOrder = []string{BlockListen, BlockNames, BlockACME, BlockTLS, BlockWAF, BlockMaint, BlockRedirects, BlockHeaders, BlockCache}
 
 // BlockMarkers are the two marker lines of a block, without indentation.
 func BlockMarkers(name string) (begin, end string) {
@@ -551,6 +567,7 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 	}
 	blocks := strings.Join([]string{
 		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF), emptyBlock(BlockMaint),
+		emptyBlock(BlockRedirects), emptyBlock(BlockHeaders), emptyBlock(BlockCache),
 	}, "\n")
 	servesRoot := s.Root != ""
 	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/") && !s.Disabled
@@ -862,10 +879,17 @@ func InsertBlock(content []byte, name string) ([]byte, bool) {
 		return content, true
 	}
 	at := -1
-	for _, other := range []string{BlockWAF, BlockTLS, BlockACME, BlockNames, BlockListen} {
-		if _, end, ok := findBlock(lines, other); ok {
+	// The blocks before this one in blockOrder, the nearest first. A name the order
+	// does not list (the PHP block) goes after the last listed block.
+	before := len(blockOrder)
+	for i, b := range blockOrder {
+		if b == name {
+			before = i
+		}
+	}
+	for i := before - 1; i >= 0 && at < 0; i-- {
+		if _, end, ok := findBlock(lines, blockOrder[i]); ok {
 			at = end
-			break
 		}
 	}
 	if at < 0 {
