@@ -546,6 +546,109 @@ func (a *aptCache) Run(ctx context.Context, out func(string)) (int64, error) {
 	return before.Bytes - after.Bytes, nil
 }
 
+// ---- file manager trash and stale uploads ----
+
+// TrashEntry is one file manager bin entry a purge would delete.
+type TrashEntry struct {
+	Name  string
+	Bytes int64
+}
+
+// TrashCleaner is the file manager's bin, as the trash cleanup needs it. The
+// preview and the run read the same rule: retention first, then the size limit.
+type TrashCleaner interface {
+	// PurgeCandidates lists the entries Purge would delete now. It removes nothing.
+	PurgeCandidates(ctx context.Context) ([]TrashEntry, error)
+	// Purge deletes the entries past retention or over the size limit.
+	Purge(ctx context.Context) (int, error)
+}
+
+// StaleUpload is one unfinished chunked upload the sweep would delete.
+type StaleUpload struct {
+	Name  string
+	Bytes int64
+}
+
+// UploadCleaner is the chunked-upload store, as the stale-upload cleanup needs it.
+type UploadCleaner interface {
+	// StaleUploads lists the uploads SweepUploads would delete now. It removes nothing.
+	StaleUploads(ctx context.Context) ([]StaleUpload, error)
+	// SweepUploads deletes them and returns how many it removed.
+	SweepUploads(ctx context.Context) (int, error)
+}
+
+type trashPurge struct {
+	tc TrashCleaner
+}
+
+func (a *trashPurge) ID() string { return "trash-purge" }
+
+func (a *trashPurge) Preview(ctx context.Context) (Preview, error) {
+	p := Preview{ID: a.ID(), Title: "File manager trash",
+		Description: "Empties the file manager's trash of entries past the retention period, then the oldest entries until the trash fits its size limit. Entries are removed for good.",
+		Available:   true, Exact: true}
+	cands, err := a.tc.PurgeCandidates(ctx)
+	if err != nil {
+		return p, err
+	}
+	var l listing
+	for _, c := range cands {
+		l.add(c.Name, c.Bytes)
+	}
+	l.fill(&p)
+	return p, nil
+}
+
+func (a *trashPurge) Run(ctx context.Context, out func(string)) (int64, error) {
+	cands, err := a.tc.PurgeCandidates(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var want int64
+	for _, c := range cands {
+		want += c.Bytes
+	}
+	n, err := a.tc.Purge(ctx)
+	out(fmt.Sprintf("purged %d trash entries", n))
+	return want, err
+}
+
+type staleUploads struct {
+	uc UploadCleaner
+}
+
+func (a *staleUploads) ID() string { return "stale-uploads" }
+
+func (a *staleUploads) Preview(ctx context.Context) (Preview, error) {
+	p := Preview{ID: a.ID(), Title: "Stale uploads",
+		Description: "Deletes unfinished chunked uploads idle longer than the upload sweep age, and part files with no record. Uploads in progress are skipped.",
+		Available:   true, Exact: false}
+	ups, err := a.uc.StaleUploads(ctx)
+	if err != nil {
+		return p, err
+	}
+	var l listing
+	for _, u := range ups {
+		l.add(u.Name, u.Bytes)
+	}
+	l.fill(&p)
+	return p, nil
+}
+
+func (a *staleUploads) Run(ctx context.Context, out func(string)) (int64, error) {
+	ups, err := a.uc.StaleUploads(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var want int64
+	for _, u := range ups {
+		want += u.Bytes
+	}
+	n, err := a.uc.SweepUploads(ctx)
+	out(fmt.Sprintf("removed %d stale uploads", n))
+	return want, err
+}
+
 func humanAge(d time.Duration) string {
 	days := int(d.Hours() / 24)
 	if days >= 1 && d == time.Duration(days)*24*time.Hour {

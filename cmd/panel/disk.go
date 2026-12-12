@@ -20,9 +20,10 @@ const diskScanMinUsedPct = 50
 
 // newDisk wires the disk explorer over the panel store. It does not dial Docker:
 // a host without Docker still gets the explorer, with the Docker owner and the
-// Docker cleanups left out.
-func newDisk(st *store.Store, root string, sites siteLister, logger *slog.Logger) *du.Service {
-	cfg := du.Config{Repo: du.NewRepo(st), Layout: du.Layout{Root: root}}
+// Docker cleanups left out. trash and uploads are the file manager's bin and
+// upload store; nil leaves their cleanups out.
+func newDisk(st *store.Store, root string, sites siteLister, trash du.TrashCleaner, uploads du.UploadCleaner, logger *slog.Logger) *du.Service {
+	cfg := du.Config{Repo: du.NewRepo(st), Layout: du.Layout{Root: root}, Trash: trash, Uploads: uploads}
 	if dc, err := docker.New(docker.DefaultSocket); err == nil {
 		cfg.Docker = dc
 	} else {

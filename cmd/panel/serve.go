@@ -174,7 +174,8 @@ func serve(ctx context.Context, _ []string) error {
 	sweep := &notifySweep{}
 	builtins := cronBuiltins(tlsSvc)
 	builtins[cron.BuiltinNotifySweep] = sweep.run
-	diskSvc := newDisk(st, layout.Root, siteList, logger)
+	trashClean, uploadClean := diskCleanups(files)
+	diskSvc := newDisk(st, layout.Root, siteList, trashClean, uploadClean, logger)
 	builtins[cron.BuiltinDiskScan] = runDiskScan(diskSvc)
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
 

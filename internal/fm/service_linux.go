@@ -348,30 +348,20 @@ func (s *Service) dropTrash(ctx context.Context, it TrashItem, progress Progress
 	return err
 }
 
-// Purge deletes entries past the retention period, then the oldest ones until
-// the bin fits its size limit. It returns how many entries it removed.
-func (s *Service) Purge(ctx context.Context) (int, error) {
+// PurgeCandidates returns the bin entries Purge would delete now: those past
+// the retention period, then the oldest ones until the bin fits its size limit.
+// It reads the bin only and removes nothing.
+func (s *Service) PurgeCandidates(ctx context.Context) ([]TrashItem, error) {
 	lim := s.limits(ctx)
 	items, err := s.TrashList(ctx) // newest first
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	cutoff := s.now().UTC().Add(-time.Duration(lim.TrashRetentionDays) * 24 * time.Hour)
-	var keep []TrashItem
-	removed := 0
-	var firstErr error
-	drop := func(it TrashItem) {
-		if err := s.dropTrash(ctx, it, nil); err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			return
-		}
-		removed++
-	}
+	var drops, keep []TrashItem
 	for _, it := range items {
 		if lim.TrashRetentionDays > 0 && it.DeletedAt.Before(cutoff) {
-			drop(it)
+			drops = append(drops, it)
 		} else {
 			keep = append(keep, it)
 		}
@@ -383,8 +373,28 @@ func (s *Service) Purge(ctx context.Context) (int, error) {
 		}
 		for i := len(keep) - 1; i >= 0 && total > lim.TrashMaxBytes; i-- { // oldest last
 			total -= keep[i].Size
-			drop(keep[i])
+			drops = append(drops, keep[i])
 		}
+	}
+	return drops, nil
+}
+
+// Purge deletes the entries PurgeCandidates names. It returns how many it removed.
+func (s *Service) Purge(ctx context.Context) (int, error) {
+	drops, err := s.PurgeCandidates(ctx)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	var firstErr error
+	for _, it := range drops {
+		if err := s.dropTrash(ctx, it, nil); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		removed++
 	}
 	return removed, firstErr
 }

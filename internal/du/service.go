@@ -54,6 +54,10 @@ type Config struct {
 	JournalKeep string
 	// Keep is how many finished scans per mount are kept; zero means 2.
 	Keep int
+	// Trash is the file manager's bin; nil leaves the trash cleanup out.
+	Trash TrashCleaner
+	// Uploads is the chunked-upload store; nil leaves the stale-upload cleanup out.
+	Uploads UploadCleaner
 }
 
 // Service is the disk explorer: scans, the stored trees, growth, owners and
@@ -309,6 +313,12 @@ func (s *Service) Actions(ctx context.Context) []Action {
 		&journalVacuum{bin: s.cfg.Journalctl, keep: s.cfg.JournalKeep},
 		&aptCache{dir: s.cfg.AptDir, bin: s.cfg.AptGet},
 	)
+	if s.cfg.Trash != nil {
+		out = append(out, &trashPurge{tc: s.cfg.Trash})
+	}
+	if s.cfg.Uploads != nil {
+		out = append(out, &staleUploads{uc: s.cfg.Uploads})
+	}
 	if s.cfg.Docker != nil {
 		out = append(out,
 			&dockerImages{dc: s.cfg.Docker},
