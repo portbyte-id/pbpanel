@@ -144,6 +144,9 @@ type MaintConfig struct {
 	OpenPaths []string
 	// Token is the bypass token; it must match maintTokenRE when Active.
 	Token string
+	// RetryAfter is the Retry-After in seconds: the time left in a scheduled
+	// window. Zero means MaintRetryAfter.
+	RetryAfter int
 }
 
 // MaintRender is what a site's maintenance renders to: the server-level block, the
@@ -219,7 +222,11 @@ func (p Paths) RenderMaint(c MaintConfig, page []byte) (MaintRender, error) {
 	fmt.Fprintf(&b, "    if ($pb_maint_hit = 0) { return 503; }\n")
 	fmt.Fprintf(&b, "    root %s;\n", p.MaintDir())
 	fmt.Fprintf(&b, "    try_files /%s.html =503;\n", c.Domain)
-	fmt.Fprintf(&b, "    add_header Retry-After %d always;\n", MaintRetryAfter)
+	retry := c.RetryAfter
+	if retry <= 0 {
+		retry = MaintRetryAfter
+	}
+	fmt.Fprintf(&b, "    add_header Retry-After %d always;\n", retry)
 	fmt.Fprintf(&b, "    add_header Cache-Control \"no-store\" always;\n}\n")
 
 	return MaintRender{Block: b.Bytes(), HTTP: geo.Bytes(), Page: page}, nil

@@ -25,6 +25,8 @@ const (
 	KindIntegrityChanged   = "integrity.changed"
 	KindConfigApplied      = "config.applied"
 	KindConfigApplyFailed  = "config.apply_failed"
+	KindSiteMaintStarted   = "site.maint_started"
+	KindSiteMaintEnded     = "site.maint_ended"
 )
 
 // defaultSeverityUnknown is what a kind outside the registry gets when the
@@ -59,6 +61,8 @@ var registry = map[string]KindInfo{
 	KindIntegrityChanged:   {KindIntegrityChanged, Warning, "Integrity changed"},
 	KindConfigApplied:      {KindConfigApplied, Info, "Configuration applied"},
 	KindConfigApplyFailed:  {KindConfigApplyFailed, Warning, "Configuration apply failed"},
+	KindSiteMaintStarted:   {KindSiteMaintStarted, Info, "Scheduled maintenance started"},
+	KindSiteMaintEnded:     {KindSiteMaintEnded, Info, "Scheduled maintenance ended"},
 }
 
 // kindPattern is the naming rule: "<area>.<event>", lowercase, one dot.

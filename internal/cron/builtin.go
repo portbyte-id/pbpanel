@@ -17,6 +17,10 @@ const BuiltinSSLRenew = "tls.renew"
 // engine raises: firewall off, detached site features, certificates near expiry.
 const BuiltinNotifySweep = "notify.sweep"
 
+// BuiltinSiteMaint is the built-in that switches scheduled maintenance windows on
+// and off when their start or end time has come.
+const BuiltinSiteMaint = "site.maint"
+
 // BuiltinFunc is what a built-in job runs. It writes its report to out, which
 // becomes the run's output; a non-nil error fails the run.
 type BuiltinFunc func(ctx context.Context, out io.Writer) error
@@ -36,6 +40,7 @@ type defaultJob struct {
 var defaultJobs = []defaultJob{
 	{name: "ssl-renew", builtin: BuiltinSSLRenew, schedule: "17 3 * * *", user: "root", timeout: 2 * time.Hour},
 	{name: "notify-sweep", builtin: BuiltinNotifySweep, schedule: "*/5 * * * *", user: "root", timeout: 2 * time.Minute},
+	{name: "site-maint", builtin: BuiltinSiteMaint, schedule: "* * * * *", user: "root", timeout: 2 * time.Minute},
 }
 
 // EnsureDefaults creates the default built-in jobs that do not exist yet. It is
