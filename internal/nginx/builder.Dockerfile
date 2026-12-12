@@ -11,11 +11,12 @@ FROM @BASE@
 ENV DEBIAN_FRONTEND=noninteractive
 # cmake, libbrotli-dev, python3 and dos2unix are for the open-appsec attachment:
 # it is a CMake project that links brotli and shells out to python3 while it
-# configures, and the vendor's nginx version script calls dos2unix.
+# configures, and the vendor's nginx version script calls dos2unix. libbrotli-dev
+# also builds the Brotli module, and libzstd-dev the zstd one.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential libpcre2-dev zlib1g-dev perl curl ca-certificates \
       libxml2-dev libyajl-dev liblmdb-dev pkg-config patchelf \
-      cmake libbrotli-dev python3 dos2unix \
+      cmake libbrotli-dev libzstd-dev python3 dos2unix \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 
@@ -66,6 +67,26 @@ RUN set -eux; \
     tar -xzf "$ossl_tgz"; \
     mv "${ossl_tgz%.tar.gz}" openssl
 
+# The Brotli and zstd modules, both dynamic and both pinned to a commit whose
+# GitHub archive is checked against a digest recorded here. ngx_brotli's build
+# script insists on its bundled brotli submodule, which a GitHub archive does not
+# carry, so its include directory points at the system headers libbrotli-dev
+# installs, and the module links the system library. A module that is loaded only
+# when a setting asks for it: building them costs nothing for a host that never
+# turns them on.
+RUN set -eux; \
+    curl -fsSL -o ngx_brotli.tgz "https://github.com/google/ngx_brotli/archive/@NGX_BROTLI_COMMIT@.tar.gz"; \
+    echo "@NGX_BROTLI_SHA256@  ngx_brotli.tgz" | sha256sum -c -; \
+    tar -xzf ngx_brotli.tgz; \
+    mv "ngx_brotli-@NGX_BROTLI_COMMIT@" ngx_brotli; \
+    mkdir -p ngx_brotli/deps/brotli/c; \
+    ln -s /usr/include ngx_brotli/deps/brotli/c/include; \
+    test -f ngx_brotli/deps/brotli/c/include/brotli/encode.h; \
+    curl -fsSL -o zstd-nginx-module.tgz "https://github.com/tokers/zstd-nginx-module/archive/@ZSTD_MODULE_COMMIT@.tar.gz"; \
+    echo "@ZSTD_MODULE_SHA256@  zstd-nginx-module.tgz" | sha256sum -c -; \
+    tar -xzf zstd-nginx-module.tgz; \
+    mv "zstd-nginx-module-@ZSTD_MODULE_COMMIT@" zstd-nginx-module
+
 WORKDIR /build/nginx
 ENV MODSECURITY_INC=/opt/msc/include MODSECURITY_LIB=/opt/msc/lib
 # The prefix is the build's own directory, so `load_module modules/...` in a
@@ -83,6 +104,7 @@ RUN set -eux; P="@PREFIX@"; \
       --http-scgi-temp-path="@CACHE_DIR@/scgi_temp" \
       --user=@WWW_USER@ --group=@WWW_USER@ \
       --add-dynamic-module=/build/modsecurity-nginx \
+      --add-dynamic-module=/build/ngx_brotli --add-dynamic-module=/build/zstd-nginx-module \
       --with-openssl=/build/openssl --with-openssl-opt="no-tests" \
       --with-cc-opt="-O2" --with-ld-opt="-Wl,-rpath,\$ORIGIN/../lib" \
       --with-compat --with-threads --with-file-aio \
@@ -187,8 +209,33 @@ RUN set -eux; P="@PREFIX@"; \
     grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' "$P/version"; \
     test -f "$P/modules/ngx_http_modsecurity_module.so"; \
     test -f "$P/modules/ngx_cp_attachment_module.so"; \
+    test -f "$P/modules/ngx_http_brotli_filter_module.so"; \
+    test -f "$P/modules/ngx_http_brotli_static_module.so"; \
+    test -f "$P/modules/ngx_http_zstd_filter_module.so"; \
+    test -f "$P/modules/ngx_http_zstd_static_module.so"; \
     test -f "$P/modsec/crs/rules/REQUEST-901-INITIALIZATION.conf"; \
     test -f "$P/conf/mime.types"; test -f "$P/conf/fastcgi_params"; \
     ! ldd "$P/sbin/nginx" "$P"/modules/*.so 2>&1 | grep -q "not found"
+
+# Every compression module loaded together in a scratch configuration. nginx -t
+# runs the load_module lines and the directives they add, so a module that does
+# not load fails the build here rather than at a host's apply. The temporary
+# directories replace the compiled-in cache paths, which the build does not have.
+RUN set -eux; P="@PREFIX@"; S=$(mktemp -d); \
+    printf '%s\n' \
+      "load_module modules/ngx_http_brotli_filter_module.so;" \
+      "load_module modules/ngx_http_brotli_static_module.so;" \
+      "load_module modules/ngx_http_zstd_filter_module.so;" \
+      "load_module modules/ngx_http_zstd_static_module.so;" \
+      "pid $S/nginx.pid;" \
+      "error_log $S/error.log;" \
+      "events {}" \
+      "http {" \
+      "  client_body_temp_path $S/cb; proxy_temp_path $S/pt; fastcgi_temp_path $S/ft;" \
+      "  uwsgi_temp_path $S/ut; scgi_temp_path $S/st;" \
+      "  brotli on; brotli_static on; zstd on; zstd_static on;" \
+      "}" > "$S/nginx.conf"; \
+    "$P/sbin/nginx" -p "$P" -t -c "$S/nginx.conf"; \
+    rm -rf "$S"
 LABEL panel.nginx.build="@BUILD_ID@" panel.nginx.crs="@CRS_VERSION@" \
       panel.nginx.openappsec="@OPENAPPSEC_ATTACHMENT_SHA@"
