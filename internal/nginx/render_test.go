@@ -66,7 +66,7 @@ func TestGoldenFiles(t *testing.T) {
 	golden(t, "acme.conf", mustRender(t, b, err))
 	b, err = testPaths.RenderTLS("a.test", nil)
 	golden(t, "tls-none.conf", mustRender(t, b, err))
-	tlsA := &TLS{CertFile: "/www/panel/ssl/sites/a.test/fullchain.pem", KeyFile: "/www/panel/ssl/sites/a.test/privkey.pem"}
+	tlsA := &TLS{CertFile: "/www/panel/ssl/sites/a.test/fullchain.pem", KeyFile: "/www/panel/ssl/sites/a.test/privkey.pem", HTTP3: true}
 	b, err = testPaths.RenderTLS("a.test", tlsA)
 	golden(t, "tls.conf", mustRender(t, b, err))
 	redirect := *tlsA
@@ -116,10 +116,9 @@ func TestRenderPHPUsesTheRewritePreset(t *testing.T) {
 }
 
 func TestSettingsRenderEveryField(t *testing.T) {
-	s := HTTPSettings{
-		WorkerProcesses: "4", ClientMaxBodySize: "0", Gzip: false,
-		KeepaliveTimeout: 10, ClientBodyTimeout: 11, ClientHeaderTimeout: 12, SendTimeout: 13, ServerTokens: true,
-	}
+	s := DefaultHTTPSettings()
+	s.WorkerProcesses, s.ClientMaxBodySize, s.Gzip = "4", "0", false
+	s.KeepaliveTimeout, s.ClientBodyTimeout, s.ClientHeaderTimeout, s.SendTimeout, s.ServerTokens = 10, 11, 12, 13, true
 	main, err := testPaths.RenderMainInclude(s)
 	if err != nil {
 		t.Fatal(err)

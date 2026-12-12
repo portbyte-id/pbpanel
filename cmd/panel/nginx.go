@@ -343,6 +343,13 @@ func newNginxStack(st *store.Store, reg *settings.Registry, layout install.Layou
 			}
 			return global.SettingsFiles(s)
 		},
+		HTTP3: func(ctx context.Context) (bool, error) {
+			s, err := global.Settings(ctx)
+			if err != nil {
+				return false, err
+			}
+			return s.HTTP3.Enabled, nil
+		},
 	})
 	if err != nil {
 		return nil, err

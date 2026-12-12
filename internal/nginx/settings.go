@@ -26,6 +26,49 @@ type HTTPSettings struct {
 	// TLSCiphers lists the bulk ciphers HTTPS sites offer, most preferred first,
 	// as comma-separated names from TLSCipherNames. Empty means the default.
 	TLSCiphers string `json:"tls_ciphers"`
+	// Compression is the algorithms and levels for response bodies. Gzip is the
+	// `gzip` switch above, always on by default, and its level lives here.
+	Compression Compression `json:"compression"`
+	// HTTP3 is the QUIC listener every HTTPS site gets, and what it advertises.
+	HTTP3 HTTP3 `json:"http3"`
+}
+
+// Compression is how response bodies are compressed. Levels follow the usual
+// on-the-fly sweet spots: higher levels cost much more CPU on dynamic responses
+// for little gain. Brotli and zstd are optional in a build; a build that lacks
+// one renders it off (see Capabilities.Effective).
+type Compression struct {
+	Brotli      bool     `json:"brotli"`
+	BrotliLevel int      `json:"brotli_level"`
+	Zstd        bool     `json:"zstd"`
+	ZstdLevel   int      `json:"zstd_level"`
+	GzipLevel   int      `json:"gzip_level"`
+	Types       []string `json:"types"`
+	// Static serves precompressed files (`.br`, `.zst`, `.gz`) beside an asset
+	// when the file exists, instead of compressing it per request.
+	Static bool `json:"static"`
+}
+
+// HTTP3 is the QUIC side of HTTPS. Enabled removes the QUIC listeners and the
+// Alt-Svc header from every site at once; a site then answers over TCP only.
+type HTTP3 struct {
+	Enabled bool `json:"enabled"`
+	// Retry makes nginx send an address-validation token before it accepts a
+	// QUIC connection: it stops a spoofed source from being used to amplify
+	// traffic, at the cost of one extra round trip per new connection.
+	Retry bool `json:"retry"`
+	// GSO lets the kernel segment UDP sends in one call. Needs kernel support.
+	GSO bool `json:"gso"`
+}
+
+// DefaultCompressTypes are the MIME types every algorithm compresses: the types
+// gzip has always compressed, plus web manifests, WebAssembly, fonts and icons.
+// Images, video and archives are already compressed and are not listed.
+var DefaultCompressTypes = []string{
+	"text/plain", "text/css", "text/xml", "text/javascript", "application/json",
+	"application/javascript", "application/xml", "application/rss+xml", "image/svg+xml",
+	"application/manifest+json", "application/wasm", "font/ttf", "font/otf",
+	"image/x-icon", "application/vnd.ms-fontobject",
 }
 
 // TLS cipher names a setting may list. The suites are all AEAD and forward
@@ -84,8 +127,42 @@ func DefaultHTTPSettings() HTTPSettings {
 		SendTimeout:         60,
 		ServerTokens:        false,
 		TLSCiphers:          DefaultTLSCiphers,
+		Compression: Compression{
+			Brotli:      true,
+			BrotliLevel: 4,
+			Zstd:        false, // off until its module has had a soak (plan D2)
+			ZstdLevel:   3,
+			GzipLevel:   5,
+			Types:       append([]string(nil), DefaultCompressTypes...),
+			Static:      true,
+		},
+		HTTP3: HTTP3{Enabled: true, Retry: false, GSO: true},
 	}
 }
+
+// typeList is the type list of one algorithm's directive. gzip compresses text/html
+// without being told, so it is left out there; brotli and zstd compress it only
+// when it is listed, so it is put first.
+func (c Compression) typeList(html bool) string {
+	var out []string
+	if html {
+		out = append(out, "text/html")
+	}
+	for _, t := range c.Types {
+		if t != "text/html" {
+			out = append(out, t)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// maxCompressTypes bounds the editable type list: a longer one is a typo or an
+// attempt to make the rendered directive unreadable.
+const maxCompressTypes = 64
+
+// mimeRe is the shape of a type nginx accepts without quoting: lower case, no
+// characters that could end a directive.
+var mimeRe = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$`)
 
 // SettingsError is a rejected settings value, for a 422 that names the field.
 type SettingsError struct {
@@ -137,6 +214,27 @@ func (s HTTPSettings) Validate() error {
 			return bad("tls_ciphers", "%s is listed twice", c)
 		}
 		seen[c] = true
+	}
+	c := s.Compression
+	for _, l := range []struct {
+		field     string
+		v, lo, hi int
+	}{
+		{"compression.brotli_level", c.BrotliLevel, 1, 11},
+		{"compression.zstd_level", c.ZstdLevel, 1, 19},
+		{"compression.gzip_level", c.GzipLevel, 1, 9},
+	} {
+		if l.v < l.lo || l.v > l.hi {
+			return bad(l.field, "must be from %d to %d", l.lo, l.hi)
+		}
+	}
+	if len(c.Types) == 0 || len(c.Types) > maxCompressTypes {
+		return bad("compression.types", "list from 1 to %d MIME types", maxCompressTypes)
+	}
+	for _, t := range c.Types {
+		if len(t) > 127 || !mimeRe.MatchString(t) {
+			return bad("compression.types", "%q is not a MIME type such as text/css", t)
+		}
 	}
 	return nil
 }

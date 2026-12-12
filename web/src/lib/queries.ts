@@ -56,6 +56,7 @@ export const queryKeys = {
   siteIncludes: (domain: string) => ["sites", domain, "includes"] as const,
   siteInclude: (domain: string, name: string) => ["sites", domain, "includes", name] as const,
   nginxSettings: ["nginx", "settings"] as const,
+  nginxHTTP3: ["nginx", "http3"] as const,
   nginxConf: ["nginx", "conf"] as const,
   nginxService: ["nginx", "service"] as const,
   nginxImage: ["nginx", "image"] as const,
@@ -385,12 +386,21 @@ export function useNginxSettings() {
   return useQuery({ queryKey: queryKeys.nginxSettings, queryFn: () => api.nginxSettings() })
 }
 
+/** The HTTP/3 status: a reading taken when the page opens, not on a timer. */
+export function useNginxHTTP3() {
+  return useQuery({ queryKey: queryKeys.nginxHTTP3, queryFn: () => api.nginxHTTP3() })
+}
+
 export function useSaveNginxSettings() {
   const client = useQueryClient()
   return useMutation({
     meta: { success: "nginx settings saved" },
     mutationFn: (settings: NginxSettings) => api.saveNginxSettings(settings),
-    onSuccess: (saved) => client.setQueryData(queryKeys.nginxSettings, saved),
+    onSuccess: (saved) => {
+      client.setQueryData(queryKeys.nginxSettings, saved)
+      // The HTTP/3 status reads the switch and the sites' TLS blocks, which the save rewrites.
+      void client.invalidateQueries({ queryKey: queryKeys.nginxHTTP3 })
+    },
   })
 }
 

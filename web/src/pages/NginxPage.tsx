@@ -18,6 +18,7 @@ import {
   ApiError,
   type ImageBuild,
   type JobRef,
+  type NginxCompression,
   type NginxServiceStatus,
   type NginxSettings,
 } from "@/lib/api"
@@ -25,6 +26,7 @@ import {
   queryKeys,
   useActivateNginxImageBuild,
   useNginxContainerAction,
+  useNginxHTTP3,
   useNginxImage,
   useNginxService,
   useSetNginxVersion,
@@ -45,6 +47,7 @@ export function NginxPage() {
       </TabsList>
       <TabsContent value="settings">
         <ServiceStatus />
+        <Http3Status />
       </TabsContent>
       <TabsContent value="build">
         <BuildCard />
@@ -437,6 +440,106 @@ function cipherValue(enabled: string[], first: string): string {
   return (enabled.includes(first) ? [first, ...rest] : rest).join(",")
 }
 
+/** Splits what the operator typed into MIME types: commas or spaces, lower case. */
+function parseTypes(text: string): string[] {
+  return text
+    .split(/[\s,]+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+/**
+ * A comma-separated list typed by hand. The text is kept while typing and handed
+ * up on blur, so a trailing comma does not vanish; a change from outside (Discard,
+ * a save) replaces the text.
+ */
+function TypesField({
+  id,
+  types,
+  invalid,
+  onCommit,
+}: {
+  id: string
+  types: string[]
+  invalid: boolean
+  onCommit: (types: string[]) => void
+}) {
+  const [text, setText] = useState(types.join(", "))
+  useEffect(() => {
+    if (JSON.stringify(parseTypes(text)) !== JSON.stringify(types)) setText(types.join(", "))
+    // Only an outside change to types should reset the text, not each keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [types])
+  return (
+    <Input
+      id={id}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => onCommit(parseTypes(text))}
+      aria-invalid={invalid}
+    />
+  )
+}
+
+/**
+ * The HTTP/3 status: the switch, each HTTPS site's Alt-Svc header, and whether a
+ * socket is bound to UDP 443 here. It is a reading from this host, and the note
+ * from the panel says what it cannot show.
+ */
+function Http3Status() {
+  const { data, isPending, error } = useNginxHTTP3()
+  if (isPending) return <SkeletonRows label="Checking HTTP/3…" />
+  if (error || !data) {
+    return (
+      <p role="alert" className="text-destructive text-sm">
+        {error instanceof ApiError ? error.detail : "The HTTP/3 status could not be read."}
+      </p>
+    )
+  }
+  const udp = { listening: "listening", closed: "closed", unknown: "unknown" }[data.udp_443]
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <CardTitle>HTTP/3</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm">
+          HTTP/3 is {data.enabled ? "on" : "off"}. UDP 443 is {udp} on this host.
+        </p>
+        {data.sites.length === 0 ? (
+          <p className="text-muted-foreground text-sm">No sites yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-muted-foreground text-left text-xs">
+                <th className="py-1 pr-4 font-medium">Site</th>
+                <th className="py-1 pr-4 font-medium">Certificate</th>
+                <th className="py-1 pr-4 font-medium">Alt-Svc</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.sites.map((site) => (
+                <tr key={site.domain} className="border-t">
+                  <td className="py-1 pr-4">{site.domain}</td>
+                  <td className="py-1 pr-4">{site.certificate ? "yes" : "no"}</td>
+                  <td className="py-1 pr-4">
+                    {!site.certificate
+                      ? "no HTTPS"
+                      : site.error
+                        ? `probe failed: ${site.error}`
+                        : site.alt_svc || "not sent"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="text-muted-foreground text-xs">{data.note}</p>
+      </CardContent>
+    </Card>
+  )
+}
+
 function SettingsForm() {
   const id = useId()
   const { data, isPending, error } = useNginxSettings()
@@ -464,6 +567,9 @@ function SettingsForm() {
     setDraft({ ...draft, [key]: value })
     setSaved(false)
   }
+  const setComp = (patch: Partial<NginxCompression>) => set("compression", { ...draft.compression, ...patch })
+  const compressionError =
+    save.error instanceof ApiError && save.error.field?.startsWith("compression.") ? save.error.detail : null
   const dirty = JSON.stringify(draft) !== JSON.stringify(data)
   const badField = save.error instanceof ApiError ? save.error.field : null
   const fieldError = (key: keyof NginxSettings) =>
@@ -614,7 +720,118 @@ function SettingsForm() {
             </label>
           </div>
 
-          {badField === null && (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-3 text-sm font-medium">Compression</legend>
+            <p className="text-muted-foreground text-xs">
+              Brotli and zstd are used by clients that accept them, gzip by the rest. A higher level
+              makes a smaller response and costs much more CPU on responses built per request.
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={draft.compression.brotli} onChange={(e) => setComp({ brotli: e.target.checked })} />
+              Brotli
+            </label>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${id}-brotli-level`}>Brotli level</Label>
+                <Input
+                  id={`${id}-brotli-level`}
+                  type="number"
+                  min={1}
+                  max={11}
+                  value={String(draft.compression.brotli_level)}
+                  onChange={(e) => setComp({ brotli_level: Number.parseInt(e.target.value, 10) || 0 })}
+                  aria-invalid={compressionError !== null}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${id}-gzip-level`}>gzip level</Label>
+                <Input
+                  id={`${id}-gzip-level`}
+                  type="number"
+                  min={1}
+                  max={9}
+                  value={String(draft.compression.gzip_level)}
+                  onChange={(e) => setComp({ gzip_level: Number.parseInt(e.target.value, 10) || 0 })}
+                  aria-invalid={compressionError !== null}
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={draft.compression.zstd} onChange={(e) => setComp({ zstd: e.target.checked })} />
+              zstd (off until a build has run it in production)
+            </label>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${id}-zstd-level`}>zstd level</Label>
+                <Input
+                  id={`${id}-zstd-level`}
+                  type="number"
+                  min={1}
+                  max={19}
+                  value={String(draft.compression.zstd_level)}
+                  onChange={(e) => setComp({ zstd_level: Number.parseInt(e.target.value, 10) || 0 })}
+                  aria-invalid={compressionError !== null}
+                />
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}-types`}>Types to compress</Label>
+              <TypesField
+                id={`${id}-types`}
+                types={draft.compression.types}
+                invalid={compressionError !== null}
+                onCommit={(types) => setComp({ types })}
+              />
+              <p id={`${id}-types-hint`} className="text-muted-foreground text-xs">
+                MIME types, separated by commas. Images, video and archives are already compressed and are not listed.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={draft.compression.static} onChange={(e) => setComp({ static: e.target.checked })} />
+              Serve precompressed files (.br, .zst, .gz) when they exist beside an asset
+            </label>
+            {compressionError && (
+              <p role="alert" className="text-destructive text-xs">
+                {compressionError}
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-3 text-sm font-medium">HTTP/3</legend>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.http3.enabled}
+                onChange={(e) => set("http3", { ...draft.http3, enabled: e.target.checked })}
+              />
+              Serve HTTP/3 (QUIC) on HTTPS sites
+            </label>
+            <p className="text-muted-foreground text-xs">
+              Turning this off removes the QUIC listener and the Alt-Svc header from every HTTPS site at once.
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.http3.retry}
+                onChange={(e) => set("http3", { ...draft.http3, retry: e.target.checked })}
+              />
+              Address check before each new QUIC connection
+            </label>
+            <p className="text-muted-foreground text-xs">
+              Stops spoofed sources from being used to send large replies. Costs one extra round trip per new connection.
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.http3.gso}
+                onChange={(e) => set("http3", { ...draft.http3, gso: e.target.checked })}
+              />
+              Batch UDP sends in the kernel (needs kernel support)
+            </label>
+          </fieldset>
+
+          {badField === null && compressionError === null && (
             <ApplyError error={save.error} fallback="The settings could not be saved." />
           )}
 

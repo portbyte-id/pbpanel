@@ -110,6 +110,17 @@ const (
 	openAppsecAttachmentSHA256  = "a46c95de2535bd91ce7120714dfcffba0c18f369d2807d8ec99cb67e01e025eb"
 )
 
+// The Brotli and zstd modules, each pinned to a commit and checked against the
+// digest GitHub makes of that commit's archive. ngx_brotli has no release tags;
+// zstd-nginx-module's commit is its 0.1.1 tag. Both are built into every build and
+// loaded only when a setting asks (see modules.go).
+const (
+	ngxBrotliCommit  = "53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1"
+	ngxBrotliSHA256  = "27a4352dae4ba4922f9f013f3f0d02359aceeef2701872efa42849c3ba05457a"
+	zstdModuleCommit = "6be764e2bed04f889af824eff2d4dd737ebdab5a"
+	zstdModuleSHA256 = "476b9d330c5b9eb6bdc5dec6fa16cac3e2a822c3047cf6c42cfe2a57714148b9"
+)
+
 //go:embed builder.Dockerfile
 var builderDockerfile string
 
@@ -152,6 +163,10 @@ func DockerfileFor(base, id, version string, p Paths) []byte {
 		"@CRS_SHA256@", crsSHA256,
 		"@OPENAPPSEC_ATTACHMENT_SHA@", openAppsecAttachmentVersion,
 		"@OPENAPPSEC_ATTACHMENT_SHA256@", openAppsecAttachmentSHA256,
+		"@NGX_BROTLI_COMMIT@", ngxBrotliCommit,
+		"@NGX_BROTLI_SHA256@", ngxBrotliSHA256,
+		"@ZSTD_MODULE_COMMIT@", zstdModuleCommit,
+		"@ZSTD_MODULE_SHA256@", zstdModuleSHA256,
 		"@PREFIX@", p.BuildDir(id),
 		"@CONF_PATH@", p.ConfPath(),
 		"@LOG_DIR@", p.MainLogDir(),
