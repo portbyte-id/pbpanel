@@ -198,11 +198,29 @@ owner hook (`internal/fm`), the `/api/sites/{domain}/isolation` routes, migratio
 smoke script `scripts/smoke/23-isolation.sh`. Gate: `go test` green in WSL (the isolate
 tests run as root); CI golangci-lint clean.
 
-**Not built yet:** the Ingot UI (site isolation section, list chip, warning banner); the
-`site` column is in the schema but cron and apps do not read or write it; `sites.isolate_new`
-(D12) is not wired, so new sites are never isolated at creation.
+**Built since (2026-12-12, completion):**
 
-**Unproven:** Step 0's host spike. The sandbox hosts (`10.10.11.106`, `.107`) timed out on
+- Cron jobs and apps attach to a site (`site` column, migration 0032). An attached job runs as the
+  site's account, looked up at run time (`sites.AccountOf`); attached apps are rewritten when a site's
+  account changes (`apps.ResyncSite`, called from the isolate and remove jobs).
+- `sites.isolate_new` (D12, default off) isolates a new PHP site inside `Create`, under the same
+  manager lock `Isolate` takes (`isolateLocked`). A failed isolation keeps the site and returns a
+  warning on the create response.
+- The UI: an Isolation section on PHP sites, a Shared/Own user chip and a warning banner on the sites
+  list, and a "Belongs to site" select on the cron and app forms.
+- The runbook has a per-site isolation section in `docs/RUNBOOK.md`.
+
+**Gate (WSL):** `go test` green, including the isolation and sites tests run as root; golangci-lint
+0 issues; web tsc, vite build and vitest 605/605 pass; `audit_ui` clean on the touched snippets.
+
+**Not done / gaps:**
+
+- Deleting an isolated or attached site does not detach its cron jobs and apps. Cron jobs then fail
+  with "no such site"; apps keep their last account until restarted.
+- `audit_ui` ran on the new and changed snippets, not on every line of the large pre-existing files.
+
+
+**Unproven:** Step 0's host spike, the host gate (smoke 23), and `sites.isolate_new` on a host. The sandbox hosts (`10.10.11.106`, `.107`) timed out on
 port 22 when this work ran, so every host-level claim is code-level only. Smoke 23 has been
 dry-run only.
 
