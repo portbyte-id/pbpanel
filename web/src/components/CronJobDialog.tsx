@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
-import { ApiError, type SettingsResponse } from "@/lib/api"
+import { ApiError, type Site, type SettingsResponse } from "@/lib/api"
 import {
   BUILTIN_LABELS,
   BUILTIN_NOTE,
@@ -27,7 +27,7 @@ import {
   type CronKind,
   type CronOverlap,
 } from "@/lib/cron"
-import { useSaveCronJob, useSettings } from "@/lib/queries"
+import { useSaveCronJob, useSettings, useSites } from "@/lib/queries"
 
 /** The setting that gates shell jobs. */
 export const ALLOW_SHELL_KEY = "cron.allow_shell"
@@ -80,6 +80,7 @@ const FIELDS = new Set([
 export function CronJobForm({
   job,
   shellAllowed: shellOn,
+  sites = [],
   onSubmit,
   onCancel,
   pending,
@@ -87,6 +88,8 @@ export function CronJobForm({
 }: {
   /** Set when editing: the name is then fixed. */
   job: CronJob | null
+  /** The sites a job can belong to. */
+  sites?: Site[]
   /** The `cron.allow_shell` setting; null when it could not be read. */
   shellAllowed: boolean | null
   onSubmit: (input: CronJobInput) => void
@@ -98,6 +101,7 @@ export function CronJobForm({
   const [name, setName] = useState(job?.name ?? "")
   const [schedule, setSchedule] = useState(job?.schedule ?? "")
   const [user, setUser] = useState(job?.user ?? "root")
+  const [site, setSite] = useState(job?.site ?? "")
   const [kind, setKind] = useState<CronKind>(job?.kind ?? "argv")
   const [argv, setArgv] = useState((job?.argv ?? []).join("\n"))
   const [scriptPath, setScriptPath] = useState(job?.script_path ?? "")
@@ -163,6 +167,9 @@ export function CronJobForm({
       user: user.trim(),
       overlap,
     }
+    // Sent only when attached, or when an attached job is detached: an unattached
+    // job's request stays as it was.
+    if (site !== "" || (job?.site ?? "") !== "") input.site = site
     if (job === null) {
       input.name = name.trim()
       input.enabled = enabled
@@ -227,11 +234,31 @@ export function CronJobForm({
       ) : (
         <>
           <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-site`}>Belongs to site</Label>
+            <Select id={`${id}-site`} value={site} onChange={(e) => setSite(e.target.value)}>
+              <option value="">None</option>
+              {site !== "" && !sites.some((s) => s.domain === site) && (
+                <option value={site}>{site} (no longer a site)</option>
+              )}
+              {sites.map((s) => (
+                <option key={s.domain} value={s.domain}>
+                  {s.domain}
+                </option>
+              ))}
+            </Select>
+            <p className="text-muted-foreground text-xs">
+              A job that belongs to a site runs as the site's account: www, or the site's own user once
+              it is isolated.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-user`}>Runs as</Label>
             <Input
               id={`${id}-user`}
               value={user}
               onChange={(e) => setUser(e.target.value)}
+              disabled={site !== ""}
               autoComplete="off"
               spellCheck={false}
               required
@@ -423,6 +450,7 @@ export function CronJobDialog({
 }) {
   const save = useSaveCronJob()
   const settings = useSettings()
+  const sites = useSites()
 
   const close = (next: boolean) => {
     if (!next) save.reset()
@@ -444,6 +472,7 @@ export function CronJobDialog({
           <CronJobForm
             job={job}
             shellAllowed={shellAllowed(settings.data)}
+            sites={sites.data ?? []}
             pending={save.isPending}
             error={save.error}
             onCancel={() => close(false)}

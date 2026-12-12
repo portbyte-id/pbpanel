@@ -8,10 +8,12 @@ import { Icon } from "@/components/ingot/icons"
 import { KpiCard } from "@/components/ingot/kpi-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Callout } from "@/components/ui/callout"
 import { TableFilter, TablePagination, TableToolbar, usePagedRows } from "@/components/ui/table-controls"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TLSCell } from "@/components/TLSCell"
 import { type AppType, type Site } from "@/lib/api"
+import { useIsolationSummary } from "@/lib/isolation"
 import { matchesQuery } from "@/lib/table"
 import { useApps, useSites, useTLSCerts } from "@/lib/queries"
 import { sitesTabs, tabFromSearch, tabOfSite, type SitesTab } from "@/lib/sitesTabs"
@@ -91,6 +93,13 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
     [appList],
   )
   const certByDomain = useMemo(() => new Map((certs.data ?? []).map((c) => [c.domain, c])), [certs.data])
+  // Isolation is a nicety here too: without it the list has no chips and no banner.
+  const isolation = useIsolationSummary()
+  const isolationByDomain = useMemo(
+    () => new Map((isolation.data ?? []).map((i) => [i.domain, i])),
+    [isolation.data],
+  )
+  const sharedPHP = (isolation.data ?? []).filter((i) => !i.isolated && i.state === "").length
 
   const tabSites = useMemo(() => siteList.filter((s) => tabOfSite(s, appList) === tab), [siteList, appList, tab])
   const visible = useMemo(
@@ -229,6 +238,14 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
               </td>
               <td className="px-3 py-1.5">
                 <Badge variant="secondary">{kindLabel(site.kind)}</Badge>
+                {site.kind === "php" && isolationByDomain.has(site.domain) && (
+                  <Badge
+                    variant={isolationByDomain.get(site.domain)?.isolated ? "success" : "secondary"}
+                    className="ml-1"
+                  >
+                    {isolationByDomain.get(site.domain)?.isolated ? "Own user" : "Shared user"}
+                  </Badge>
+                )}
               </td>
               <td className="px-3 py-1.5 whitespace-nowrap">
                 {certs.isPending ? (
@@ -303,6 +320,15 @@ export function SitesPage({ openDomain }: { openDomain?: string } = {}) {
         <TabsContent value={tab} className="flex flex-col gap-4">
           {appTab === null ? (
             <>
+              {sharedPHP > 0 && (
+                <Callout tone="warning">
+                  <p className="text-sm">
+                    {sharedPHP} PHP site{sharedPHP === 1 ? "" : "s"} run{sharedPHP === 1 ? "s" : ""} as the
+                    shared www account, so any of them can read the others' files. Open a site's
+                    Isolation section to give it its own user.
+                  </p>
+                </Callout>
+              )}
               {toolbar}
               {siteTable}
             </>

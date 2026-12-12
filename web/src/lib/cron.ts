@@ -30,6 +30,8 @@ export interface CronJob {
   /** The built-in a `builtin` job runs, such as `tls.renew`; empty otherwise. */
   builtin?: string
   user: string
+  /** The site the job belongs to, empty when unattached. An attached job runs as the site's account. */
+  site?: string
   argv?: string[]
   script_path?: string
   script_body?: string
@@ -67,6 +69,8 @@ export interface CronJobInput {
   schedule: string
   kind: CronKind
   user: string
+  /** The site to belong to; empty detaches. An attached job runs as the site's account. */
+  site?: string
   argv?: string[]
   script_path?: string
   script_body?: string
