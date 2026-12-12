@@ -53,6 +53,8 @@ describe("site Metrics section", () => {
       "Config",
       "SSL",
       "Firewall",
+      "Redirects",
+      "Response headers",
       "Metrics",
       "Logs",
       "Reset or delete",
