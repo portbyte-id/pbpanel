@@ -416,9 +416,10 @@ func (p Paths) RenderHTTPInclude(s HTTPSettings) ([]byte, error) {
 		HTTPSettings
 		Gzip, ServerTokens string
 		WAFHTTPDir         string
+		SiteHTTPDir        string
 		TLS13, TLS12       string
 		ChaCha             bool
-	}{s, onOff(s.Gzip), onOff(s.ServerTokens), p.WAFHTTPDir(), tls13, tls12, chacha})
+	}{s, onOff(s.Gzip), onOff(s.ServerTokens), p.WAFHTTPDir(), p.SiteHTTPDir(), tls13, tls12, chacha})
 }
 
 // Block names: the parts of a site file the panel keeps up to date in place.
@@ -430,7 +431,18 @@ const (
 	BlockPHP    = "php"
 	// BlockWAF holds the firewall's server-context directives.
 	BlockWAF = "waf"
+	// BlockRedirects holds the redirect rules' server-context part: the alias
+	// redirect and the `if` lines that return a redirect.
+	BlockRedirects = "redirects"
+	// BlockHeaders holds the response headers the panel sends and the duplicates
+	// it hides from the backend.
+	BlockHeaders = "headers"
 )
+
+// blockOrder is the order the managed blocks sit in a server block, from the top
+// of the block down (site-features-roadmap §1). A block inserted into an old file
+// goes after the last block before it in this list that the file has.
+var blockOrder = []string{BlockListen, BlockNames, BlockACME, BlockTLS, BlockWAF, BlockRedirects, BlockHeaders}
 
 // BlockMarkers are the two marker lines of a block, without indentation.
 func BlockMarkers(name string) (begin, end string) {
@@ -464,6 +476,7 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 	}
 	blocks := strings.Join([]string{
 		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF),
+		emptyBlock(BlockRedirects), emptyBlock(BlockHeaders),
 	}, "\n")
 	servesRoot := s.Root != ""
 	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/") && !s.Disabled
@@ -771,10 +784,17 @@ func InsertBlock(content []byte, name string) ([]byte, bool) {
 		return content, true
 	}
 	at := -1
-	for _, other := range []string{BlockTLS, BlockACME, BlockNames, BlockListen} {
-		if _, end, ok := findBlock(lines, other); ok {
+	// The blocks before this one in blockOrder, the nearest first. A name the order
+	// does not list (the PHP block) goes after the last listed block.
+	before := len(blockOrder)
+	for i, b := range blockOrder {
+		if b == name {
+			before = i
+		}
+	}
+	for i := before - 1; i >= 0 && at < 0; i-- {
+		if _, end, ok := findBlock(lines, blockOrder[i]); ok {
 			at = end
-			break
 		}
 	}
 	if at < 0 {
