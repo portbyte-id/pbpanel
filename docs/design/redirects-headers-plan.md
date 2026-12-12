@@ -1,6 +1,6 @@
 # Redirect and header manager per site: plan
 
-Status: **plan, not started; decisions unratified.** Migration number proposed: `0029`.
+Status: **built on branch `claude/finish-redirects-headers-d4c7cd`, host gate not run; decisions still unratified.** Migration number used: `0029`. Build status is in section 9.
 
 Written after reading the site template and its blocks (`internal/nginx/render.go`: `siteTemplate`,
 `tlsIncludeTemplate` and its HTTPS redirect, `proxyIncludeTemplate`, `phpIncludeTemplate`,
@@ -180,3 +180,45 @@ file, D8 scan, rollback on failed apply
 - `headers-more` (it would allow removing headers; not needed for v1).
 - Rewrites that change the URI internally without a redirect (the PHP presets cover the common
   case).
+
+## 9. Build status
+
+Built in order, one commit per step. Step 0 (the host spike) was skipped as instructed for this
+session, so the numbering starts at the plan's step 1:
+
+| Step | Commit | What |
+|---|---|---|
+| 1 | `87a0c9f` | migration `0029`, redirect and header model, validation, tests |
+| 2 | `c00eeb2` | render `pb:redirects` and `pb:headers` blocks; per-site http file; golden tests |
+| 3 | `a98fe1a` | sites manager apply with rollback; marker insertion into old site files |
+| 4 | `fe3958e` | API routes, CSV import and export, path check, add_header inheritance scan |
+| 5 | `cf6fb1f` | web: Redirects and Response headers sections, typed client, tests |
+| 6 | (this commit) | `scripts/smoke/17-redirects-headers.sh`, dry run only; this section |
+
+Verified: `go test` on `internal/nginx`, `internal/sites`, `internal/store` passes;
+golangci-lint is clean on those packages. Web: vitest 609/609 and the production build pass;
+`audit_ui` reports no findings on the touched UI files.
+
+Not verified:
+
+- The host gate (section 6). Smoke 17 is a dry run only; the eight items have not been run on a
+  VM. The sandbox hosts were not used in this session.
+- Alias, CSP and CORS behaviour on a real nginx, and the `$is_args$args` keep-query value, which
+  relies on a map value with a variable.
+- `internal/httpapi` passed on the final run, but earlier runs in this session failed
+  intermittently on job and temp-dir tests unrelated to this feature (on the WSL `/www` tree).
+  Those failures were not checked against the base commit.
+
+Known gaps:
+
+- HSTS is decided when the headers are saved. A certificate that is later removed or renewed
+  does not re-render the headers block.
+- CORS preflight answers for the whole site; there is no per-path option.
+- `preload` and `includeSubDomains` are not offered (the typed-confirm step of decision D9 is
+  not built).
+- Rules are reordered with up and down buttons, not drag and drop.
+- There is no local JavaScript rule tester; the server's path check is used instead.
+- Handler-level tests for the `httpapi` routes are not written; the logic is covered in
+  `internal/sites` and `internal/nginx`.
+- Map keys are named with a 6-hex-digit stem of the domain; two domains could in principle
+  collide.
