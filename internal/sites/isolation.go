@@ -617,7 +617,8 @@ func (m *Manager) IsolationOf(ctx context.Context, domain string) (IsolationStat
 	if err != nil {
 		return IsolationState{}, err
 	}
-	out := IsolationState{Domain: s.Domain}
+	// Checks is always a JSON array, never null: the SPA reads its length.
+	out := IsolationState{Domain: s.Domain, Checks: []Check{}}
 	r, ok, err := m.isoRowOf(ctx, s.Domain)
 	if err != nil {
 		return IsolationState{}, err

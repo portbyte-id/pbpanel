@@ -87,7 +87,7 @@ export function SiteIsolation({ domain }: { domain: string }) {
         </dl>
       )}
 
-      {st.checks.length > 0 && <Checks checks={st.checks} />}
+      {(st.checks ?? []).length > 0 && <Checks checks={st.checks ?? []} />}
 
       {st.isolated && (
         <div className="flex flex-col gap-1.5">
