@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/portbyte-id/server-panel/internal/cache"
 	"github.com/portbyte-id/server-panel/internal/confedit"
 	"github.com/portbyte-id/server-panel/internal/nginx"
 )
@@ -93,7 +94,11 @@ func (m *Manager) applySiteHTTP(ctx context.Context, s Site, rules []nginx.Redir
 	if err != nil {
 		return SiteHTTPResult{}, checkInvalid(err)
 	}
-	docs, err := renderSiteHTTP(m.p, s.Domain, rules, h, hasCert)
+	cr, err := m.renderCache(ctx, s)
+	if err != nil {
+		return SiteHTTPResult{}, err
+	}
+	docs, err := renderSiteHTTP(m.p, s.Domain, rules, h, hasCert, cr)
 	if err != nil {
 		return SiteHTTPResult{}, checkInvalid(err)
 	}
@@ -179,7 +184,10 @@ type siteHTTPDocs struct {
 	Headers        nginx.HeaderConfig
 	RedirectsBlock []byte
 	HeadersBlock   []byte
-	File           []byte
+	// Cache is the page cache's two parts: File carries its http half, and its
+	// server half is the body of the pb:cache block.
+	Cache cache.Rendered
+	File  []byte
 }
 
 // redirectsWanted reports whether the redirects block has anything to say: a rule,
@@ -188,8 +196,9 @@ func (d siteHTTPDocs) redirectsWanted() bool {
 	return len(d.Rules) > 0 || (d.Headers.AliasRedirect != "" && d.Headers.AliasRedirect != nginx.AliasOff)
 }
 
-// renderSiteHTTP renders the three parts from a validated state.
-func renderSiteHTTP(p nginx.Paths, domain string, rules []nginx.Redirect, h nginx.HeaderConfig, hasCert bool) (siteHTTPDocs, error) {
+// renderSiteHTTP renders the parts from a validated state. The cache's http
+// half follows the redirect maps in the one per-site file.
+func renderSiteHTTP(p nginx.Paths, domain string, rules []nginx.Redirect, h nginx.HeaderConfig, hasCert bool, cr cache.Rendered) (siteHTTPDocs, error) {
 	redirects, err := nginx.RenderRedirectsBlock(domain, rules, h)
 	if err != nil {
 		return siteHTTPDocs{}, err
@@ -202,7 +211,8 @@ func renderSiteHTTP(p nginx.Paths, domain string, rules []nginx.Redirect, h ngin
 	if err != nil {
 		return siteHTTPDocs{}, err
 	}
-	return siteHTTPDocs{Rules: rules, Headers: h, RedirectsBlock: redirects, HeadersBlock: headers, File: file}, nil
+	file = append(file, cr.HTTP...)
+	return siteHTTPDocs{Rules: rules, Headers: h, RedirectsBlock: redirects, HeadersBlock: headers, Cache: cr, File: file}, nil
 }
 
 // storedSiteHTTP renders a site's stored state, for the whole-file renders and
@@ -216,7 +226,11 @@ func (m *Manager) storedSiteHTTP(ctx context.Context, s Site) (siteHTTPDocs, err
 	if err != nil {
 		return siteHTTPDocs{}, err
 	}
-	return renderSiteHTTP(m.p, s.Domain, rules, h, hasCert)
+	cr, err := m.renderCache(ctx, s)
+	if err != nil {
+		return siteHTTPDocs{}, err
+	}
+	return renderSiteHTTP(m.p, s.Domain, rules, h, hasCert, cr)
 }
 
 // hasCert reports whether the site has a certificate, which HSTS needs.

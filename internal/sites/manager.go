@@ -151,6 +151,8 @@ type FS interface {
 	MkdirAll(name string, perm fs.FileMode) error
 	WriteFile(name string, data []byte, perm fs.FileMode) error
 	Remove(name string) error
+	// RemoveAll removes a directory and everything in it (a site's cache zones).
+	RemoveAll(name string) error
 	Chown(name string, uid, gid int) error
 }
 
@@ -171,6 +173,9 @@ func (OSFS) WriteFile(n string, d []byte, p fs.FileMode) error { return os.Write
 
 // Remove implements FS.
 func (OSFS) Remove(n string) error { return os.Remove(n) }
+
+// RemoveAll implements FS.
+func (OSFS) RemoveAll(n string) error { return os.RemoveAll(n) }
 
 // Chown implements FS.
 func (OSFS) Chown(n string, uid, gid int) error { return os.Chown(n, uid, gid) }
@@ -596,6 +601,11 @@ func (m *Manager) siteFile(ctx context.Context, s Site) (confedit.File, error) {
 		}
 		parts = append(parts, part{nginx.BlockPHP, phpBody})
 	}
+	cr, err := m.renderCache(ctx, s)
+	if err != nil {
+		return confedit.File{}, err
+	}
+	parts = append(parts, part{nginx.BlockCache, cr.Server})
 	for _, pt := range parts {
 		var ok bool
 		if b, ok = nginx.ReplaceBlock(b, pt.name, pt.body); !ok {
@@ -693,6 +703,9 @@ func (m *Manager) Delete(ctx context.Context, domain string) (DeleteResult, erro
 	}
 	// Best effort: the directory is empty now, and an empty one is harmless.
 	_ = m.fs.Remove(m.p.SiteIncludesDir(s.Domain))
+	// The site's cache zones go with it. Nothing references them once the
+	// configuration is gone; a leftover directory is only disk use.
+	_ = m.fs.RemoveAll(m.purger().SiteDir(s.Domain))
 
 	if err := m.deleteRow(ctx, s.Domain); err != nil {
 		return DeleteResult{Apply: res}, fmt.Errorf("sites: the configuration of %s was removed but its database row was not: %w", s.Domain, err)
@@ -957,6 +970,9 @@ func (m *Manager) deleteRow(ctx context.Context, domain string) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM site_headers WHERE domain = ?`, domain); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM site_cache WHERE domain = ?`, domain); err != nil {
 			return err
 		}
 		if err := waf.DeleteTx(ctx, tx, domain); err != nil {

@@ -573,6 +573,14 @@ func (m *Manager) managedFiles(ctx context.Context, s Site) ([]confedit.File, er
 	if err := patch.putBlock(nginx.BlockHeaders, docs.HeadersBlock, !docs.Headers.Empty()); err != nil {
 		return nil, err
 	}
+	// The cache block sits after the headers block. Its zones must exist before
+	// nginx reloads, so a reconcile recreates them for a site whose preset is on.
+	if err := patch.putBlock(nginx.BlockCache, docs.Cache.Server, len(docs.Cache.Server) > 0); err != nil {
+		return nil, err
+	}
+	if err := m.ensureCacheZones(ctx, s); err != nil {
+		return nil, err
+	}
 	files = append(files, confedit.File{Path: m.p.SiteHTTPFile(s.Domain), Content: docs.File})
 	return append(patch.files(), files...), nil
 }

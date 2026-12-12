@@ -22,6 +22,9 @@ import (
 type Purger struct {
 	// Root is the cache root (the nginx CacheDir); a site's zones sit under it.
 	Root string
+	// Chown, when set, is called with each zone directory the purge recreates,
+	// so the caller can give it to the nginx worker user.
+	Chown func(dir string) error
 }
 
 // cachedMethods are the methods nginx stores, and so the ones a purge covers.
@@ -48,22 +51,32 @@ func (p Purger) zoneDirs(domain string) []string {
 	return out
 }
 
-// PurgeSite removes every cached response of the site at once. The zone
-// directory is renamed aside first, so nginx sees an empty zone straight away
-// and the slow delete runs on a directory nobody reads.
+// PurgeSite removes every cached response of the site at once. Each existing
+// zone directory is renamed aside and replaced by an empty one, so nginx sees an
+// empty zone straight away and the slow delete runs on a directory nobody reads.
+// Chown, when set, gives each new empty directory to the nginx worker user.
 func (p Purger) PurgeSite(domain string) error {
-	dir := p.SiteDir(domain)
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return nil
+	for _, dir := range p.zoneDirs(domain) {
+		aside := dir + ".purge"
+		if err := os.RemoveAll(aside); err != nil {
+			return fmt.Errorf("cache: clear %s: %w", aside, err)
+		}
+		if err := os.Rename(dir, aside); err != nil {
+			return fmt.Errorf("cache: move %s aside: %w", dir, err)
+		}
+		if err := os.Mkdir(dir, 0o750); err != nil {
+			return fmt.Errorf("cache: recreate %s: %w", dir, err)
+		}
+		if p.Chown != nil {
+			if err := p.Chown(dir); err != nil {
+				return fmt.Errorf("cache: give %s to the worker user: %w", dir, err)
+			}
+		}
+		if err := os.RemoveAll(aside); err != nil {
+			return fmt.Errorf("cache: remove %s: %w", aside, err)
+		}
 	}
-	aside := dir + ".purge"
-	if err := os.RemoveAll(aside); err != nil {
-		return fmt.Errorf("cache: clear %s: %w", aside, err)
-	}
-	if err := os.Rename(dir, aside); err != nil {
-		return fmt.Errorf("cache: move %s aside: %w", dir, err)
-	}
-	return os.RemoveAll(aside)
+	return nil
 }
 
 // PurgeURL removes the cached copies of one URI for each host (the domain and

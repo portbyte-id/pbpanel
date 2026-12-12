@@ -437,12 +437,15 @@ const (
 	// BlockHeaders holds the response headers the panel sends and the duplicates
 	// it hides from the backend.
 	BlockHeaders = "headers"
+	// BlockCache holds the page cache's server-context directives: the
+	// fastcgi_cache and proxy_cache lines that the PHP and proxy locations inherit.
+	BlockCache = "cache"
 )
 
 // blockOrder is the order the managed blocks sit in a server block, from the top
 // of the block down (site-features-roadmap §1). A block inserted into an old file
 // goes after the last block before it in this list that the file has.
-var blockOrder = []string{BlockListen, BlockNames, BlockACME, BlockTLS, BlockWAF, BlockRedirects, BlockHeaders}
+var blockOrder = []string{BlockListen, BlockNames, BlockACME, BlockTLS, BlockWAF, BlockRedirects, BlockHeaders, BlockCache}
 
 // BlockMarkers are the two marker lines of a block, without indentation.
 func BlockMarkers(name string) (begin, end string) {
@@ -476,7 +479,7 @@ func (p Paths) RenderSiteFile(s Site) ([]byte, error) {
 	}
 	blocks := strings.Join([]string{
 		emptyBlock(BlockListen), emptyBlock(BlockNames), emptyBlock(BlockACME), emptyBlock(BlockTLS), emptyBlock(BlockWAF),
-		emptyBlock(BlockRedirects), emptyBlock(BlockHeaders),
+		emptyBlock(BlockRedirects), emptyBlock(BlockHeaders), emptyBlock(BlockCache),
 	}, "\n")
 	servesRoot := s.Root != ""
 	staticLocation := s.Kind == KindStatic && s.Root != "" && !s.HasPHP && !s.HasProxyRoute("/") && !s.Disabled

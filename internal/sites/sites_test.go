@@ -78,6 +78,24 @@ func (m *memFS) Remove(n string) error {
 	return &fs.PathError{Op: "remove", Path: n, Err: fs.ErrNotExist}
 }
 
+// RemoveAll drops every file and directory under n.
+func (m *memFS) RemoveAll(n string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	prefix := n + "/"
+	for f := range m.files {
+		if f == n || strings.HasPrefix(f, prefix) {
+			delete(m.files, f)
+		}
+	}
+	for d := range m.dirs {
+		if d == n || strings.HasPrefix(d, prefix) {
+			delete(m.dirs, d)
+		}
+	}
+	return nil
+}
+
 func (m *memFS) Chown(n string, uid, _ int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

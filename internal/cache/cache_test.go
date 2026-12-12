@@ -243,8 +243,12 @@ func TestPurgeSiteRemovesZone(t *testing.T) {
 	if err := p.PurgeSite("gone.test"); err != nil {
 		t.Fatal(err)
 	}
-	if exists(t, p.SiteDir("gone.test")) {
-		t.Fatal("zone directory still there")
+	// nginx keeps working on the zone, so the directory is recreated empty.
+	if exists(t, entryPath(fcgi, "httpsGETgone.test/")) {
+		t.Fatal("cached entry still there")
+	}
+	if !exists(t, fcgi) {
+		t.Fatal("zone directory must be recreated for nginx")
 	}
 	// Purging a site with no zone is not an error.
 	if err := p.PurgeSite("never.test"); err != nil {
