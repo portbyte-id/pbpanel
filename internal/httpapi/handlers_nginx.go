@@ -91,6 +91,14 @@ func (s *server) nginxRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/waf/global", h(s.handleGetWAFGlobal))
 	mux.Handle("PUT /api/waf/global", h(s.handlePutWAFGlobal))
 
+	mux.Handle("GET /api/sites/{domain}/redirects", h(s.handleGetSiteRedirects))
+	mux.Handle("PUT /api/sites/{domain}/redirects", h(s.handlePutSiteRedirects))
+	mux.Handle("POST /api/sites/{domain}/redirects/import", h(s.handleImportSiteRedirects))
+	mux.Handle("GET /api/sites/{domain}/redirects/export", h(s.handleExportSiteRedirects))
+	mux.Handle("GET /api/sites/{domain}/headers", h(s.handleGetSiteHeaders))
+	mux.Handle("PUT /api/sites/{domain}/headers", h(s.handlePutSiteHeaders))
+	mux.Handle("POST /api/sites/{domain}/http-check", h(s.handleSiteHTTPCheck))
+
 	mux.Handle("GET /api/nginx/settings", h(s.handleGetNginxSettings))
 	mux.Handle("PUT /api/nginx/settings", h(s.handlePutNginxSettings))
 	mux.Handle("GET /api/nginx/conf", h(s.handleGetNginxConf))

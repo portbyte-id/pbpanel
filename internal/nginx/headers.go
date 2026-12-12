@@ -282,3 +282,67 @@ func (c HeaderConfig) Empty() bool {
 		c.Security == (Security{}) && c.CSP == (CSP{}) &&
 		len(c.CORS.Origins) == 0 && !c.CORS.Credentials && len(c.Custom) == 0
 }
+
+// InheritanceWarnings lists the locations of a site file that set their own
+// add_header. nginx does not pass the server-level headers into such a location,
+// so the site's headers stop there (the trap in redirects-headers-plan §2). The
+// scan is a line match, not a parse: lines inside the panel's blocks are skipped,
+// a location is a line that opens with `location` and ends with `{`, and a line
+// that is just `}` closes the innermost open block. A location it cannot follow
+// is left out rather than guessed at.
+func InheritanceWarnings(content []byte) []string {
+	type scope struct {
+		location  string
+		addHeader *bool
+	}
+	var (
+		stack   []scope
+		flagged []string
+		inBlock bool
+	)
+	for _, raw := range strings.Split(string(content), "\n") {
+		line := strings.TrimSpace(raw)
+		switch {
+		case strings.HasPrefix(line, "# >>> pb:"):
+			inBlock = true
+			continue
+		case strings.HasPrefix(line, "# <<< pb:"):
+			inBlock = false
+			continue
+		case inBlock || line == "" || strings.HasPrefix(line, "#"):
+			continue
+		}
+		if strings.HasPrefix(line, "}") {
+			if n := len(stack); n > 0 {
+				if top := stack[n-1]; top.location != "" && top.addHeader != nil && *top.addHeader {
+					flagged = append(flagged, top.location)
+				}
+				stack = stack[:n-1]
+			}
+			line = strings.TrimSpace(strings.TrimPrefix(line, "}"))
+		}
+		if strings.HasPrefix(line, "add_header ") {
+			for i := len(stack) - 1; i >= 0; i-- {
+				if stack[i].location != "" {
+					*stack[i].addHeader = true
+					break
+				}
+			}
+		}
+		if strings.HasSuffix(line, "{") {
+			s := scope{addHeader: new(bool)}
+			if strings.HasPrefix(line, "location ") {
+				s.location = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(line, "location "), "{"))
+				if s.location == "" {
+					s.location = "(unnamed)"
+				}
+			}
+			stack = append(stack, s)
+		}
+	}
+	out := make([]string, 0, len(flagged))
+	for _, name := range flagged {
+		out = append(out, fmt.Sprintf("location %s sets its own add_header, so the site's headers do not reach it; move that header to the server level, or repeat the site's headers inside the location", name))
+	}
+	return out
+}
