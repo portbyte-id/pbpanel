@@ -368,13 +368,35 @@ func maintDue(prev MaintSettings, now time.Time) (MaintSettings, MaintTransition
 	return prev, MaintTransition{}, false
 }
 
-// applyMaintLocked writes next as a site's maintenance: the block, the two panel
-// files, the stored row, and one confedit apply. The caller holds m.mu. A failed
-// apply restores the previous row.
+// maintChange is one site's maintenance change: the row before it, and the row it
+// writes.
+type maintChange struct {
+	domain string
+	prev   MaintSettings
+	hadRow bool
+	next   MaintSettings
+}
+
+// applyMaintLocked writes next as one site's maintenance. The caller holds m.mu.
 func (m *Manager) applyMaintLocked(ctx context.Context, s Site, prev MaintSettings, hadRow bool, next MaintSettings) (MaintState, error) {
+	files, err := m.planMaint(ctx, s, prev, hadRow, next)
+	if err != nil {
+		return MaintState{}, err
+	}
+	if err := m.commitMaint(ctx, []maintChange{{domain: s.Domain, prev: prev, hadRow: hadRow, next: next}},
+		files, "maintenance "+s.Domain); err != nil {
+		return MaintState{}, err
+	}
+	return m.maintState(ctx, s)
+}
+
+// planMaint renders the files of one site's maintenance: the site file with its
+// `pb:maint` block (inserted into an old file that wants one), and the two panel
+// files. It writes nothing; commitMaint stores and applies them.
+func (m *Manager) planMaint(ctx context.Context, s Site, prev MaintSettings, hadRow bool, next MaintSettings) ([]confedit.File, error) {
 	content, err := m.fs.ReadFile(m.p.SiteFile(s.Domain))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return MaintState{}, fmt.Errorf("sites: read %s: %w", m.p.SiteFile(s.Domain), err)
+		return nil, fmt.Errorf("sites: read %s: %w", m.p.SiteFile(s.Domain), err)
 	}
 	wantBlock := next.Active || next.StartsAt != ""
 	if !nginx.HasBlock(content, nginx.BlockMaint) {
@@ -382,12 +404,12 @@ func (m *Manager) applyMaintLocked(ctx context.Context, s Site, prev MaintSettin
 		case hadRow:
 			// The panel managed this site's maintenance before, so the block was
 			// removed by hand. Writing it back silently would undo that choice.
-			return MaintState{}, fmt.Errorf("%w: %s: the maintenance block is missing from the site file; put back the `%s` and `%s` lines, or regenerate the site file",
+			return nil, fmt.Errorf("%w: %s: the maintenance block is missing from the site file; put back the `%s` and `%s` lines, or regenerate the site file",
 				ErrDetached, s.Domain, beginLine(nginx.BlockMaint), endLine(nginx.BlockMaint))
 		case wantBlock:
 			inserted, ok := nginx.InsertBlock(content, nginx.BlockMaint)
 			if !ok {
-				return MaintState{}, invalid("site_file", "the site file has no `server {` line to attach maintenance to; add the two lines `%s` and `%s` inside the server block, or regenerate the site file", beginLine(nginx.BlockMaint), endLine(nginx.BlockMaint))
+				return nil, invalid("site_file", "the site file has no `server {` line to attach maintenance to; add the two lines `%s` and `%s` inside the server block, or regenerate the site file", beginLine(nginx.BlockMaint), endLine(nginx.BlockMaint))
 			}
 			content = inserted
 		}
@@ -395,46 +417,141 @@ func (m *Manager) applyMaintLocked(ctx context.Context, s Site, prev MaintSettin
 
 	rendered, err := m.p.RenderMaint(m.maintConfig(s, next), []byte(next.Page))
 	if err != nil {
-		return MaintState{}, invalid("maintenance", "%s", err)
+		return nil, invalid("maintenance", "%s", err)
 	}
 	if nginx.HasBlock(content, nginx.BlockMaint) {
 		replaced, ok := nginx.ReplaceBlock(content, nginx.BlockMaint, rendered.Block)
 		if !ok {
-			return MaintState{}, fmt.Errorf("sites: %s: the maintenance block vanished while rendering", s.Domain)
+			return nil, fmt.Errorf("sites: %s: the maintenance block vanished while rendering", s.Domain)
 		}
 		content = replaced
 	}
 
-	if err := m.putMaint(ctx, s.Domain, next, true); err != nil {
-		return MaintState{}, fmt.Errorf("sites: store the maintenance of %s: %w", s.Domain, err)
-	}
-	restore := func(err error) error {
-		if rbErr := m.putMaint(context.WithoutCancel(ctx), s.Domain, prev, hadRow); rbErr != nil {
-			return errors.Join(err, fmt.Errorf("sites: restoring the maintenance of %s in the database: %w", s.Domain, rbErr))
-		}
-		return err
-	}
-
 	off := !next.Active || s.Disabled
-	files := []confedit.File{
+	return []confedit.File{
 		{Path: m.p.SiteFile(s.Domain), Content: content},
 		maintFile(m.p.MaintHTTPFile(s.Domain), rendered.HTTP, off),
 		maintFile(m.p.MaintPage(s.Domain), rendered.Page, off),
+	}, nil
+}
+
+// commitMaint stores the changed rows and applies their files, with the settings
+// files that are out of date, in one confedit apply: nginx -t runs before the
+// reload. A failure puts every stored row back as it was.
+func (m *Manager) commitMaint(ctx context.Context, changes []maintChange, files []confedit.File, reason string) error {
+	restore := func(err error) error {
+		var errs []error
+		for i := len(changes) - 1; i >= 0; i-- {
+			c := changes[i]
+			if rbErr := m.putMaint(context.WithoutCancel(ctx), c.domain, c.prev, c.hadRow); rbErr != nil {
+				errs = append(errs, fmt.Errorf("sites: restoring the maintenance of %s in the database: %w", c.domain, rbErr))
+			}
+		}
+		if len(errs) == 0 {
+			return err
+		}
+		return errors.Join(append([]error{err}, errs...)...)
+	}
+	for _, c := range changes {
+		if err := m.putMaint(ctx, c.domain, c.next, true); err != nil {
+			return restore(fmt.Errorf("sites: store the maintenance of %s: %w", c.domain, err))
+		}
 	}
 	// The panel-http.conf include of the maintenance directory is part of the
 	// settings files; bring them up to date in the same apply, as the firewall does.
 	settings, err := m.staleSettingsFiles(ctx)
 	if err != nil {
-		return MaintState{}, restore(err)
+		return restore(err)
 	}
-	files = append(files, settings...)
-
 	if _, err := m.ap.Apply(ctx, confedit.Change{
-		Files: files, Services: []confedit.Service{m.svc}, Reason: "maintenance " + s.Domain,
+		Files: append(files, settings...), Services: []confedit.Service{m.svc}, Reason: reason,
 	}); err != nil {
-		return MaintState{}, restore(err)
+		return restore(err)
 	}
-	return m.maintState(ctx, s)
+	return nil
+}
+
+// maxMaintBulk caps one bulk change, so one apply stays a reasonable size.
+const maxMaintBulk = 200
+
+// SetMaintMany turns maintenance on or off for many sites in one change: one
+// nginx test and one reload for all of them (plan D9). Every site is planned first.
+// A site that cannot take the change (unknown, or with its block removed by hand)
+// stops the whole change, and nothing is written. Turning on keeps each site's
+// allow-list, open paths and page, and gives each a new bypass link. Turning off
+// keeps those settings too, and clears any schedule.
+func (m *Manager) SetMaintMany(ctx context.Context, domains []string, on bool) ([]MaintState, error) {
+	seen := make(map[string]bool, len(domains))
+	var names []string
+	for _, d := range domains {
+		if d != "" && !seen[d] {
+			seen[d] = true
+			names = append(names, d)
+		}
+	}
+	if len(names) == 0 {
+		return nil, invalid("domains", "name at least one site")
+	}
+	if len(names) > maxMaintBulk {
+		return nil, invalid("domains", "at most %d sites at a time", maxMaintBulk)
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	now := m.now().UTC().Format(maintTimeLayout)
+	var (
+		sites   []Site
+		changes []maintChange
+		files   []confedit.File
+		errs    []error
+	)
+	for _, d := range names {
+		s, err := m.get(ctx, m.st.DB(), d)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		prev, hadRow, err := m.maintRow(ctx, m.st.DB(), s.Domain)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		next := MaintSettings{Active: on, Page: prev.Page, Allow: prev.Allow, OpenPaths: prev.OpenPaths, UpdatedAt: now}
+		if on {
+			if prev.Token == "" || !prev.Active {
+				next.Token, err = newMaintToken()
+			} else {
+				next.Token = prev.Token
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		siteFiles, err := m.planMaint(ctx, s, prev, hadRow, next)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		sites = append(sites, s)
+		changes = append(changes, maintChange{domain: s.Domain, prev: prev, hadRow: hadRow, next: next})
+		files = append(files, siteFiles...)
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	if err := m.commitMaint(ctx, changes, files, fmt.Sprintf("maintenance %d sites (on=%t)", len(changes), on)); err != nil {
+		return nil, err
+	}
+	out := make([]MaintState, 0, len(sites))
+	for _, s := range sites {
+		st, err := m.maintState(ctx, s)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, st)
+	}
+	return out, nil
 }
 
 // maintConfig is the renderer's input for a site and its settings at this moment.

@@ -33,3 +33,29 @@ func (s *server) handlePutSiteMaint(n *NginxDeps, w http.ResponseWriter, r *http
 	}
 	writeJSON(w, http.StatusOK, st)
 }
+
+// bulkMaintRequest is the body of the bulk switch: the sites, and whether
+// maintenance goes on or off for all of them.
+type bulkMaintRequest struct {
+	Domains []string `json:"domains"`
+	Active  bool     `json:"active"`
+}
+
+// handleBulkSiteMaint switches maintenance on or off for many sites in one change:
+// one nginx test and one reload. If any site cannot take the change, none does.
+func (s *server) handleBulkSiteMaint(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
+	var req bulkMaintRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, errBadRequest, decodeErrorDetail(err))
+		return
+	}
+	st, err := n.Sites.SetMaintMany(r.Context(), req.Domains, req.Active)
+	if err != nil {
+		s.writeNginxError(w, r, err)
+		return
+	}
+	if st == nil {
+		st = []sites.MaintState{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sites": st})
+}
