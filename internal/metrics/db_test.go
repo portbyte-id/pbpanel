@@ -34,8 +34,9 @@ func TestOpenTwiceIsIdempotent(t *testing.T) {
 	}
 	defer func() { _ = d.Close() }()
 	var n int
-	if err := d.SQL().QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil || n != 1 {
-		t.Fatalf("ledger rows = %d, %v; want 1", n, err)
+	// One ledger row per migration file: 0001_init and 0002_routes.
+	if err := d.SQL().QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("ledger rows = %d, %v; want 2", n, err)
 	}
 	for _, table := range []string{"host_10s", "host_1m", "host_5m", "disk_10s", "svc_30s", "svc_5m", "site_1m", "site_15m", "meta", "series_keys"} {
 		var c int
