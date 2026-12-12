@@ -89,6 +89,7 @@ describe("the app dialog's domain menu", () => {
       "Firewall",
       "Redirects",
       "Response headers",
+      "Cache",
       "Metrics",
       "Site logs",
       "Reset or delete",

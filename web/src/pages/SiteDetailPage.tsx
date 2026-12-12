@@ -6,6 +6,7 @@ import { ConfigFilePanel } from "@/components/ConfigFilePanel"
 import { Icon, type IconName } from "@/components/ingot/icons"
 import { ProxyRouteEditor, routesFromDrafts, type RouteDraft } from "@/components/CreateSiteDialog"
 import { SiteControls } from "@/components/SiteControls"
+import { SiteCache } from "@/components/SiteCache"
 import { SiteHeaders, SiteRedirects } from "@/components/SiteHTTP"
 import { SiteMetrics } from "@/components/SiteMetrics"
 import { SitePHP } from "@/components/SitePHP"
@@ -47,6 +48,7 @@ export type SiteSection =
   | "waf"
   | "redirects"
   | "headers"
+  | "cache"
   | "php"
   | "rewrite"
   | "metrics"
@@ -61,6 +63,7 @@ const SECTION_IDS: readonly string[] = [
   "waf",
   "redirects",
   "headers",
+  "cache",
   "php",
   "rewrite",
   "metrics",
@@ -124,6 +127,7 @@ export function siteSectionList(php: boolean): { id: SiteSection; label: string 
     { id: "waf", label: "Firewall" },
     { id: "redirects", label: "Redirects" },
     { id: "headers", label: "Response headers" },
+    { id: "cache", label: "Cache" },
     ...(php ? [{ id: "php" as const, label: "PHP version" }] : []),
     ...(php ? [{ id: "rewrite" as const, label: "URL rewrite" }] : []),
     { id: "metrics", label: "Metrics" },
@@ -140,6 +144,7 @@ const SECTION_ICONS: Record<SiteSection, IconName> = {
   waf: "shield",
   redirects: "arrow-up-right",
   headers: "sliders",
+  cache: "database",
   php: "cpu",
   rewrite: "sliders",
   metrics: "chart-capsule",
@@ -168,6 +173,7 @@ function SiteSectionContent({
       {section === "waf" && <SiteWAF domain={detail.domain} prefill={wafPrefill} />}
       {section === "redirects" && <SiteRedirects domain={detail.domain} />}
       {section === "headers" && <SiteHeaders domain={detail.domain} />}
+      {section === "cache" && <SiteCache domain={detail.domain} />}
       {section === "php" && detail.php_version && <SitePHP detail={detail} />}
       {section === "rewrite" && detail.php_version && <SiteRewriteSection detail={detail} />}
       {section === "metrics" && <SiteMetrics domain={detail.domain} />}
