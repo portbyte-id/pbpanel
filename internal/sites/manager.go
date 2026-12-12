@@ -566,6 +566,19 @@ func (m *Manager) tlsBody(ctx context.Context, s Site) ([]byte, error) {
 	return m.p.RenderTLS(s.Domain, t)
 }
 
+// HasCertificate says whether the store holds a certificate for domain, which is
+// what gives a site its HTTPS listener.
+func (m *Manager) HasCertificate(ctx context.Context, domain string) (bool, error) {
+	if m.tls == nil {
+		return false, nil
+	}
+	_, ok, err := m.tls.Lookup(ctx, domain)
+	if err != nil {
+		return false, fmt.Errorf("sites: look up the certificate of %s: %w", domain, err)
+	}
+	return ok, nil
+}
+
 // http3On is the global HTTP/3 switch. Without a reader it is on, the default.
 func (m *Manager) http3On(ctx context.Context) (bool, error) {
 	if m.http3 == nil {

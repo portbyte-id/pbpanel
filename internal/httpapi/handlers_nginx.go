@@ -91,6 +91,7 @@ func (s *server) nginxRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/waf/global", h(s.handleGetWAFGlobal))
 	mux.Handle("PUT /api/waf/global", h(s.handlePutWAFGlobal))
 
+	mux.Handle("GET /api/nginx/http3", h(s.handleGetHTTP3))
 	mux.Handle("GET /api/nginx/settings", h(s.handleGetNginxSettings))
 	mux.Handle("PUT /api/nginx/settings", h(s.handlePutNginxSettings))
 	mux.Handle("GET /api/nginx/conf", h(s.handleGetNginxConf))
@@ -456,6 +457,32 @@ func (s *server) handleRegenerateSite(n *NginxDeps, w http.ResponseWriter, r *ht
 		return
 	}
 	writeJSON(w, http.StatusOK, applyResponse{warningsOf(res)})
+}
+
+// handleGetHTTP3 is the HTTP/3 status: the switch, every site's certificate and
+// Alt-Svc, and UDP 443 on this host. See nginx.CheckHTTP3 for what it can and
+// cannot show.
+func (s *server) handleGetHTTP3(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
+	st, err := n.Global.Settings(r.Context())
+	if err != nil {
+		s.writeInternal(w, r, err)
+		return
+	}
+	list, err := n.Sites.List(r.Context())
+	if err != nil {
+		s.writeInternal(w, r, err)
+		return
+	}
+	rows := make([]nginx.HTTP3Site, 0, len(list))
+	for _, site := range list {
+		has, err := n.Sites.HasCertificate(r.Context(), site.Domain)
+		if err != nil {
+			s.writeInternal(w, r, err)
+			return
+		}
+		rows = append(rows, nginx.HTTP3Site{Domain: site.Domain, Certificate: has})
+	}
+	writeJSON(w, http.StatusOK, nginx.CheckHTTP3(r.Context(), st.HTTP3.Enabled, rows))
 }
 
 func (s *server) handleGetNginxSettings(n *NginxDeps, w http.ResponseWriter, r *http.Request) {
