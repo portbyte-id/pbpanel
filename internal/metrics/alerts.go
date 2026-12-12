@@ -34,6 +34,10 @@ type AlertsOptions struct {
 	// Emit receives an event on each transition into firing and out of it. Nil
 	// means notify.Nop.
 	Emit notify.Emitter
+	// OnFire, when set, runs after each transition into firing, with the rule and
+	// the target that fired. It must not block; the disk explorer uses it to scan
+	// a mount that filled up.
+	OnFire func(ctx context.Context, r Rule, target string)
 	// Enabled reports whether evaluation is on (metrics.alerts_enabled); nil means on.
 	Enabled func() bool
 	// Now is the clock; nil means time.Now.
@@ -48,6 +52,7 @@ type Alerts struct {
 	emit    notify.Emitter
 	enabled func() bool
 	now     func() time.Time
+	onFire  func(ctx context.Context, r Rule, target string)
 }
 
 // NewAlerts builds the evaluator.
@@ -55,7 +60,7 @@ func NewAlerts(o AlertsOptions) (*Alerts, error) {
 	if o.Rules == nil || o.Observe == nil {
 		return nil, fmt.Errorf("metrics: AlertsOptions.Rules and Observe are required")
 	}
-	a := &Alerts{rules: o.Rules, observe: o.Observe, emit: notify.Or(o.Emit), enabled: o.Enabled, now: o.Now}
+	a := &Alerts{rules: o.Rules, observe: o.Observe, emit: notify.Or(o.Emit), enabled: o.Enabled, now: o.Now, onFire: o.OnFire}
 	if a.now == nil {
 		a.now = time.Now
 	}
@@ -178,6 +183,9 @@ func (a *Alerts) step(ctx context.Context, r Rule, target string, v float64, cur
 
 func (a *Alerts) fire(ctx context.Context, r Rule, cur State, now time.Time) error {
 	a.emit.Emit(ctx, event(r, cur.Target, *cur.Value, false, now))
+	if a.onFire != nil {
+		a.onFire(ctx, r, cur.Target)
+	}
 	cur.State, cur.Since = stateFiring, now.Unix()
 	return a.rules.putState(ctx, cur)
 }
@@ -222,6 +230,8 @@ func event(r Rule, target string, v float64, resolved bool, now time.Time) notif
 		link = "/sites/" + target + "?section=metrics"
 	case RuleCertDays:
 		link = "/sites/" + target + "?section=ssl"
+	case RuleDiskPct:
+		link = "/disk"
 	}
 	return notify.Event{
 		Kind:     notify.KindMetricsThreshold,

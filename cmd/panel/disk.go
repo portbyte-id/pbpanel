@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"sync"
+	"time"
 
 	"github.com/portbyte-id/server-panel/internal/cron"
 	"github.com/portbyte-id/server-panel/internal/docker"
 	"github.com/portbyte-id/server-panel/internal/du"
+	"github.com/portbyte-id/server-panel/internal/metrics"
 	"github.com/portbyte-id/server-panel/internal/settings"
 	"github.com/portbyte-id/server-panel/internal/store"
 )
@@ -118,4 +121,37 @@ func applyDiskSchedule(ctx context.Context, svc *cron.Service, reg *settings.Reg
 		return err
 	}
 	return nil
+}
+
+// diskAlertInterval is the least time between two alert-driven disk scans.
+const diskAlertInterval = time.Hour
+
+// diskAlertHook returns the callback a disk threshold alert runs when it fires.
+// It scans the mount that filled up, at most once an hour, so a flapping alert
+// cannot start a scan storm. It returns nil when there is no explorer.
+func diskAlertHook(ctx context.Context, svc *du.Service, logger *slog.Logger) func(context.Context, metrics.Rule, string) {
+	if svc == nil {
+		return nil
+	}
+	var (
+		mu   sync.Mutex
+		last time.Time
+	)
+	return func(_ context.Context, r metrics.Rule, mount string) {
+		if r.Kind != metrics.RuleDiskPct {
+			return
+		}
+		mu.Lock()
+		if !last.IsZero() && time.Since(last) < diskAlertInterval {
+			mu.Unlock()
+			return
+		}
+		last = time.Now()
+		mu.Unlock()
+		go func() {
+			if _, err := svc.Scan(ctx, mount, nil); err != nil && !errors.Is(err, du.ErrBusy) {
+				logger.Warn("disk alert scan", "mount", mount, "error", err)
+			}
+		}()
+	}
 }

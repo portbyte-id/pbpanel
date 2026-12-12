@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/portbyte-id/server-panel/internal/du"
 	"github.com/portbyte-id/server-panel/internal/install"
 	"github.com/portbyte-id/server-panel/internal/metrics"
 	"github.com/portbyte-id/server-panel/internal/notify"
@@ -29,7 +30,7 @@ type metricsStack struct {
 // newMetrics opens metrics.db and wires the recorder to the sampler, the service
 // grid and the access-log collector. Any of them may be nil: the history then
 // simply has nothing from that source.
-func newMetrics(ctx context.Context, st *store.Store, reg *settings.Registry, layout install.Layout, emit notify.Emitter, certs func(context.Context) ([]tls.Cert, error), sampler *sysinfo.Sampler, services *sysinfo.Services, waf *wafmon.Collector, siteList siteLister, logger *slog.Logger) *metricsStack {
+func newMetrics(ctx context.Context, st *store.Store, reg *settings.Registry, layout install.Layout, emit notify.Emitter, certs func(context.Context) ([]tls.Cert, error), sampler *sysinfo.Sampler, services *sysinfo.Services, waf *wafmon.Collector, siteList siteLister, disk *du.Service, logger *slog.Logger) *metricsStack {
 	db, err := metrics.Open(layout.MetricsDBPath(), func(format string, args ...any) {
 		logger.Warn("metrics history was reset", "detail", format, "args", args)
 	})
@@ -89,7 +90,7 @@ func newMetrics(ctx context.Context, st *store.Store, reg *settings.Registry, la
 		return nil
 	}
 
-	alerts := newAlerts(st, reg, db, rec, emit, certs, logger)
+	alerts := newAlerts(st, reg, db, rec, emit, certs, diskAlertHook(ctx, disk, logger), logger)
 	if alerts != nil {
 		rec.SetAfterFlush(func(ctx context.Context) {
 			if err := alerts.Evaluate(ctx); err != nil {
@@ -157,7 +158,7 @@ func boolSetting(ctx context.Context, reg *settings.Registry, name string, fallb
 
 // newAlerts builds the threshold evaluator over panel.db's rules and the history.
 // A failure leaves the history running without alerts.
-func newAlerts(st *store.Store, reg *settings.Registry, db *metrics.DB, rec *metrics.Recorder, emit notify.Emitter, certs func(context.Context) ([]tls.Cert, error), logger *slog.Logger) *metrics.Alerts {
+func newAlerts(st *store.Store, reg *settings.Registry, db *metrics.DB, rec *metrics.Recorder, emit notify.Emitter, certs func(context.Context) ([]tls.Cert, error), onFire func(context.Context, metrics.Rule, string), logger *slog.Logger) *metrics.Alerts {
 	obs := metrics.DBObserver{DB: db, Recorder: rec}
 	if certs != nil {
 		obs.Certs = func(ctx context.Context) ([]metrics.CertExpiry, error) {
@@ -179,6 +180,7 @@ func newAlerts(st *store.Store, reg *settings.Registry, db *metrics.DB, rec *met
 		Enabled: func() bool {
 			return rec.Status().Enabled && boolSetting(context.Background(), reg, settings.KeyMetricsAlertsEnabled, true)
 		},
+		OnFire: onFire,
 	})
 	if err != nil {
 		logger.Error("metric alerts are not available", "error", err)

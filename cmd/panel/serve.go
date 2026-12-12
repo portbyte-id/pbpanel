@@ -189,7 +189,7 @@ func serve(ctx context.Context, _ []string) error {
 	// downloaded before; the first download is an action on the WAF page.
 	geo := geoip.NewStore(filepath.Join(layout.Root, "panel", "geoip"))
 	go wafCollector.Run(ctx)
-	mstack := newMetrics(ctx, st, reg, layout, notifySvc, certSource(tlsSvc), m7.sampler, m7.services, wafCollector, siteList, logger)
+	mstack := newMetrics(ctx, st, reg, layout, notifySvc, certSource(tlsSvc), m7.sampler, m7.services, wafCollector, siteList, diskSvc, logger)
 	var metricsSvc httpapi.MetricsService
 	var alertsSvc httpapi.AlertsService
 	if mstack != nil {
