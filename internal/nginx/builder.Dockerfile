@@ -220,9 +220,12 @@ RUN set -eux; P="@PREFIX@"; \
 # Every compression module loaded together in a scratch configuration. nginx -t
 # runs the load_module lines and the directives they add, so a module that does
 # not load fails the build here rather than at a host's apply. The temporary
-# directories replace the compiled-in cache paths, which the build does not have.
+# directories replace the compiled-in cache paths, which the build does not have,
+# and `user root` stands in for the compiled-in worker user: this image has no such
+# account, and a root nginx without a user directive looks it up and refuses.
 RUN set -eux; P="@PREFIX@"; S=$(mktemp -d); \
     printf '%s\n' \
+      "user root;" \
       "load_module modules/ngx_http_brotli_filter_module.so;" \
       "load_module modules/ngx_http_brotli_static_module.so;" \
       "load_module modules/ngx_http_zstd_filter_module.so;" \
