@@ -94,6 +94,11 @@ func TestAppsecInstallStartsAJob(t *testing.T) {
 	if !ok || job["kind"] != "appsec.install" {
 		t.Fatalf("job = %v", out["job"])
 	}
+	// The job runs the install after the 202, so the manager has seen nothing until
+	// it is done; waiting also orders the fake's fields before they are read.
+	if done := h.waitJob(out); done.State != jobs.StateSucceeded {
+		t.Fatalf("job state = %s (%s), want succeeded", done.State, done.Err)
+	}
 	if fake.ack != appsec.Acknowledgement {
 		t.Errorf("the manager saw acknowledge %q", fake.ack)
 	}
