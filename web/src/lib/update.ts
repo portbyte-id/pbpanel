@@ -24,6 +24,18 @@ export function isUpgradeActive(phase: UpgradePhase | undefined): boolean {
   return phase !== undefined && ACTIVE.has(phase)
 }
 
+/**
+ * Whether the dialog should show the upgrade record. The status file keeps the
+ * last run forever, so a finished record from an earlier upgrade is history:
+ * it must not stand in for the present. This page shows an upgrade it watched,
+ * a run in flight, and a failure (the user still needs its error).
+ */
+export function shouldShowUpgradeRecord(phase: UpgradePhase | undefined, watched: boolean): boolean {
+  if (phase === undefined || phase === "idle") return false
+  if (watched || isUpgradeActive(phase)) return true
+  return phase === "failed" || phase === "rolled_back" || phase === "interrupted"
+}
+
 /** The stepper index of a phase; -1 when the phase is not on the stepper. */
 export function upgradeStepIndex(phase: UpgradePhase): number {
   return UPGRADE_STEPS.findIndex((step) => step.phase === phase)

@@ -20,6 +20,7 @@ import {
   isUpgradeActive,
   UPGRADE_STEPS,
   upgradePercent,
+  shouldShowUpgradeRecord,
   upgradePhaseLabel,
   upgradeStepIndex,
 } from "@/lib/update"
@@ -48,8 +49,10 @@ export function UpdateDialog({
   const latest = release?.latest ?? ""
   const upgrade = status.data
   const active = isUpgradeActive(upgrade?.phase)
-  const finished = upgrade?.phase === "done"
-  const reloading = finished && sawActive
+  // Only an upgrade this page watched end can mean "reload now". A "done" record
+  // left by an earlier upgrade says nothing about the release on offer today.
+  const reloading = upgrade?.phase === "done" && sawActive
+  const showProgress = shouldShowUpgradeRecord(upgrade?.phase, sawActive)
 
   useEffect(() => {
     if (active) setSawActive(true)
@@ -61,7 +64,6 @@ export function UpdateDialog({
     const timer = window.setTimeout(() => window.location.reload(), 3000)
     return () => window.clearTimeout(timer)
   }, [reloading])
-  const showProgress = upgrade !== undefined && upgrade.phase !== "idle"
 
   const startUpgrade = () => {
     if (!latest) return
@@ -139,7 +141,7 @@ export function UpdateDialog({
             {check.isPending ? "Checking…" : "Check again"}
           </Button>
 
-          {release?.available && !active && !finished && !confirming && (
+          {release?.available && !active && !reloading && !confirming && (
             <div className="flex flex-col items-end gap-1">
               <Button type="button" onClick={() => setConfirming(true)} disabled={!release.installable}>
                 Upgrade to {release.latest}
@@ -150,7 +152,7 @@ export function UpdateDialog({
             </div>
           )}
 
-          {release?.available && !active && !finished && confirming && (
+          {release?.available && !active && !reloading && confirming && (
             <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
               <p className="text-muted-foreground max-w-[30ch] text-right text-xs">
                 The panel restarts at the end of the upgrade. This page reconnects when it is back.

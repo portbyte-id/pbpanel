@@ -4,9 +4,27 @@ import { parseReleaseNotes } from "@/lib/release-notes"
 import {
   formatBytes,
   isUpgradeActive,
+  shouldShowUpgradeRecord,
   upgradePercent,
   upgradeStepIndex,
 } from "@/lib/update"
+
+describe("upgrade record shown on the dialog", () => {
+  it("hides a finished record from an earlier upgrade this page did not watch", () => {
+    expect(shouldShowUpgradeRecord("done", false)).toBe(false)
+    expect(shouldShowUpgradeRecord("up_to_date", false)).toBe(false)
+    expect(shouldShowUpgradeRecord("idle", true)).toBe(false)
+    expect(shouldShowUpgradeRecord(undefined, true)).toBe(false)
+  })
+
+  it("shows an upgrade in flight, one this page watched, and a failure", () => {
+    expect(shouldShowUpgradeRecord("downloading", false)).toBe(true)
+    expect(shouldShowUpgradeRecord("done", true)).toBe(true)
+    expect(shouldShowUpgradeRecord("failed", false)).toBe(true)
+    expect(shouldShowUpgradeRecord("rolled_back", false)).toBe(true)
+    expect(shouldShowUpgradeRecord("interrupted", false)).toBe(true)
+  })
+})
 
 describe("upgrade phases", () => {
   it("treats only unfinished phases as active, so polling stops at the end", () => {
