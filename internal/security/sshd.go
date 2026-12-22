@@ -80,7 +80,13 @@ func sshFindings(c SSHConfig) []Finding {
 	}
 	root := c.Get("permitrootlogin")
 	if root == "yes" {
-		add("ssh.root_login", "permitrootlogin", High, "root can log in over SSH with a password", "permitrootlogin")
+		sev, title := High, "root can log in over SSH with a password"
+		if !passwordLogin(c) {
+			// Keys only for now; "yes" would let a password in again the day
+			// password logins are turned back on.
+			sev, title = Low, "root login would accept a password if password logins were turned on"
+		}
+		add("ssh.root_login", "permitrootlogin", sev, title, "permitrootlogin", "passwordauthentication")
 	}
 	if passwordLogin(c) {
 		sev := Medium

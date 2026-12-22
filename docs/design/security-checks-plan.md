@@ -401,6 +401,8 @@ Deviations:
 - A public listener is high with the firewall off and info with it on; there is no medium case.
 - There is no sites-manager delete hook; the integrity scan prunes baselines of removed or moved sites.
 - Added the check `integrity.unreadable`.
+- `ssh.root_login` is high only while password logins are accepted, low otherwise. The host run
+  showed the fixed "with a password" title on a server that accepts keys only.
 - `security_integrity_files` stores size, mtime and SHA-256 only. Runs carry no counts or job id.
 - The smoke script is `scripts/smoke/14-security.sh`.
 

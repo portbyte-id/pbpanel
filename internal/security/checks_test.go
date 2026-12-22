@@ -46,7 +46,12 @@ authorizedkeysfile .ssh/authorized_keys .ssh/authorized_keys2
 
 func TestSSHFindings(t *testing.T) {
 	wantFindings(t, sshFindings(ParseSSHConfig([]byte(ubuntuCloud))),
-		"ssh.root_login permitrootlogin high", "ssh.max_auth_tries maxauthtries low", "ssh.default_port port info")
+		"ssh.root_login permitrootlogin low", "ssh.max_auth_tries maxauthtries low", "ssh.default_port port info")
+	// With passwords accepted, the same root login is a password login.
+	open := strings.Replace(ubuntuCloud, "passwordauthentication no", "passwordauthentication yes", 1)
+	wantFindings(t, sshFindings(ParseSSHConfig([]byte(open))),
+		"ssh.root_login permitrootlogin high", "ssh.password_auth passwordauthentication high",
+		"ssh.max_auth_tries maxauthtries low", "ssh.default_port port info")
 	// PAM's prompt accepts a password even with PasswordAuthentication off.
 	kbd := "port 2222\nusepam yes\npermitrootlogin prohibit-password\nkbdinteractiveauthentication yes\nmaxauthtries 4\npermitemptypasswords yes\n"
 	wantFindings(t, sshFindings(ParseSSHConfig([]byte(kbd))),
