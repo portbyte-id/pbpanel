@@ -109,6 +109,23 @@ func (m *memFS) Remove(n string) error {
 	return nil
 }
 
+func (m *memFS) RemoveAll(dir string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	under := func(n string) bool { return n == dir || strings.HasPrefix(n, dir+"/") }
+	for n := range m.files {
+		if under(n) {
+			delete(m.files, n)
+		}
+	}
+	for n := range m.dirs {
+		if under(n) {
+			delete(m.dirs, n)
+		}
+	}
+	return nil
+}
+
 func (m *memFS) Chown(string, int, int) error { return nil }
 
 // fakeNginx is the applier, the history, the service and the reconcile status.
