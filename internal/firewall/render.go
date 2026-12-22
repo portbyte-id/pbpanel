@@ -218,3 +218,78 @@ func renderForward(in RenderInput, f family, line func(string, ...any)) {
 	}
 	line("-A %s -j DROP", c)
 }
+
+// withForward adds ChainForward to a confirmed ruleset stored before the panel
+// filtered Docker traffic. The rules come from the confirmed text, not from the
+// stored tables, so edits the operator never applied stay out. Any other text is
+// returned unchanged.
+func withForward(text string) string {
+	if text == "" || strings.Contains(text, ":"+ChainForward+" ") {
+		return text
+	}
+	var allow []string
+	var ports []string
+	for l := range strings.SplitSeq(text, "\n") {
+		body, ok := strings.CutPrefix(l, "-A "+ChainInput+" ")
+		if !ok {
+			continue
+		}
+		body, ok = strings.CutSuffix(body, " -j ACCEPT")
+		if !ok {
+			continue
+		}
+		body, _, _ = strings.Cut(body, " -m comment ")
+		switch {
+		case strings.HasPrefix(body, "-s "):
+			allow = append(allow, body)
+		case strings.HasPrefix(body, "-p ") && strings.Contains(body, " --dport "):
+			ports = append(ports, strings.Replace(body, " --dport ", " -m conntrack --ctorigdstport ", 1))
+		}
+	}
+	var b strings.Builder
+	line := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
+	forward := func() {
+		c := ChainForward
+		line("-A %s -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN", c)
+		line("-A %s -j %s", c, ChainBlock)
+		for _, a := range allow {
+			line("-A %s %s -j RETURN", c, a)
+		}
+		line("-A %s -m conntrack ! --ctstate DNAT -j RETURN", c)
+		for _, p := range ports {
+			line("-A %s %s -j RETURN", c, p)
+		}
+		line("-A %s -j DROP", c)
+	}
+	done := false
+	for l := range strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n") {
+		if !done && (l == "COMMIT" || strings.HasPrefix(l, "-I INPUT ")) {
+			forward()
+			done = true
+		}
+		line("%s", l)
+		switch l {
+		case ":" + ChainBlock + " - [0:0]":
+			line(":%s - [0:0]", ChainForward)
+		case "-F " + ChainBlock:
+			line("-F %s", ChainForward)
+		}
+	}
+	return b.String()
+}
+
+// dockerSection cuts a ruleset down to what Docker traffic passes through:
+// ChainForward and the blocklist it jumps to.
+func dockerSection(text string) string {
+	var b strings.Builder
+	b.WriteString("*filter\n")
+	for l := range strings.SplitSeq(text, "\n") {
+		for _, c := range []string{ChainBlock, ChainForward} {
+			if strings.HasPrefix(l, ":"+c+" ") || l == "-F "+c || strings.HasPrefix(l, "-A "+c+" ") {
+				b.WriteString(l + "\n")
+			}
+		}
+	}
+	b.WriteString("COMMIT\n")
+	return b.String()
+}

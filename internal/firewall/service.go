@@ -110,7 +110,7 @@ func (s *Service) State(ctx context.Context) (State, error) {
 		canon := in
 		canon.HookV4, canon.HookV6 = true, true
 		r := Render(canon)
-		st.Dirty = r.V4 != confirmed[0] || (s.m.ipv6 && r.V6 != confirmed[1])
+		st.Dirty = r.V4 != withForward(confirmed[0]) || (s.m.ipv6 && r.V6 != withForward(confirmed[1]))
 	}
 	if p, err := s.m.Pending(ctx); err == nil {
 		st.Pending = &p
@@ -206,13 +206,7 @@ func (s *Service) Revert(ctx context.Context) error { return s.m.Revert(ctx) }
 
 // ReconcileDocker re-hooks the Docker filter when the firewall is enabled. Docker may
 // have started after the boot restore ran, so DOCKER-USER did not exist then.
-func (s *Service) ReconcileDocker(ctx context.Context) error {
-	enabled, _, err := s.confirmed(ctx)
-	if err != nil || !enabled {
-		return err
-	}
-	return HookDocker(ctx, s.cmd, s.m.ipv6)
-}
+func (s *Service) ReconcileDocker(ctx context.Context) error { return s.m.ReconcileDocker(ctx) }
 
 // Disable unhooks and flushes the panel chains and forgets the confirmed ruleset.
 // ufw and firewalld stay masked.
@@ -456,7 +450,7 @@ func RestoreConfirmed(ctx context.Context, st *store.Store, cmd Cmd) error {
 	}
 	var errs []error
 	for i, fc := range families(HostHasIPv6()) {
-		t := text[i]
+		t := withForward(text[i])
 		if t == "" {
 			continue
 		}

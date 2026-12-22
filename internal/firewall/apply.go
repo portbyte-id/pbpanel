@@ -169,8 +169,14 @@ func (m *Manager) hooked(ctx context.Context, fc famCmds) bool {
 
 func restoreText(s snapshot) string {
 	var b strings.Builder
-	b.WriteString("*filter\n:" + ChainInput + " - [0:0]\n:" + ChainBlock + " - [0:0]\n")
-	b.WriteString("-F " + ChainInput + "\n-F " + ChainBlock + "\n")
+	chains := []string{ChainInput, ChainBlock, ChainForward}
+	b.WriteString("*filter\n")
+	for _, c := range chains {
+		b.WriteString(":" + c + " - [0:0]\n")
+	}
+	for _, c := range chains {
+		b.WriteString("-F " + c + "\n")
+	}
 	if s.Existed {
 		b.WriteString(s.Lines)
 	}
@@ -228,11 +234,39 @@ func unhookDocker(ctx context.Context, cmd Cmd, fc famCmds) {
 	}
 }
 
-// HookDocker re-attaches the Docker filter after Docker (re)creates DOCKER-USER.
-func HookDocker(ctx context.Context, cmd Cmd, ipv6 bool) error {
+// ReconcileDocker re-attaches the Docker filter after Docker (re)creates
+// DOCKER-USER. A missing or empty ChainForward is first filled from the confirmed
+// ruleset; a family with none confirmed is left unhooked.
+func (m *Manager) ReconcileDocker(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var en int
+	var text [2]string
+	if err := m.st.DB().QueryRowContext(ctx, `SELECT enabled, confirmed_v4, confirmed_v6 FROM fw_state WHERE id = 1`).
+		Scan(&en, &text[0], &text[1]); err != nil {
+		return err
+	}
+	if en != 1 {
+		return nil
+	}
 	var errs []error
-	for _, fc := range families(ipv6) {
-		errs = append(errs, hookDocker(ctx, cmd, fc))
+	for _, fc := range m.families() {
+		if m.cmd.RunStdin(ctx, "", fc.bin, "-S", "DOCKER-USER") != nil {
+			continue // no Docker on this family
+		}
+		// A missing chain makes -S fail, which reads the same as an empty one.
+		out, _ := m.cmd.Output(ctx, fc.bin, "-S", ChainForward)
+		if !strings.Contains(string(out), "-A "+ChainForward+" ") {
+			confirmed := text[fc.f]
+			if confirmed == "" {
+				continue
+			}
+			if err := m.cmd.RunStdin(ctx, dockerSection(withForward(confirmed)), fc.restore, "--noflush"); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+		}
+		errs = append(errs, hookDocker(ctx, m.cmd, fc))
 	}
 	return errors.Join(errs...)
 }

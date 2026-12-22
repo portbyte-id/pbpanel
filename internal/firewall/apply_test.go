@@ -20,13 +20,14 @@ type fakeTables struct {
 	chains    map[string][]string // "iptables:PANEL-INPUT" -> -A lines
 	exists    map[string]bool     // "iptables:PANEL-INPUT"
 	hook      map[string]bool     // "iptables"
+	docker    map[string]bool     // DOCKER-USER jumps to ChainForward, per bin
 	rejectV6  bool                // --test fails for ip6tables
 	failApply map[string]bool     // real restore fails for this restore binary
 	restores  []string            // stdin of every real (non --test) restore
 }
 
 func newFake() *fakeTables {
-	return &fakeTables{chains: map[string][]string{}, exists: map[string]bool{}, hook: map[string]bool{}, failApply: map[string]bool{}}
+	return &fakeTables{chains: map[string][]string{}, exists: map[string]bool{}, hook: map[string]bool{}, docker: map[string]bool{}, failApply: map[string]bool{}}
 }
 
 func binOf(tool string) string {
@@ -34,9 +35,16 @@ func binOf(tool string) string {
 	return strings.TrimSuffix(tool, "-restore")
 }
 
-func (f *fakeTables) Output(_ context.Context, name string, _ ...string) ([]byte, error) {
+func (f *fakeTables) Output(_ context.Context, name string, args ...string) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if len(args) == 2 && args[0] == "-S" {
+		k := name + ":" + args[1]
+		if !f.exists[k] {
+			return nil, errors.New("no chain by that name")
+		}
+		return []byte("-N " + args[1] + "\n" + strings.Join(f.chains[k], "\n") + "\n"), nil
+	}
 	bin := binOf(name)
 	var b strings.Builder
 	b.WriteString("*filter\n:INPUT ACCEPT [0:0]\n:DOCKER-USER - [0:0]\n")
@@ -60,14 +68,23 @@ func (f *fakeTables) RunStdin(_ context.Context, stdin string, name string, args
 	defer f.mu.Unlock()
 	switch name {
 	case "iptables", "ip6tables":
+		jumps := f.hook
+		if len(args) > 1 && args[1] == "DOCKER-USER" {
+			jumps = f.docker
+		}
 		switch args[0] {
 		case "-C":
-			if f.hook[name] {
+			if jumps[name] {
 				return nil
 			}
 			return errors.New("no such rule")
+		case "-I":
+			if !f.exists[name+":"+args[len(args)-1]] {
+				return errors.New("chain does not exist")
+			}
+			jumps[name] = true
 		case "-D":
-			f.hook[name] = false
+			jumps[name] = false
 		}
 	case "iptables-restore", "ip6tables-restore":
 		bin := binOf(name)
