@@ -125,6 +125,32 @@ func commandSet(stdout io.Writer) []*command {
 			},
 		},
 		{
+			name:    "ban list",
+			summary: "list the active automatic bans",
+			usage:   "pbp ban list",
+			run: func(ctx context.Context, _ []string) error {
+				return banList(ctx, stdout, databasePath())
+			},
+		},
+		{
+			name:    "ban flush",
+			summary: "lift every ban and empty the ban sets from a console",
+			usage:   "pbp ban flush",
+			run: func(ctx context.Context, _ []string) error {
+				return banFlush(ctx, stdout, databasePath())
+			},
+		},
+		{
+			name:    "unban",
+			summary: "lift the bans covering one address",
+			usage:   "pbp unban <address>",
+			minArgs: 1,
+			maxArgs: 1,
+			run: func(ctx context.Context, args []string) error {
+				return unban(ctx, stdout, databasePath(), args[0])
+			},
+		},
+		{
 			name:    "domain-binding remove",
 			summary: "clear the panel domain binding from a console",
 			usage:   "pbp domain-binding remove",

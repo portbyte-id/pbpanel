@@ -45,6 +45,12 @@ func newFirewall(ctx context.Context, st *store.Store, reg *settings.Registry, l
 		Manager: mgr, Store: st, Cmd: cmd,
 		Masker:    osdep.NewUbuntu(osdep.DefaultRunner()),
 		PanelPort: func() int { return intSetting(ctx, reg, "panel.port", 0) },
+		// Without ipset the set-match line cannot load, so it is left out until
+		// ipset is there.
+		BanSets: func(ctx context.Context) bool {
+			on, err := reg.Bool(ctx, settings.KeyAutobanEnabled)
+			return err == nil && on && firewall.HaveIPSet()
+		},
 	})
 	if err != nil {
 		logger.Error("firewall is not available", "error", err)

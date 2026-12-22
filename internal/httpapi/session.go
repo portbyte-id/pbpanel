@@ -75,6 +75,10 @@ func (s *server) requireAuth(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, errUnauthorized, "log in to use this endpoint")
 			return
 		}
+		// Whoever is using the panel is not banned for it.
+		if s.deps.Bans != nil {
+			s.deps.Bans.Trust(clientIP(r))
+		}
 		next.ServeHTTP(w, r)
 	})
 }

@@ -52,6 +52,12 @@ type Deps struct {
 	// Firewall is the iptables firewall. Nil leaves /api/firewall answering 503.
 	Firewall FirewallService
 
+	// Bans is the automatic-ban engine. Nil leaves /api/firewall/bans answering 503.
+	Bans BanService
+
+	// IPSet installs the tool the ban sets need when auto-ban is turned on.
+	IPSet IPSetInstaller
+
 	// Apps runs Go, Node.js and command apps under supervisord. Nil leaves
 	// /api/apps answering 503, which is what a host without supervisord looks like.
 	Apps AppsService

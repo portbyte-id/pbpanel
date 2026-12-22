@@ -71,6 +71,7 @@ func (s *server) routes() http.Handler {
 	s.nginxRoutes(mux)
 	s.fmRoutes(mux)
 	s.firewallRoutes(mux)
+	s.banRoutes(mux)
 	s.appsRoutes(mux)
 	s.tlsRoutes(mux)
 	s.sysinfoRoutes(mux)

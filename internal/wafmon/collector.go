@@ -543,6 +543,7 @@ func (c *Collector) ingest(domain string, audit bool, lines []string) {
 	now := c.now()
 	horizon := now.Add(-Retention)
 	var parsed []Request
+	var blocked []Event
 	c.mu.Lock()
 	for _, l := range lines {
 		if audit {
@@ -557,6 +558,7 @@ func (c *Collector) ingest(domain string, audit bool, lines []string) {
 			c.evSeq++
 			e.Seq = c.evSeq
 			c.events.push(e)
+			blocked = append(blocked, e)
 			if !e.Time.Before(horizon) {
 				c.bucketFor(domain, e.Time).waf++
 			}
@@ -582,6 +584,7 @@ func (c *Collector) ingest(domain string, audit bool, lines []string) {
 	c.mu.Unlock()
 	// Subscribers run after the lock is released (roadmap X2).
 	c.emit(parsed)
+	c.emitEvents(blocked)
 }
 
 // ingestAppsec files the agent's parsed events, already ordered by eventTime, and
@@ -593,6 +596,9 @@ func (c *Collector) ingestAppsec(events []Event) []string {
 	now := c.now()
 	horizon := now.Add(-Retention)
 	var routed []string
+	var filed []Event
+	// Deferred before the unlock, so it runs after it.
+	defer func() { c.emitEvents(filed) }()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, e := range events {
@@ -606,6 +612,7 @@ func (c *Collector) ingestAppsec(events []Event) []string {
 		c.evSeq++
 		e.Seq = c.evSeq
 		c.events.push(e)
+		filed = append(filed, e)
 		if e.Site == "" {
 			continue
 		}

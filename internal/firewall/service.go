@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -38,6 +39,9 @@ type ServiceOptions struct {
 	PanelPort func() int
 	// Root is the filesystem holding /etc/ssh. Nil means the host's.
 	Root fs.FS
+	// BanSets reports whether the ruleset should drop automatically banned
+	// addresses. Nil means it never does.
+	BanSets func(context.Context) bool
 }
 
 // Service is the firewall as the API sees it: stored rules, built-ins, enable and
@@ -49,6 +53,7 @@ type Service struct {
 	masker    Masker
 	panelPort func() int
 	root      fs.FS
+	banSets   func(context.Context) bool
 }
 
 // NewService builds a Service.
@@ -60,7 +65,7 @@ func NewService(o ServiceOptions) (*Service, error) {
 	if root == nil {
 		root = os.DirFS("/")
 	}
-	return &Service{m: o.Manager, st: o.Store, cmd: o.Cmd, masker: o.Masker, panelPort: o.PanelPort, root: root}, nil
+	return &Service{m: o.Manager, st: o.Store, cmd: o.Cmd, masker: o.Masker, panelPort: o.PanelPort, root: root, banSets: o.BanSets}, nil
 }
 
 // Builtin is one generated, read-only rule shown in the UI.
@@ -160,6 +165,7 @@ func (s *Service) input(ctx context.Context) (RenderInput, error) {
 		Rules: rules, Blocklist: block, Allowlist: allow,
 		SSHPorts:  DetectSSHPorts(ctx, s.cmd, s.root),
 		PanelPort: s.panelPort(),
+		BanSets:   s.banSets != nil && s.banSets(ctx),
 	}, nil
 }
 
@@ -421,6 +427,12 @@ func disableAll(ctx context.Context, st *store.Store, cmd Cmd, ipv6 bool) error 
 			errs = append(errs, err)
 		}
 	}
+	// Nothing references the sets now. A host without ipset has none to remove.
+	if len(errs) == 0 {
+		if err := DestroySets(ctx, cmd); err != nil && !errors.Is(err, exec.ErrNotFound) {
+			errs = append(errs, err)
+		}
+	}
 	if err := errors.Join(errs...); err != nil {
 		return err
 	}
@@ -448,11 +460,24 @@ func RestoreConfirmed(ctx context.Context, st *store.Store, cmd Cmd) error {
 	if en != 1 {
 		return nil
 	}
+	ipv6 := HostHasIPv6()
 	var errs []error
-	for i, fc := range families(HostHasIPv6()) {
+	// The sets must exist, and be filled, before the rules that name them load. A
+	// host that cannot make them still gets every other rule.
+	strip := false
+	if usesBanSets(text[0]) || usesBanSets(text[1]) {
+		if err := loadBanSets(ctx, st, cmd, ipv6, time.Now()); err != nil {
+			errs = append(errs, fmt.Errorf("firewall: automatic bans are not enforced: %w", err))
+			strip = true
+		}
+	}
+	for i, fc := range families(ipv6) {
 		t := withForward(text[i])
 		if t == "" {
 			continue
+		}
+		if strip {
+			t = stripBanSets(t)
 		}
 		if cmd.RunStdin(ctx, "", fc.bin, "-C", "INPUT", "-j", ChainInput) == nil {
 			t = stripHook(t)

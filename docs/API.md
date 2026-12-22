@@ -179,6 +179,16 @@ The daemon serves a REST/JSON API under `/api` and the embedded SPA elsewhere. T
 | `POST` | `/api/firewall/confirm` |
 | `POST` | `/api/firewall/revert` |
 | `POST` | `/api/firewall/disable` |
+| `GET` | `/api/firewall/bans` |
+| `GET` | `/api/firewall/bans/summary` |
+| `POST` | `/api/firewall/bans` |
+| `DELETE` | `/api/firewall/bans/{id}` |
+| `POST` | `/api/firewall/bans/{id}/extend` |
+| `POST` | `/api/firewall/bans/{id}/permanent` |
+| `POST` | `/api/firewall/bans/{id}/report` |
+| `GET` | `/api/firewall/jails` |
+| `PUT` | `/api/firewall/jails/{name}` |
+| `PUT` | `/api/firewall/autoban` |
 | `GET` | `/api/waf/traffic` |
 | `GET` | `/api/waf/requests` |
 | `GET` | `/api/waf/events` |

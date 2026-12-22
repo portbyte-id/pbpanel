@@ -257,6 +257,7 @@ func serve(ctx context.Context, _ []string) error {
 	}
 	fwSvc := newFirewall(ctx, st, reg, logger)
 	sweep.bind(notifySvc, sweepSource{firewall: firewallSource(fwSvc), sites: siteSource(siteList), certs: certSource(tlsSvc)})
+	bans := newAutoban(ctx, st, reg, wafCollector, auditW, notifySvc, fwSvc, logger)
 	handler, err := httpapi.New(httpapi.Deps{
 		Store:          st,
 		Settings:       reg,
@@ -272,6 +273,8 @@ func serve(ctx context.Context, _ []string) error {
 		WAFEngineInUse: openAppsecInUse,
 		Files:          files,
 		Firewall:       fwSvc,
+		Bans:           bans,
+		IPSet:          ipsetInstaller{},
 		Apps:           appsSvc,
 		Runtimes:       runtimesSvc,
 		TLS:            tlsDeps,

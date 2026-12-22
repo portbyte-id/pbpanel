@@ -12,6 +12,7 @@ const observerBuffer = 4096
 type observers struct {
 	mu      sync.RWMutex
 	chans   []chan Request
+	events  []chan Event
 	dropped uint64
 }
 
@@ -51,6 +52,37 @@ func (c *Collector) emit(reqs []Request) {
 		for _, r := range reqs {
 			select {
 			case ch <- r:
+			default:
+				c.obs.dropped++
+			}
+		}
+	}
+}
+
+// ObserveEvents is Observe for WAF events, from either engine.
+func (c *Collector) ObserveEvents(fn func(Event)) {
+	ch := make(chan Event, observerBuffer)
+	c.obs.mu.Lock()
+	c.obs.events = append(c.obs.events, ch)
+	c.obs.mu.Unlock()
+	go func() {
+		for e := range ch {
+			fn(e)
+		}
+	}()
+}
+
+// emitEvents hands events to every subscriber without blocking.
+func (c *Collector) emitEvents(events []Event) {
+	if len(events) == 0 {
+		return
+	}
+	c.obs.mu.Lock()
+	defer c.obs.mu.Unlock()
+	for _, ch := range c.obs.events {
+		for _, e := range events {
+			select {
+			case ch <- e:
 			default:
 				c.obs.dropped++
 			}

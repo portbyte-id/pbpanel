@@ -223,6 +223,12 @@ func (s *server) fwAddAllow(f FirewallService, w http.ResponseWriter, r *http.Re
 		s.fwFail(w, r, err)
 		return
 	}
+	// An address just allowed must not stay banned.
+	if s.deps.Bans != nil {
+		if err := s.deps.Bans.LiftAllowed(r.Context(), out.Addr); err != nil {
+			s.logger.ErrorContext(r.Context(), "lift the bans of an allowed address", "error", err)
+		}
+	}
 	writeJSON(w, http.StatusCreated, out)
 }
 

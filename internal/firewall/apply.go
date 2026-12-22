@@ -261,7 +261,14 @@ func (m *Manager) ReconcileDocker(ctx context.Context) error {
 			if confirmed == "" {
 				continue
 			}
-			if err := m.cmd.RunStdin(ctx, dockerSection(withForward(confirmed)), fc.restore, "--noflush"); err != nil {
+			section := dockerSection(withForward(confirmed))
+			if usesBanSets(section) {
+				if err := loadBanSets(ctx, m.st, m.cmd, m.ipv6, m.now()); err != nil {
+					m.onError(fmt.Errorf("firewall: ban sets: %w", err))
+					section = stripBanSets(section)
+				}
+			}
+			if err := m.cmd.RunStdin(ctx, section, fc.restore, "--noflush"); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -300,6 +307,12 @@ func (m *Manager) Apply(ctx context.Context, in RenderInput) (Pending, error) {
 	liveR, canonR := Render(live), Render(canon)
 
 	texts := map[family]string{fam4: liveR.V4, fam6: liveR.V6}
+	// iptables-restore --test fails on a set that does not exist yet.
+	if in.BanSets {
+		if err := loadBanSets(ctx, m.st, m.cmd, m.ipv6, m.now()); err != nil {
+			return Pending{}, fmt.Errorf("firewall: ban sets: %w", err)
+		}
+	}
 	for _, fc := range m.families() {
 		if err := m.cmd.RunStdin(ctx, texts[fc.f], fc.restore, "--test", "--noflush"); err != nil {
 			return Pending{}, fmt.Errorf("firewall: ruleset rejected: %w", err)

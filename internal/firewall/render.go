@@ -26,6 +26,8 @@ type RenderInput struct {
 	// HookV4 and HookV6 add the jump from INPUT to PANEL-INPUT. The applier sets each only
 	// when `iptables -C` says that family's jump is missing, so repeated applies never stack it.
 	HookV4, HookV6 bool
+	// BanSets adds the line that drops addresses in the automatic-ban sets.
+	BanSets bool
 }
 
 // Rendered holds the two iptables-restore inputs, applied with --noflush.
@@ -59,6 +61,15 @@ func renderFamily(in RenderInput, f family) string {
 	line("-F %s", ChainInput)
 	line("-F %s", ChainBlock)
 	line("-F %s", ChainForward)
+
+	// Automatic bans: one set lookup, however many addresses are banned.
+	if in.BanSets {
+		set := BanSet4
+		if f == fam6 {
+			set = BanSet6
+		}
+		line("-A %s -m set --match-set %s src -j DROP", ChainBlock, set)
+	}
 
 	// Blocklist chain.
 	for _, e := range in.Blocklist {

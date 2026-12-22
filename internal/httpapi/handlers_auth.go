@@ -75,6 +75,10 @@ func (s *server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	session, err := s.deps.Auth.VerifyLogin(r.Context(), req.Username, req.Password, ip, ua)
 	if err != nil {
+		var lockout *auth.LockoutError
+		if s.deps.Bans != nil && (errors.Is(err, auth.ErrInvalidCredentials) || errors.As(err, &lockout)) {
+			s.deps.Bans.ObserveLogin(ip)
+		}
 		s.writeLoginError(w, r, err)
 		return
 	}
