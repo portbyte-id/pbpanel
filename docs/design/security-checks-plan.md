@@ -1,6 +1,6 @@
 # Security checks: plan
 
-Status: **built, host gate not run; decisions unratified.** See §9.
+Status: **built, host gate partly run; decisions unratified.** See §9.
 
 Written after reading the distro boundary (`internal/osdep/osdep.go`, `ubuntu.go`), the SSH journal
 monitor (`internal/sshauth/*`), the firewall (`internal/firewall/service.go`, `apply.go`, `ssh.go`,
@@ -410,6 +410,9 @@ Proven: Go tests of `./cmd/...` and `./internal/...` and the CI lint in WSL, 646
 page in a browser against a local panel without root (scan, findings and package list; exposure and
 integrity were not wired there).
 
-Not proven, all of §6 on a real host: the smoke script has only been dry-run; every SSH fix; the
-apt jobs under the panel unit; `unattended-upgrades` configuration (`#clear`); reload with
+Host run (2026-12-22, ARM Ubuntu 26.04, build `v1.8.1-21-g9cab10c`): smoke 14 passed 25/25 — scan,
+package count against `apt-get -s`, a listener found and resolved, accept and expiry, restart. The
+integrity and apply-updates parts were left off.
+
+Not proven from §6 on a real host: every SSH fix; file integrity; the apt jobs under the panel unit; `unattended-upgrades` configuration (`#clear`); reload with
 `ssh.socket` active; integrity scan cost on a large site; ClamAV detection; reboot.
