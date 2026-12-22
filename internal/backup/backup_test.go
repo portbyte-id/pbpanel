@@ -285,6 +285,28 @@ func TestRestorePutsTheConfigurationBack(t *testing.T) {
 		t.Fatalf("reset = %v", res.Reset)
 	}
 
+	// The snapshot inside the archive was taken while its own run was "running".
+	// The archive it was restored from must still be listed as a good one.
+	reg, err := settings.New(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := secretbox.New(r.secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := New(Options{Store: st, Settings: reg, Box: box, Paths: r.paths})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := svc.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].Name != a.Name || list[0].Status != StatusOK {
+		t.Fatalf("archives after restore = %+v", list)
+	}
+
 	// Reverting nginx brings back what was there just before the restore.
 	if err := res.RevertNginx(); err != nil {
 		t.Fatal(err)

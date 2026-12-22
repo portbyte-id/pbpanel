@@ -282,8 +282,9 @@ func prepareDatabase(ctx context.Context, dbPath string, keepNetwork bool) ([]st
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions`); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE backup_archives SET status = 'failed', error = 'the run this backup was taken in' WHERE status = 'running'`); err != nil {
+		// The snapshot holds the row of the run that took it, still "running".
+		// Dropped, so that the next listing records the file as it is on disk.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM backup_archives WHERE status = 'running'`); err != nil {
 			return err
 		}
 		if keepNetwork {
