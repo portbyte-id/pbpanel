@@ -54,7 +54,7 @@ type Service struct {
 	ssh       *sshFixer
 	integrity *integrityScanner
 
-	apt sync.Mutex // one package operation at a time
+	packageOps sync.Mutex // one package operation at a time
 }
 
 // ErrUnavailable means the host cannot do what was asked.
@@ -147,10 +147,10 @@ func (s *Service) ApplyUpdates(ctx context.Context, securityOnly bool, out io.Wr
 	if s.updates == nil {
 		return ErrUnavailable
 	}
-	if !s.apt.TryLock() {
+	if !s.packageOps.TryLock() {
 		return ErrAptBusy
 	}
-	defer s.apt.Unlock()
+	defer s.packageOps.Unlock()
 	applyErr := s.updates.Apply(ctx, securityOnly, out)
 	check := "updates.pending"
 	if securityOnly {
@@ -169,10 +169,10 @@ func (s *Service) SetAutoUpdates(ctx context.Context, enabled bool, out io.Write
 	if s.updates == nil {
 		return ErrUnavailable
 	}
-	if !s.apt.TryLock() {
+	if !s.packageOps.TryLock() {
 		return ErrAptBusy
 	}
-	defer s.apt.Unlock()
+	defer s.packageOps.Unlock()
 	if err := s.updates.SetAutoUpdates(ctx, enabled); err != nil {
 		s.Note(ctx, "updates.unattended_off", "-", "fix_failed", err.Error())
 		return err
@@ -265,8 +265,8 @@ func (s *Service) FixFile(ctx context.Context, f Finding) error {
 
 // AptBusy reports whether a package operation is running.
 func (s *Service) AptBusy() bool {
-	if s.apt.TryLock() {
-		s.apt.Unlock()
+	if s.packageOps.TryLock() {
+		s.packageOps.Unlock()
 		return false
 	}
 	return true

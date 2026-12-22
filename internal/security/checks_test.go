@@ -98,14 +98,14 @@ func (f *fakeUpdates) SetAutoUpdates(_ context.Context, on bool) error {
 }
 func (f *fakeUpdates) Apply(_ context.Context, securityOnly bool, w io.Writer) error {
 	f.applied = append(f.applied, securityOnly)
-	_, _ = io.WriteString(w, "Setting up apt\n")
+	_, _ = io.WriteString(w, "Setting up openssl\n")
 	return nil
 }
 
 func TestUpdatesFindingsAndPackageList(t *testing.T) {
 	now := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
 	up := &fakeUpdates{
-		pending: osdep.PendingUpdates{Packages: []osdep.Package{{Name: "apt", From: "1", To: "2"}, {Name: "gpg", From: "1", To: "2", Security: true}}},
+		pending: osdep.PendingUpdates{Packages: []osdep.Package{{Name: "openssl", From: "1", To: "2"}, {Name: "gpg", From: "1", To: "2", Security: true}}},
 		auto:    osdep.AutoUpdates{Installed: true}, reboot: true,
 		listsAt: now.Add(-8 * 24 * time.Hour), refresh: errors.New("offline"),
 	}
@@ -131,7 +131,7 @@ func TestUpdatesFindingsAndPackageList(t *testing.T) {
 	if err := s.ApplyUpdates(ctx, true, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(up.applied, []bool{true}) || !strings.Contains(out.String(), "Setting up apt") {
+	if !slices.Equal(up.applied, []bool{true}) || !strings.Contains(out.String(), "Setting up openssl") {
 		t.Fatalf("applied %v, output %q", up.applied, out.String())
 	}
 	if list, err = s.Packages(ctx); err != nil || len(list.Packages) != 0 {
