@@ -155,15 +155,20 @@ wait_until "$SMOKE_BACKUP_WAIT" "the check to finish" verified "$fresh"
 archives
 assert_equal "the fresh archive verifies" ok "$(archive_field "$fresh" verify_result)"
 
-vm "python3 -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,\"rb\").read()); b[len(b)//2]^=1; open(p,\"wb\").write(b)' $archive"
-id=$(archive_field "$name" id)
+# The newest archive is the one damaged: the run in step 4 is the same day's
+# newer one, so retention has already removed the archive of step 1.
+verify_failed() {
+	archives
+	[ "$(archive_field "$1" verify_result)" = failed ]
+}
+vm "python3 -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,\"rb\").read()); b[len(b)//2]^=1; open(p,\"wb\").write(b)' $dir/$fresh"
 assert_http "POST verify of the damaged archive" 202 \
 	"$(api_call POST "$host" "$port" "/api/backups/archives/$id/verify")"
-wait_until "$SMOKE_BACKUP_WAIT" "the check to finish" verified "$name"
+wait_until "$SMOKE_BACKUP_WAIT" "the check to fail" verify_failed "$fresh"
 archives
-assert_equal "the damaged archive fails verification" failed "$(archive_field "$name" verify_result)"
+assert_equal "the damaged archive fails verification" failed "$(archive_field "$fresh" verify_result)"
 assert_http "DELETE the damaged archive" 200 "$(api_call DELETE "$host" "$port" "/api/backups/archives/$id")"
-assert_ok "its file is gone" vm "test ! -e $archive"
+assert_ok "its file is gone" vm "test ! -e $dir/$fresh"
 
 vm "rm -rf $MARKDIR"
 smoke_finish

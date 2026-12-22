@@ -107,6 +107,9 @@ A run can also be taken by hand, for example before an upgrade:
 /www/panel/bin/pbp backup panel
 ```
 
+Retention keeps only the newest archive of each day, so the next run on the same day removes this
+one. To keep it, copy it (and `keyring/`) out of the backup directory.
+
 **Restore on the same server.** The daemon must be stopped; the command refuses otherwise.
 
 ```sh

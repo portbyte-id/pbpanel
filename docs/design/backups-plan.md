@@ -1,7 +1,7 @@
 # Panel configuration backups: plan
 
-Status: **built 2026-12-22 (branch `panel-backups`); the host gate (§6) has not been run.** §10 lists
-where the code differs from this plan. **Plan rewritten 2026-11-25 for panel scope only. Site data is backed up by zerobyte, a separate
+Status: **built 2026-12-22 (branch `panel-backups`); the smoke script passed on an arm64 host; §6 is not complete.** §10 lists
+where the code differs from this plan and what the 2026-12-22 run covered. **Plan rewritten 2026-11-25 for panel scope only. Site data is backed up by zerobyte, a separate
 service, and is out of scope here.** Ratified 2026-11-25: X1 (age), the `VACUUM INTO` copy and scrypt
 logN 17. Deferred 2026-11-25: S3 targets. Other decisions unratified. Migration number reserved:
 `0023`. Ubuntu first; EL (Rocky/RHEL) stays in **M9**.
@@ -414,3 +414,8 @@ Differences from the plan above:
   real site change. Item 8 (retention) has Go tests. Item 7 (preflight refusal) has no test. Item 5: the
   revert of the nginx files has a Go test, the `nginx -t` failure that triggers it in the CLI does not.
   Items 9 and 10 are by hand.
+
+**Host run 2026-12-22:** `11-backups.sh` passed 28 of 28 on an arm64 Ubuntu 26.04 lab host with four
+sites and two apps, upgraded in place from schema 27 (migration `0023` applied among the later ones).
+The restore was on the same host with `--keep-network`. A fresh host, a reboot and the firewall reset
+remain untested on a host.
