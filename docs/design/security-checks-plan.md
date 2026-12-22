@@ -1,6 +1,6 @@
 # Security checks: plan
 
-Status: **plan, not started; decisions unratified.** Migration number reserved: `0026`.
+Status: **built, host gate not run; decisions unratified.** See §9.
 
 Written after reading the distro boundary (`internal/osdep/osdep.go`, `ubuntu.go`), the SSH journal
 monitor (`internal/sshauth/*`), the firewall (`internal/firewall/service.go`, `apply.go`, `ssh.go`,
@@ -389,3 +389,25 @@ EL changes, all inside `osdep` and `sshfix` unless noted:
   `chmod` keep file contexts, but a new baseline should record the context too
   (`security_integrity_files` gains a column then — not in 0026).
 - Firewall: unchanged (panel iptables chains; firewalld masked by `MaskFirewallServices`).
+
+## 9. As built (2026-12-22, branch `security-page`)
+
+All eleven steps are written. D1-D14 were taken as recommended and are still unratified.
+
+Deviations:
+- The migration is `0034_security.sql`; 0026 was taken.
+- `sshfix` is part of package `security`, not a subpackage.
+- Info findings send no notification. The notify key is `security.finding:<check>:<target>`.
+- A public listener is high with the firewall off and info with it on; there is no medium case.
+- There is no sites-manager delete hook; the integrity scan prunes baselines of removed or moved sites.
+- Added the check `integrity.unreadable`.
+- `security_integrity_files` stores size, mtime and SHA-256 only. Runs carry no counts or job id.
+- The smoke script is `scripts/smoke/14-security.sh`.
+
+Proven: Go tests of `./cmd/...` and `./internal/...` and the CI lint in WSL, 646 web tests, and the
+page in a browser against a local panel without root (scan, findings and package list; exposure and
+integrity were not wired there).
+
+Not proven, all of §6 on a real host: the smoke script has only been dry-run; every SSH fix; the
+apt jobs under the panel unit; `unattended-upgrades` configuration (`#clear`); reload with
+`ssh.socket` active; integrity scan cost on a large site; ClamAV detection; reboot.

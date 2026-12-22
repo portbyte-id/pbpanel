@@ -398,6 +398,28 @@ a restore runs from the console (`docs/RUNBOOK.md`).
 | `GET /api/backups/archives/{id}/download` | the encrypted `.pbk` |
 | `DELETE /api/backups/archives/{id}` | removes the file and its row |
 
+## Security
+
+The security checks (`docs/design/security-checks-plan.md`). Every route needs a session; where the
+service is not available (not Linux) they answer 503. A scan changes nothing on the host.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/security` | `{score, last_run, families, findings, scanning, ssh_pending}`; `score` is null before the first scan |
+| `GET /api/security/findings?status=&family=` | `{findings}`; `status` is `open` or `resolved` |
+| `GET /api/security/findings/{id}/history` | `{events:[{at,kind,detail}]}` |
+| `GET /api/security/runs` | `{runs}` |
+| `POST /api/security/scan` | `{families?}`; job `security.scan`, answers 202 `{job}`; 409 while one runs |
+| `POST /api/security/findings/{id}/accept` | `{reason, expires_at?, whole?}`; `DELETE` removes it |
+| `POST /api/security/findings/{id}/fix` | `{value?}` (root login: `prohibit-password` or `no`); 202 `{job}`, 200 `{pending, warnings}` for SSH, or 200 `{}`; 422 when there is no fix or it would lock you out |
+| `GET /api/security/updates` | `{scanned_at, packages, phased, auto, reboot_required}` |
+| `POST /api/security/updates/apply` | `{security_only}`; job `security.updates`; 409 while apt is busy |
+| `PUT /api/security/unattended` | `{enabled}`; job `security.unattended` |
+| `POST /api/security/ssh/confirm` | `{token}`; keeps a pending SSH change before its deadline |
+| `POST /api/security/ssh/revert` | `{}`; puts the old SSH settings back now |
+| `GET /api/security/integrity` | `{sites:[{site, root, baselined_at, files, truncated}]}` |
+| `POST /api/security/integrity/{site}/baseline` | job `security.baseline` |
+
 ## Notifications
 
 The bell, the channels and the delivery log (`docs/design/notifications-plan.md` §4.5). Every route
