@@ -484,7 +484,7 @@ func coreKeys() []key {
 					ACMEDirectoryGoogle, ACMEDirectoryGoogleStaging,
 				},
 				Labels:      acmeDirectoryLabels,
-				Description: "Certificate authority certificates are ordered from. The default is the Let's Encrypt staging endpoint, whose certificates browsers do not trust; choose a production CA to issue real ones. Google Public CA needs the two EAB settings below and does not issue IP-address certificates.",
+				Description: "Certificate authority certificates are ordered from. The default is the Let's Encrypt staging endpoint, whose certificates browsers do not trust; choose a production CA to issue real ones. Google Public CA needs the two EAB settings below. It does not issue IP-address certificates, so those are ordered from Let's Encrypt instead.",
 				Group:       groupTLS,
 			},
 		},

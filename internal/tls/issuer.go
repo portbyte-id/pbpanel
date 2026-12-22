@@ -328,7 +328,7 @@ func checkNames(domain string, names []string, wildcards bool) ([]string, error)
 // issue is the shared tail of both challenges: account, order, persist.
 func (i *Issuer) issue(ctx context.Context, domain string, names []string, keyType, email, source, provider, profile string,
 	setSolver func(*lego.Client) error) (Result, error) {
-	dir := strings.TrimSpace(i.directory())
+	dir := directoryFor(strings.TrimSpace(i.directory()), names)
 	if dir == "" {
 		return Result{}, ErrNoDirectory
 	}
@@ -537,13 +537,18 @@ func sanOnlyCSR(key crypto.Signer, names []string) (*x509.CertificateRequest, er
 // requiresEAB reports a CA known to refuse an account without External Account
 // Binding, so the operator gets the missing-setting message instead of the CA's
 // terse rejection. Other CAs are tried without EAB.
-func requiresEAB(dir string) bool {
+func requiresEAB(dir string) bool { return hostWithin(dir, "pki.goog") }
+
+func isLetsEncrypt(dir string) bool { return hostWithin(dir, "letsencrypt.org") }
+
+// hostWithin reports whether the URL dir points at domain or a subdomain of it.
+func hostWithin(dir, domain string) bool {
 	u, err := url.Parse(dir)
 	if err != nil {
 		return false
 	}
 	h := strings.ToLower(u.Hostname())
-	return h == "pki.goog" || strings.HasSuffix(h, ".pki.goog")
+	return h == domain || strings.HasSuffix(h, "."+domain)
 }
 
 // register creates the account at the CA and stores it. The key is stored
@@ -566,8 +571,10 @@ func (i *Issuer) register(ctx context.Context, dir string, u *acmeUser) (*acmeUs
 	}
 	// Agreeing to the CA's terms is implied by configuring the panel to issue
 	// from it; there is no per-order prompt to put the question to.
+	// Let's Encrypt takes no binding, and the configured one may belong to the CA
+	// an IP order was diverted from: it must not be sent there.
 	var kid, hmacKey string
-	if i.eab != nil {
+	if i.eab != nil && !isLetsEncrypt(dir) {
 		kid, hmacKey = i.eab()
 		kid, hmacKey = strings.TrimSpace(kid), strings.TrimSpace(hmacKey)
 	}

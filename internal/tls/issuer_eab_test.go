@@ -30,6 +30,32 @@ func TestSANOnlyCSRHasNoCommonName(t *testing.T) {
 	}
 }
 
+func TestDirectoryForDivertsIPOrdersFromGoogle(t *testing.T) {
+	const (
+		google        = "https://dv.acme-v02.api.pki.goog/directory"
+		googleStaging = "https://dv.acme-v02.test-api.pki.goog/directory"
+		private       = "https://pebble.internal/dir"
+	)
+	ip := []string{"45.76.10.4"}
+	cases := []struct {
+		configured string
+		names      []string
+		want       string
+	}{
+		{google, ip, letsEncryptDirectory},
+		{googleStaging, ip, letsEncryptStagingDirectory},
+		{google, []string{"example.com", "45.76.10.4"}, letsEncryptDirectory},
+		{google, []string{"example.com"}, google},
+		{letsEncryptStagingDirectory, ip, letsEncryptStagingDirectory},
+		{private, ip, private},
+	}
+	for _, c := range cases {
+		if got := directoryFor(c.configured, c.names); got != c.want {
+			t.Errorf("directoryFor(%q, %v) = %q, want %q", c.configured, c.names, got, c.want)
+		}
+	}
+}
+
 func TestRequiresEAB(t *testing.T) {
 	cases := map[string]bool{
 		"https://dv.acme-v02.api.pki.goog/directory":       true,

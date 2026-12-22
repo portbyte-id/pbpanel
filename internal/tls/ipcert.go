@@ -31,6 +31,26 @@ func profileFor(names []string) string {
 	return ""
 }
 
+// Let's Encrypt's directories, used for IP orders when the configured CA cannot
+// take them.
+const (
+	letsEncryptDirectory        = "https://acme-v02.api.letsencrypt.org/directory"
+	letsEncryptStagingDirectory = "https://acme-staging-v02.api.letsencrypt.org/directory"
+)
+
+// directoryFor is the CA an order for names goes to. Google Public CA issues no
+// IP-address certificates, so such an order is diverted to Let's Encrypt,
+// staging staying on staging. Every other order uses configured.
+func directoryFor(configured string, names []string) string {
+	if !anyIP(names) || !hostWithin(configured, "pki.goog") {
+		return configured
+	}
+	if hostWithin(configured, "test-api.pki.goog") {
+		return letsEncryptStagingDirectory
+	}
+	return letsEncryptDirectory
+}
+
 // PublicIPv4 returns a globally routable IPv4 address on one of this host's own
 // interfaces, without sending a packet: a VPS behind NAT (a cloud 1:1 mapping
 // included) reports false. A public address does not mean port 80 is reachable.
