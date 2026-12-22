@@ -168,6 +168,7 @@ func newM7(st *store.Store, reg *settings.Registry, layout install.Layout, appsS
 		Keep:      intSetting(ctx, reg, settings.KeyLogsRotateKeep, fallbackRotateKeep),
 		RetainAge: durationSetting(ctx, reg, settings.KeyLogsRotateRetainAge, fallbackRotateRetainAge),
 		Compress:  true,
+		InPlace:   php.IsMasterLog,
 	}, hooks...)
 	if err != nil {
 		logger.Error("log rotation is not available", "error", err)

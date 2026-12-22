@@ -3,6 +3,7 @@ package php
 import (
 	"fmt"
 	"path"
+	"path/filepath"
 	"regexp"
 
 	"github.com/portbyte-id/server-panel/internal/webroots"
@@ -163,6 +164,14 @@ func (p Paths) ProductionIniFile(ver, id string) string {
 // ReadWritePaths and the rendered php-fpm.conf in [global] error_log.
 func (p Paths) FPMErrorLog(ver string) string {
 	return path.Join(p.Root, "panel", "logs", "php-"+ver+"-fpm.log")
+}
+
+// IsMasterLog reports whether file is an FPMErrorLog. The unit mounts that one
+// file, so it must be rotated in place: a rename takes the mount away from the
+// running master.
+func IsMasterLog(file string) bool {
+	ok, _ := filepath.Match("php-*-fpm.log", filepath.Base(file))
+	return ok
 }
 
 // ServesRoot reports whether a pool's web root is one the PHP container can see:

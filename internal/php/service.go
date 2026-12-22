@@ -48,12 +48,14 @@ type Service struct {
 	// Changes that give the version its first site use it; a settings edit does
 	// not, so a version nobody uses stays down (step 2.7).
 	start bool
+	// mounts reads a process's mount table; tests replace it.
+	mounts func(pid int) ([]byte, error)
 }
 
 // NewService returns the service of a version. With start set, a reload starts
 // the version's unit when it is not running.
 func NewService(run Runner, p Paths, ver string, start bool) *Service {
-	return &Service{p: p, run: run, ver: ver, wait: settle, start: start, rt: NewRuntime(p, run, ver)}
+	return &Service{p: p, run: run, ver: ver, wait: settle, start: start, rt: NewRuntime(p, run, ver), mounts: readMountInfo}
 }
 
 // WithUnitDir writes the unit somewhere other than systemd's own directory.
@@ -107,7 +109,8 @@ func (s *Service) Validate(ctx context.Context) (string, error) {
 	return out.String(), nil
 }
 
-// Reload asks systemd to signal the master. It refuses when the unit is not
+// Reload asks systemd to signal the master, or restarts it when its unit changed
+// or its sandbox is stale, as after an upgrade or a lost log mount. It refuses when the unit is not
 // running: a reload that silently did nothing would let an apply report success
 // for a config nothing loaded. A service built with start brings the version up
 // instead, which is what a first site does.
@@ -117,8 +120,16 @@ func (s *Service) Reload(ctx context.Context) error {
 		return fmt.Errorf("php %s reload: %w", s.ver, err)
 	}
 	if st.Active {
-		if out, err := s.run.Run(ctx, "systemctl", "reload", UnitName(s.ver)); err != nil {
-			return fmt.Errorf("php %s reload: %w: %s", s.ver, err, strings.TrimSpace(string(out)))
+		changed, err := s.rt.writeUnit(ctx)
+		if err != nil {
+			return fmt.Errorf("php %s reload: %w", s.ver, err)
+		}
+		verb := "reload"
+		if changed || s.sandboxStale(st.PID) {
+			verb = "restart"
+		}
+		if out, err := s.run.Run(ctx, "systemctl", verb, UnitName(s.ver)); err != nil {
+			return fmt.Errorf("php %s %s: %w: %s", s.ver, verb, err, strings.TrimSpace(string(out)))
 		}
 		return nil
 	}

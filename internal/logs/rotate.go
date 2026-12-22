@@ -41,6 +41,10 @@ type RotateConfig struct {
 	RetainAge time.Duration
 	// Compress gzips rotated files once their writers have reopened.
 	Compress bool
+	// InPlace names the logs that are copied to .1 and truncated instead of
+	// renamed, so the file the writer holds stays where it is. Lines written
+	// between the copy and the truncate are lost. Nil renames every log.
+	InPlace func(path string) bool
 }
 
 // RotateReport summarises one Rotate pass.
@@ -52,8 +56,9 @@ type RotateReport struct {
 	Pruned []string `json:"pruned"`
 }
 
-// Rotator rotates logs in place. It does not create the fresh live file: the
-// writer's reopen creates it with the right owner and mode.
+// Rotator rotates logs by rename. It does not create the fresh live file: the
+// writer's reopen creates it with the right owner and mode. RotateConfig.InPlace
+// picks the logs that keep their file.
 type Rotator struct {
 	cfg   RotateConfig
 	hooks []ReopenHook
@@ -220,7 +225,11 @@ func (r *Rotator) shift(p string, now time.Time) (removed int, moved bool, err e
 			}
 		}
 	}
-	if rerr := os.Rename(p, p+".1"); rerr != nil {
+	move := os.Rename
+	if r.cfg.InPlace != nil && r.cfg.InPlace(p) {
+		move = copyTruncate
+	}
+	if rerr := move(p, p+".1"); rerr != nil {
 		if errors.Is(rerr, fs.ErrNotExist) {
 			return removed, false, nil
 		}
@@ -230,6 +239,32 @@ func (r *Rotator) shift(p string, now time.Time) (removed int, moved bool, err e
 	// only what RetainAge measures from. Best effort, deliberately unchecked.
 	_ = os.Chtimes(p+".1", now, now)
 	return removed, true, nil
+}
+
+// copyTruncate copies src to dst and then empties src, which keeps its inode.
+func copyTruncate(src, dst string) error {
+	in, err := os.OpenFile(src, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	st, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, st.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(dst)
+		return err
+	}
+	return in.Truncate(0)
 }
 
 // prune deletes rotated files whose mtime is older than RetainAge. Only a

@@ -273,9 +273,6 @@ func (r *Runtime) Status(ctx context.Context) (native.Status, error) {
 //
 // No NoNewPrivileges: a sendmail wrapper relies on a setgid helper.
 func UnitText(p Paths, ver string) string {
-	readWrite := []string{p.RunDir(), p.SiteLogDir(), p.FPMErrorLog(ver), p.SitesRoot(), p.SiteDataRoot()}
-	readWrite = append(readWrite, p.Roots.List()...)
-	slices.Sort(readWrite)
 	return fmt.Sprintf(`# Managed by PB panel. Rewritten when it differs; do not edit.
 [Unit]
 Description=PB panel PHP %[1]s (php-fpm)
@@ -304,5 +301,13 @@ InaccessiblePaths=%[8]s
 [Install]
 WantedBy=multi-user.target
 `, ver, p.ConfDir(ver), p.Binary(ver), p.FPMConf(ver), p.IniPath(ver),
-		int(stopTimeout/time.Second), strings.Join(readWrite, " "), p.DataDir)
+		int(stopTimeout/time.Second), strings.Join(writablePaths(p, ver), " "), p.DataDir)
+}
+
+// writablePaths is what the unit of a version may write, its ReadWritePaths.
+func writablePaths(p Paths, ver string) []string {
+	out := []string{p.RunDir(), p.SiteLogDir(), p.FPMErrorLog(ver), p.SitesRoot(), p.SiteDataRoot()}
+	out = append(out, p.Roots.List()...)
+	slices.Sort(out)
+	return out
 }

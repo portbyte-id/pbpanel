@@ -421,6 +421,41 @@ func TestRotateStampsTheRotatedFile(t *testing.T) {
 	}
 }
 
+// An in-place log keeps its file, which a writer's sandbox has mounted by itself,
+// and an appending writer goes on into it.
+func TestRotateInPlaceKeepsTheFile(t *testing.T) {
+	root := t.TempDir()
+	live := filepath.Join(root, "php-8.5-fpm.log")
+	writeFile(t, live, "before\n")
+	before, err := os.Stat(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := os.OpenFile(live, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = w.Close() }()
+	rot, _ := NewRotator(RotateConfig{Root: root, MaxBytes: 1, Keep: 1, Compress: true,
+		InPlace: func(p string) bool { return p == live }})
+	for _, want := range []string{"before\n", "after\n"} {
+		rep, err := rot.Rotate(context.Background())
+		if err != nil || len(rep.Rotated) != 1 {
+			t.Fatalf("%+v %v", rep, err)
+		}
+		after, err := os.Stat(live)
+		if err != nil || !os.SameFile(before, after) || after.Size() != 0 {
+			t.Fatalf("the live file was replaced or kept its content: %v %v", after, err)
+		}
+		if got := readAny(t, live+".1.gz"); got != want {
+			t.Errorf(".1 = %q, want %q", got, want)
+		}
+		if _, err := w.WriteString("after\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // The hook contract survives an age-triggered rotation: it runs once, after the
 // rename and before compression, exactly as a size-triggered one does.
 func TestAgeRotationHookContract(t *testing.T) {

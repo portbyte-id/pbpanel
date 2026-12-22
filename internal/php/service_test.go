@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -151,11 +154,77 @@ func TestReloadRefusesAStoppedUnitAndSignalsARunningOne(t *testing.T) {
 	}
 
 	up := phpHost(true, nil)
-	if err := NewService(up, testPaths, "8.3", false).Reload(ctx); err != nil {
+	p := runtimePaths(t)
+	unitDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(unitDir, UnitName("8.3")), []byte(UnitText(p, "8.3")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !contains(up.calls, "systemctl reload "+UnitName("8.3")) {
+	svc := NewService(up, p, "8.3", false).WithUnitDir(unitDir)
+	svc.mounts = sandbox(writablePaths(p, "8.3")...)
+	if err := svc.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !contains(up.calls, "systemctl reload "+UnitName("8.3")) || contains(up.calls, "systemctl restart "+UnitName("8.3")) {
 		t.Errorf("calls = %v, want a reload", up.calls)
+	}
+}
+
+// sandbox is the mount table of a master under ProtectSystem=strict that may
+// write the given paths.
+func sandbox(writable ...string) func(int) ([]byte, error) {
+	table := "1 0 8:1 / / ro,relatime - ext4 /dev/sda1 rw\n"
+	for _, w := range writable {
+		if target, err := filepath.EvalSymlinks(w); err == nil {
+			w = filepath.ToSlash(target)
+		}
+		table += fmt.Sprintf("2 1 8:1 %s %s rw,relatime - ext4 /dev/sda1 rw\n", w, w)
+	}
+	return func(int) ([]byte, error) { return []byte(table), nil }
+}
+
+// An upgrade leaves a running master on the old unit, or without the mount of a
+// log that was rotated under it. A reload there fails, so it is restarted.
+func TestReloadRestartsAMasterWhoseSandboxIsStale(t *testing.T) {
+	p := runtimePaths(t)
+	installBuild(t, p, "8.3")
+	all := writablePaths(p, "8.3")
+	without := func(drop string) []string {
+		return slices.DeleteFunc(slices.Clone(all), func(s string) bool { return s == drop })
+	}
+	for name, c := range map[string]struct {
+		unit    string
+		mounted []string
+	}{
+		"older unit file":    {"# an older unit\n", all},
+		"lost log mount":     {UnitText(p, "8.3"), without(p.FPMErrorLog("8.3"))},
+		"path added earlier": {UnitText(p, "8.3"), without(p.SiteDataRoot())},
+	} {
+		unitDir := t.TempDir()
+		file := filepath.Join(unitDir, UnitName("8.3"))
+		if err := os.WriteFile(file, []byte(c.unit), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run := phpHost(true, nil)
+		svc := NewService(run, p, "8.3", false).WithUnitDir(unitDir)
+		svc.mounts = sandbox(c.mounted...)
+		if err := svc.Reload(ctx); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !contains(run.calls, "systemctl restart "+UnitName("8.3")) || contains(run.calls, "systemctl reload "+UnitName("8.3")) {
+			t.Errorf("%s: calls = %v, want a restart and no reload", name, run.calls)
+		}
+		if got, _ := os.ReadFile(file); string(got) != UnitText(p, "8.3") {
+			t.Errorf("%s: the unit was not brought up to date", name)
+		}
+	}
+}
+
+func TestWritableInTakesTheDeepestMount(t *testing.T) {
+	table := []byte("1 0 8:1 / / rw - ext4 d rw\n2 1 8:1 /www /www ro,relatime - ext4 d rw\n3 2 8:1 /www/a /www/a rw - ext4 d rw\n")
+	for file, want := range map[string]bool{"/www/a": true, "/www/a/x.log": true, "/www/ab": false, "/www": false, "/tmp/x": true} {
+		if got := writableIn(table, file); got != want {
+			t.Errorf("writableIn(%s) = %v, want %v", file, got, want)
+		}
 	}
 }
 
