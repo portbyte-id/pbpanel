@@ -1,7 +1,6 @@
 # Automatic IP bans (fail2ban-style): plan
 
-Status: **plan, not started; decisions unratified.** Migration number reserved: `0025`. Depends on
-the `notify.Emitter` interface from `docs/design/notifications-plan.md` (step 6 only).
+Status: **built on branch `auto-ban`, 2026-12-22; host gate (§6) not run.** See §9 for what differs.
 
 Written after reading the firewall (`internal/firewall/model.go`, `render.go`, `apply.go`,
 `service.go`, `testdata/v4.golden`), the boot restore (`cmd/panel/firewall.go`,
@@ -384,3 +383,31 @@ The sandbox hosts are on a private LAN (`10.10.11.0/24`), which D5 exempts by de
 - Per-site (nginx-level) bans: bans are host-wide.
 - Reading `/var/log/auth.log` or any fail2ban config; importing fail2ban jails.
 - Mail, FTP or database jails (no such services are managed).
+
+## 9. As built (2026-12-22)
+
+D1 to D14 were built as recommended; none has been ratified.
+
+Differences from the plan:
+
+- The migration is `0033_autoban.sql`, not `0025`.
+- There is no `abuseipdb.check_threshold` setting: the `abuseipdb` jail's on/off and score do that.
+- An automatic event for an address that is already banned is ignored, not used to extend the ban.
+- The set-match line is rendered only when `autoban.enabled` is on and `ipset` is installed.
+- Manual bans made while auto-ban is off are stored but not enforced.
+- Recent SSH logins are read on demand with `journalctl --grep "Accepted "`, cached for 60 s.
+- ipset timeouts are clamped to 2,000,000 s and refreshed by the sweeper.
+- Extend, Make permanent and Report are in a ban's Details dialog, not a row menu.
+- `scripts/smoke/13-autoban.sh` is not written.
+
+Step 0, on Ubuntu 26.04 arm64 (kernel 7.0, iptables 1.8.11 nf_tables), in a private network
+namespace: `ipset` is not installed by default; re-adding an entry resets its timeout; a rule naming
+a missing set fails `iptables-restore --test`; a referenced set cannot be destroyed; 50,000 entries
+restore in 375 ms and use 2.8 MB; `journalctl` refuses `--after-cursor` together with `--since`.
+
+Checked against real tools there (`internal/firewall/banset_real_test.go`): apply and confirm with
+the set line, sync and list, drop of new and established TCP connections, unban, boot restore,
+disable.
+
+Not yet checked on a host: a real SSH attack banned end to end, boot restore after a reboot, the
+running daemon, a Docker published port, the real AbuseIPDB API, and the pages in a browser.

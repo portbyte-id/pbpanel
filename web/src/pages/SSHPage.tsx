@@ -1,6 +1,7 @@
 import { Icon, type IconName } from "@/components/ingot/icons"
 import { useId, useMemo, useState } from "react"
 
+import { BanAction } from "@/components/BanAction"
 import { ErrorState } from "@/components/ErrorState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -229,6 +230,7 @@ function SummaryStrip({ summary }: { summary: SSHSummary }) {
         <TopList
           title="Top IPs by failures"
           firstHeading="IP"
+          action={(ip) => <BanAction ip={ip} />}
           rows={summary.top_ips.map((r) => ({ key: r.ip, label: r.ip, failed: r.failed, total: r.total }))}
         />
         <TopList
@@ -245,10 +247,13 @@ function TopList({
   title,
   firstHeading,
   rows,
+  action,
 }: {
   title: string
   firstHeading: string
   rows: { key: string; label: string; failed: number; total: number }[]
+  /** A last column of per-row controls. */
+  action?: (label: string) => React.ReactNode
 }) {
   const [query, setQuery] = useState("")
   const filtered = rows.filter((r) => matchesQuery([r.label], query))
@@ -274,12 +279,13 @@ function TopList({
                   <th scope="col" className="px-3 py-1.5 font-medium">{firstHeading}</th>
                   <th scope="col" className="px-3 py-1.5 text-right font-medium">Failed</th>
                   <th scope="col" className="px-3 py-1.5 text-right font-medium">Total</th>
+                  {action && <th scope="col" className="px-3 py-1.5 text-right font-medium">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-border divide-y">
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="text-muted-foreground px-3 py-3 text-sm">
+                    <td colSpan={action ? 4 : 3} className="text-muted-foreground px-3 py-3 text-sm">
                       No rows match the filters.
                     </td>
                   </tr>
@@ -289,6 +295,7 @@ function TopList({
                     <td className="px-3 py-1.5 font-mono text-xs break-all">{r.label || "—"}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{r.failed.toLocaleString()}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{r.total.toLocaleString()}</td>
+                    {action && <td className="px-3 py-1 text-right">{action(r.label)}</td>}
                   </tr>
                 ))}
               </tbody>

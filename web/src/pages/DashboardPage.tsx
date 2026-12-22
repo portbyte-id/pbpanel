@@ -25,6 +25,7 @@ import {
   useAudit,
   useControlService,
   useCronJobs,
+  useBanSummary,
   useFirewall,
   useServices,
   useSiteDetails,
@@ -297,6 +298,8 @@ export function AlertsPanel({
 function useDashboardAlerts() {
   const certs = useTLSCerts()
   const firewall = useFirewall()
+  // A host without automatic bans answers 503; that is not an unchecked signal.
+  const bans = useBanSummary()
   const sites = useSiteDetails()
   const cron = useCronJobs()
   const audit = useAudit(100)
@@ -312,6 +315,7 @@ function useDashboardAlerts() {
   const alerts = deriveAlerts({
     certs: certs.data,
     firewall: firewall.data,
+    bans: bans.data,
     siteDetails: sites.details,
     cron: cron.data,
     audit: audit.data?.entries,

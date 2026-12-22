@@ -8,7 +8,7 @@
  * under their own names.
  */
 
-import type { AuditEntry, CertView, FirewallState, SiteDetail } from "@/lib/api"
+import type { AuditEntry, BanSummary, CertView, FirewallState, SiteDetail } from "@/lib/api"
 import { isBadStatus, STATUS_LABELS, type CronJob } from "@/lib/cron"
 import type { ServiceRow } from "@/lib/sysinfo"
 
@@ -34,6 +34,7 @@ export interface DashboardAlert {
 export interface AlertInputs {
   certs?: CertView[]
   firewall?: FirewallState
+  bans?: BanSummary
   siteDetails?: SiteDetail[]
   cron?: CronJob[]
   audit?: AuditEntry[]
@@ -161,6 +162,20 @@ export function featureAlerts(sites: SiteDetail[]): DashboardAlert[] {
   return out
 }
 
+/** Auto-ban is switched on but nothing drops the banned addresses. */
+export function banAlerts(bans: BanSummary): DashboardAlert[] {
+  if (!bans.enabled || bans.enforced) return []
+  return [
+    {
+      id: "autoban-not-enforced",
+      severity: "warning",
+      source: "Firewall",
+      title: "Automatic bans are on but not enforced",
+      link: { kind: "firewall" },
+    },
+  ]
+}
+
 export function firewallAlerts(fw: FirewallState): DashboardAlert[] {
   const link: AlertLink = { kind: "firewall" }
   if (fw.pending) {
@@ -253,6 +268,7 @@ export function deriveAlerts(inputs: AlertInputs): DashboardAlert[] {
     ...certAlerts(inputs.certs ?? []),
     ...featureAlerts(inputs.siteDetails ?? []),
     ...(inputs.firewall ? firewallAlerts(inputs.firewall) : []),
+    ...(inputs.bans ? banAlerts(inputs.bans) : []),
     ...auditAlerts(inputs.audit ?? [], now),
   ]
   const rank = (a: DashboardAlert) => (a.severity === "error" ? 0 : 1)

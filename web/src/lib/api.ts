@@ -793,6 +793,78 @@ export interface AllowlistEntry {
   comment?: string
 }
 
+/* Automatic bans */
+
+export type JailName = "sshd" | "panel_login" | "waf" | "http_4xx" | "scanner" | "abuseipdb"
+
+export interface Jail {
+  name: JailName
+  enabled: boolean
+  /** Events within the window that ban; for abuseipdb, the confidence score. */
+  threshold: number
+  windowSeconds: number
+  banSeconds: number
+  factor: number
+  maxBanSeconds: number
+  /** The ban after this many is permanent; 0 never is. */
+  permanentAfter: number
+  statuses?: number[]
+  paths?: string[]
+}
+
+export interface BanEvidence {
+  at: string
+  addr: string
+  detail: string
+}
+
+export interface Ban {
+  id: number
+  addr: string
+  family: number
+  jail: string
+  reason: string
+  evidence: BanEvidence[]
+  events: number
+  offense: number
+  createdAt: string
+  /** Null is permanent. */
+  expiresAt: string | null
+  liftedAt: string | null
+  liftedBy: string
+  reportedAt: string | null
+  abuseScore: number | null
+  /** Packets the kernel has dropped for this entry. */
+  hits: number
+  country?: string
+}
+
+export interface BanSummary {
+  enabled: boolean
+  enforced: boolean
+  reason: "" | "off" | "ipset_missing" | "firewall_off" | "apply_needed"
+  active: Record<string, number>
+  total: number
+  last24h: number
+  capHit: boolean
+  dropped: number
+}
+
+export interface BanQuery {
+  state?: "active" | "history"
+  jail?: string
+  q?: string
+  before?: number
+  limit?: number
+}
+
+export interface ManualBan {
+  addr: string
+  durationSeconds?: number
+  permanent?: boolean
+  reason?: string
+}
+
 /* SSH login attempts */
 
 export type SSHAttemptOutcome = "failed" | "success"
@@ -1982,6 +2054,52 @@ export class ApiClient {
   }
 
   /** First enable: the server stops and masks ufw, then applies with the confirm timer. */
+  async bans(query: BanQuery = {}): Promise<Ban[]> {
+    return (await this.request<{ bans: Ban[] }>(`/api/firewall/bans${queryString({ ...query })}`)).bans
+  }
+
+  async banSummary(): Promise<BanSummary> {
+    return this.request<BanSummary>("/api/firewall/bans/summary")
+  }
+
+  async addBan(input: ManualBan): Promise<Ban> {
+    return this.request<Ban>("/api/firewall/bans", { method: "POST", body: JSON.stringify(input) })
+  }
+
+  async unban(id: number): Promise<void> {
+    return this.request<void>(`/api/firewall/bans/${id}`, { method: "DELETE" })
+  }
+
+  async extendBan(id: number, durationSeconds: number): Promise<Ban> {
+    return this.request<Ban>(`/api/firewall/bans/${id}/extend`, {
+      method: "POST",
+      body: JSON.stringify({ durationSeconds }),
+    })
+  }
+
+  async makeBanPermanent(id: number): Promise<Ban> {
+    return this.request<Ban>(`/api/firewall/bans/${id}/permanent`, { method: "POST", body: "{}" })
+  }
+
+  async reportBan(id: number): Promise<void> {
+    return this.request<void>(`/api/firewall/bans/${id}/report`, { method: "POST", body: "{}" })
+  }
+
+  async jails(): Promise<Jail[]> {
+    return (await this.request<{ jails: Jail[] }>("/api/firewall/jails")).jails
+  }
+
+  async saveJail(jail: Jail): Promise<Jail> {
+    return this.request<Jail>(`/api/firewall/jails/${encodeURIComponent(jail.name)}`, {
+      method: "PUT",
+      body: JSON.stringify(jail),
+    })
+  }
+
+  async setAutoBan(enabled: boolean): Promise<{ enabled: boolean; job: { id: string } | null }> {
+    return this.request("/api/firewall/autoban", { method: "PUT", body: JSON.stringify({ enabled }) })
+  }
+
   async enableFirewall(): Promise<FirewallPending> {
     return this.request<FirewallPending>("/api/firewall/enable", { method: "POST", body: "{}" })
   }

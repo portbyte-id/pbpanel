@@ -17,6 +17,9 @@ import {
   type FirewallPending,
   type FirewallRuleInput,
   type FirewallState,
+  type BanQuery,
+  type Jail,
+  type ManualBan,
   type IssueCertInput,
   type IssueKeyType,
   type IssuePanelCertInput,
@@ -71,6 +74,9 @@ export const queryKeys = {
   firewallRules: ["firewall", "rules"] as const,
   firewallBlocklist: ["firewall", "blocklist"] as const,
   firewallAllowlist: ["firewall", "allowlist"] as const,
+  bans: (query: BanQuery) => ["firewall", "bans", query] as const,
+  banSummary: ["firewall", "ban-summary"] as const,
+  jails: ["firewall", "jails"] as const,
   sitePool: (domain: string) => ["sites", domain, "pool"] as const,
   siteTLS: (domain: string) => ["sites", domain, "tls"] as const,
   tlsCerts: ["tls", "certs"] as const,
@@ -1252,5 +1258,91 @@ export function useSSHAttempts(query: SSHAttemptsQuery, refetchInterval: number 
     queryFn: () => api.sshAttempts(query),
     refetchInterval,
     retry: false,
+  })
+}
+
+/** Bans change on their own, so the views that show them ask again. */
+const BAN_POLL_MS = 15_000
+
+export function useBans(query: BanQuery) {
+  return useQuery({
+    queryKey: queryKeys.bans(query),
+    queryFn: () => api.bans(query),
+    refetchInterval: BAN_POLL_MS,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useBanSummary() {
+  return useQuery({
+    queryKey: queryKeys.banSummary,
+    queryFn: () => api.banSummary(),
+    refetchInterval: BAN_POLL_MS,
+  })
+}
+
+export function useJails() {
+  return useQuery({ queryKey: queryKeys.jails, queryFn: () => api.jails() })
+}
+
+export function useAddBan() {
+  const invalidate = useFirewallInvalidate()
+  return useMutation({
+    meta: { success: "Address banned" },
+    mutationFn: (input: ManualBan) => api.addBan(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUnban() {
+  const invalidate = useFirewallInvalidate()
+  return useMutation({
+    meta: { success: "Ban lifted" },
+    mutationFn: (id: number) => api.unban(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useExtendBan() {
+  const invalidate = useFirewallInvalidate()
+  return useMutation({
+    meta: { success: "Ban extended" },
+    mutationFn: (input: { id: number; seconds: number }) => api.extendBan(input.id, input.seconds),
+    onSuccess: invalidate,
+  })
+}
+
+export function useMakeBanPermanent() {
+  const invalidate = useFirewallInvalidate()
+  return useMutation({
+    meta: { success: "Ban made permanent" },
+    mutationFn: (id: number) => api.makeBanPermanent(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useReportBan() {
+  const invalidate = useFirewallInvalidate()
+  return useMutation({
+    meta: { success: "Reported to AbuseIPDB" },
+    mutationFn: (id: number) => api.reportBan(id),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSaveJail() {
+  const invalidate = useFirewallInvalidate()
+  return useMutation({
+    meta: { success: "Jail saved" },
+    mutationFn: (jail: Jail) => api.saveJail(jail),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetAutoBan() {
+  const invalidate = useFirewallInvalidate()
+  return useMutation({
+    mutationFn: (enabled: boolean) => api.setAutoBan(enabled),
+    onSuccess: invalidate,
   })
 }

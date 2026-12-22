@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react"
 
+import { BanAction } from "@/components/BanAction"
 import { KpiCard } from "@/components/ingot/kpi-card"
 import { ErrorState } from "@/components/ErrorState"
 import { Sparkline } from "@/components/Sparkline"
@@ -505,6 +506,7 @@ function TopLists({
           title="Top client IPs"
           head={["IP", "Requests", "Errors", "Sent"]}
           rows={data.top_ips.map((r) => [r.ip, r.requests, r.errors, formatBytes(r.bytes)])}
+          action={(ip) => <BanAction ip={ip} />}
           mono
         />
         <TopTable
@@ -534,11 +536,14 @@ function TopTable({
   head,
   rows,
   mono,
+  action,
 }: {
   title: string
   head: string[]
   rows: (string | number)[][]
   mono?: boolean
+  /** A last column of controls, given the row's first cell. */
+  action?: (first: string) => React.ReactNode
 }) {
   const [search, setSearch] = useState("")
   const peak = Math.max(1, ...rows.map((r) => (typeof r[1] === "number" ? r[1] : 0)))
@@ -565,6 +570,7 @@ function TopTable({
                     {h}
                   </th>
                 ))}
+                {action && <th scope="col" className="px-3 py-1.5 text-right font-medium">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-border divide-y">
@@ -591,6 +597,7 @@ function TopTable({
                       )}
                     </td>
                   ))}
+                  {action && <td className="px-3 py-1 text-right">{action(String(r[0]))}</td>}
                 </tr>
               ))}
             </tbody>

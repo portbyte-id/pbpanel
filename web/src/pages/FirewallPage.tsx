@@ -3,6 +3,7 @@ import { Icon } from "@/components/ingot/icons"
 import { useEffect, useId, useState } from "react"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
+import { FirewallBans } from "@/components/FirewallBans"
 import { FirewallRuleDialog, portLabel } from "@/components/FirewallRuleDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -55,8 +56,14 @@ function portList(ports: number[]): string {
   return ports.length === 0 ? "none detected" : ports.join(", ")
 }
 
-/** The firewall: status, the apply bar, rules, built-ins and the blocklist. */
-export function FirewallPage() {
+export const FIREWALL_TABS = ["rules", "blocklist", "allowlist", "bans"] as const
+export type FirewallTab = (typeof FIREWALL_TABS)[number]
+
+/**
+ * The firewall: status, the apply bar, rules, built-ins, the lists and the
+ * automatic bans. `tab` and `jail` come from a link into the page.
+ */
+export function FirewallPage({ tab = "rules", jail }: { tab?: FirewallTab; jail?: string }) {
   const state = useFirewall()
 
   if (state.isPending) {
@@ -78,11 +85,12 @@ export function FirewallPage() {
       {fw.pending && <PendingBar pending={fw.pending} />}
       {!fw.pending && fw.enabled && fw.dirty && <ApplyBar />}
       {fw.dockerPorts.length > 0 && <DockerWarning ports={fw.dockerPorts} />}
-      <Tabs defaultValue="rules">
+      <Tabs key={tab} defaultValue={tab}>
         <TabsList>
           <TabsTrigger value="rules">Rules</TabsTrigger>
           <TabsTrigger value="blocklist">Blocklist</TabsTrigger>
           <TabsTrigger value="allowlist">Allow list</TabsTrigger>
+          <TabsTrigger value="bans">Bans</TabsTrigger>
         </TabsList>
         <TabsContent value="rules">
           <RulesSection fw={fw} />
@@ -92,6 +100,9 @@ export function FirewallPage() {
         </TabsContent>
         <TabsContent value="allowlist">
           <AllowlistSection />
+        </TabsContent>
+        <TabsContent value="bans">
+          <FirewallBans initialJail={jail} />
         </TabsContent>
       </Tabs>
     </div>
