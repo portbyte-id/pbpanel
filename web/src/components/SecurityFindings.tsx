@@ -76,6 +76,9 @@ const LINKS: Record<string, string> = {
   "/files": "Open files",
 }
 
+/** Host-wide checks use "-" where there is no particular file, port or site. */
+const targetOf = (f: Finding) => (f.target === "-" ? "" : f.target)
+
 export function FindingsPanel({
   findings,
   family,
@@ -186,7 +189,7 @@ export function FindingsPanel({
                   </td>
                   <td className="py-3 pr-3">
                     <p className="text-fu-ink font-medium">{f.title}</p>
-                    <p className="text-fu-muted font-mono text-xs break-all">{f.target}</p>
+                    <p className="text-fu-muted font-mono text-xs break-all">{targetOf(f)}</p>
                     {f.accepted && (
                       <p className="text-fu-muted mt-1 text-xs">
                         <Badge variant="secondary">accepted</Badge> {f.accepted.reason}
@@ -203,7 +206,7 @@ export function FindingsPanel({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Details of ${f.title} on ${f.target}`}
+                        aria-label={`Details of ${f.title} ${targetOf(f)}`.trim()}
                         onClick={() => setDetails(f)}
                       >
                         <Icon name="file" size={14} />
@@ -295,7 +298,7 @@ function FixDialog({
       }
     >
       <p>{explain}</p>
-      <p className="font-mono text-xs break-all">{finding.target}</p>
+      <p className="font-mono text-xs break-all">{targetOf(finding)}</p>
       {rootLogin && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={valueId}>Root login</Label>
@@ -316,7 +319,9 @@ function DetailsDialog({ finding, onClose }: { finding: Finding; onClose: () => 
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{finding.title}</DialogTitle>
-          <DialogDescription className="font-mono text-xs break-all">{finding.target}</DialogDescription>
+          <DialogDescription className="font-mono text-xs break-all">
+            {targetOf(finding) || "This server"}
+          </DialogDescription>
         </DialogHeader>
         <p className="text-fu-muted text-sm">
           First seen {formatTime(finding.first_seen)}, last seen {formatTime(finding.last_seen)}.
