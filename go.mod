@@ -3,7 +3,9 @@ module github.com/portbyte-id/server-panel
 go 1.27.3
 
 require (
+	filippo.io/age v1.3.1
 	github.com/go-acme/lego/v4 v4.35.2
+	github.com/klauspost/compress v1.21.0
 	golang.org/x/crypto v0.58.0
 	golang.org/x/net v0.61.0
 	golang.org/x/sys v0.49.0
@@ -11,6 +13,7 @@ require (
 )
 
 require (
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
