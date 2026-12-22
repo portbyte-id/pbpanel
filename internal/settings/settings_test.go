@@ -553,7 +553,7 @@ func TestGroupsAreOrderedAndComplete(t *testing.T) {
 	r, _ := newTestRegistry(t)
 
 	groups := r.Groups()
-	wantGroups := []string{"Panel", "Login", "Session", "PHP", "Sites", "Files", "TLS", "Firewall", "Cron", "Logs", "Notifications", "Metrics", "Analytics", "Backups"}
+	wantGroups := []string{"Panel", "Login", "Session", "PHP", "Sites", "Files", "TLS", "Firewall", "Cron", "Logs", "Notifications", "Metrics", "Analytics", "Backups", "Security"}
 	if len(groups) != len(wantGroups) {
 		t.Fatalf("got %d groups, want %d: %+v", len(groups), len(wantGroups), groups)
 	}
@@ -588,6 +588,8 @@ func TestGroupsAreOrderedAndComplete(t *testing.T) {
 			"metrics.routes_retention", "metrics.slow_retention", "metrics.slow_threshold_ms",
 			"metrics.routes_per_site", "metrics.slow_keep_query", "metrics.slow_full_ip"},
 		"Analytics": {"analytics.enabled", "analytics.retention", "analytics.top_values"},
+		"Security": {"security.integrity.exclude", "security.integrity.max_files", "security.integrity.max_hash_bytes",
+			"security.integrity.clamav", "security.ssh.confirm_window"},
 	}
 	seen := 0
 	for _, g := range groups {

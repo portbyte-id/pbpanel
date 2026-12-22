@@ -52,6 +52,8 @@ type Deps struct {
 	// Firewall is the iptables firewall. Nil leaves /api/firewall answering 503.
 	Firewall FirewallService
 
+	// Security is the security checks. Nil leaves /api/security answering 503.
+	Security SecurityService
 	// Bans is the automatic-ban engine. Nil leaves /api/firewall/bans answering 503.
 	Bans BanService
 

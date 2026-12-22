@@ -19,6 +19,7 @@ import (
 	"github.com/portbyte-id/server-panel/internal/httpapi"
 	"github.com/portbyte-id/server-panel/internal/jobs"
 	"github.com/portbyte-id/server-panel/internal/nginx"
+	"github.com/portbyte-id/server-panel/internal/security"
 	"github.com/portbyte-id/server-panel/internal/settings"
 	"github.com/portbyte-id/server-panel/internal/sites"
 	"github.com/portbyte-id/server-panel/internal/store"
@@ -198,6 +199,9 @@ func serve(ctx context.Context, _ []string) error {
 		backups = nil
 	}
 	addBackupBuiltins(builtins, backups, logger)
+	// Built after the services it reads; the built-ins ask for it when they run.
+	var sec *security.Service
+	addSecurityBuiltins(builtins, func() *security.Service { return sec })
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
 	// A deleted site's cron jobs and apps are detached, so none keeps its account.
 	if nginxStack != nil && nginxStack.Sites != nil {
@@ -258,6 +262,18 @@ func serve(ctx context.Context, _ []string) error {
 	fwSvc := newFirewall(ctx, st, reg, logger)
 	sweep.bind(notifySvc, sweepSource{firewall: firewallSource(fwSvc), sites: siteSource(siteList), certs: certSource(tlsSvc)})
 	bans := newAutoban(ctx, st, reg, wafCollector, auditW, notifySvc, fwSvc, logger)
+	clam := clamav.New(clamav.Options{})
+	updater := newUpdate(layout)
+	sec = newSecurity(ctx, securityDeps{
+		store: st, settings: reg, notify: notifySvc, logger: logger,
+		firewall: fwSvc, sites: siteList, clamav: clam, sshAuth: m7.SSHAuth, update: updater,
+		certs: func() *httpapi.CertReloader {
+			if listener == nil {
+				return nil
+			}
+			return listener.Certs()
+		},
+	})
 	handler, err := httpapi.New(httpapi.Deps{
 		Store:          st,
 		Settings:       reg,
@@ -268,7 +284,8 @@ func serve(ctx context.Context, _ []string) error {
 		UI:             ui,
 		Nginx:          nginxDeps,
 		Appsec:         appsecService(nginxStack),
-		Clamav:         clamav.New(clamav.Options{}),
+		Clamav:         clam,
+		Security:       securityService(sec),
 		OpenAppsec:     appsecAvailable,
 		WAFEngineInUse: openAppsecInUse,
 		Files:          files,
@@ -292,7 +309,7 @@ func serve(ctx context.Context, _ []string) error {
 		Docker:         newDockerMgmt(logger),
 		Disk:           diskSvc,
 		Backups:        backupService(backups),
-		Update:         newUpdate(layout),
+		Update:         updater,
 		Rebind: func(p int) error {
 			url, err := listener.ChangePort(p)
 			if err == nil {

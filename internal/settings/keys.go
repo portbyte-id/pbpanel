@@ -247,7 +247,7 @@ func validateWebRoots(value string) error {
 // defaultKeys is the panel's key table. Every key here is a setting the panel
 // actually reads; a key nobody reads is a dead setting on the Settings page.
 func defaultKeys() []key {
-	return slices.Concat(coreKeys(), analyticsKeys(), backupKeys(), autobanKeys())
+	return slices.Concat(coreKeys(), analyticsKeys(), backupKeys(), autobanKeys(), securityKeys())
 }
 
 func coreKeys() []key {

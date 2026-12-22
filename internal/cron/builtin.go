@@ -32,6 +32,13 @@ const BuiltinBackup = "backup.scheduler"
 // BuiltinBackupVerify checks that the newest backup can still be restored.
 const BuiltinBackupVerify = "backup.verify"
 
+// BuiltinSecurityScan and BuiltinSecurityIntegrity are the scheduled security
+// checks: everything but the files, and the files.
+const (
+	BuiltinSecurityScan      = "security.scan"
+	BuiltinSecurityIntegrity = "security.integrity"
+)
+
 // BuiltinFunc is what a built-in job runs. It writes its report to out, which
 // becomes the run's output; a non-nil error fails the run.
 type BuiltinFunc func(ctx context.Context, out io.Writer) error
@@ -55,6 +62,8 @@ var defaultJobs = []defaultJob{
 	{name: "site-maint", builtin: BuiltinSiteMaint, schedule: "* * * * *", user: "root", timeout: 2 * time.Minute},
 	{name: "backups", builtin: BuiltinBackup, schedule: "*/15 * * * *", user: "root", timeout: time.Hour},
 	{name: "backup-verify", builtin: BuiltinBackupVerify, schedule: "37 3 * * 0", user: "root", timeout: time.Hour},
+	{name: "security-scan", builtin: BuiltinSecurityScan, schedule: "23 4 * * *", user: "root", timeout: 2 * time.Hour},
+	{name: "security-integrity", builtin: BuiltinSecurityIntegrity, schedule: "41 4 * * *", user: "root", timeout: 2 * time.Hour},
 }
 
 // EnsureDefaults creates the default built-in jobs that do not exist yet. It is

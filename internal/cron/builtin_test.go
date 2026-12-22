@@ -41,7 +41,7 @@ func builtinRig(t *testing.T) (*rig, *stubBuiltin) {
 	stub := &stubBuiltin{}
 	r := newRig(t, func(o *Options) {
 		o.Builtins = map[string]BuiltinFunc{BuiltinSSLRenew: stub.run, BuiltinNotifySweep: stub.run, BuiltinDiskScan: stub.run, BuiltinSiteMaint: stub.run,
-			BuiltinBackup: stub.run, BuiltinBackupVerify: stub.run}
+			BuiltinBackup: stub.run, BuiltinBackupVerify: stub.run, BuiltinSecurityScan: stub.run, BuiltinSecurityIntegrity: stub.run}
 	})
 	if err := r.svc.EnsureDefaults(context.Background()); err != nil {
 		t.Fatalf("EnsureDefaults: %v", err)

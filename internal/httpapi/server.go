@@ -72,6 +72,7 @@ func (s *server) routes() http.Handler {
 	s.fmRoutes(mux)
 	s.firewallRoutes(mux)
 	s.banRoutes(mux)
+	s.securityRoutes(mux)
 	s.appsRoutes(mux)
 	s.tlsRoutes(mux)
 	s.sysinfoRoutes(mux)
