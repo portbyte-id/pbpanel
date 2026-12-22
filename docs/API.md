@@ -370,6 +370,24 @@ Nested payloads (request and response bodies) are documented per module:
 - Site, nginx, PHP and TLS routes: `internal/httpapi/handlers_*.go`, one file per module.
 <!-- END AUTO-GENERATED -->
 
+## Backups
+
+Panel configuration backups (`docs/design/backups-plan.md`). Every route needs a session; without a
+backup service (no `data/secret.key`, or a failed start) they answer 503. There is no restore route:
+a restore runs from the console (`docs/RUNBOOK.md`).
+
+| Route | Purpose |
+|---|---|
+| `GET /api/backups/key` | `{set, key:{id, recipient, created_at}}` |
+| `PUT /api/backups/key` | `{passphrase, confirm}`, at least 12 characters; makes a new current key |
+| `POST /api/backups/key/check` | `{passphrase}`; 422 when it does not open the current key |
+| `GET /api/backups/plan`, `PUT` | `{plan, directory}`; the write takes `schedule`, `keep_daily`, `keep_weekly`, `keep_monthly`, `enabled` |
+| `POST /api/backups/run` | job `backup.run`, answers 202 `{job}`; 409 until a passphrase is set |
+| `GET /api/backups/archives` | `{archives}`, newest first, matched to the directory on each call |
+| `POST /api/backups/archives/{id}/verify` | job `backup.verify`, answers 202 `{job}` |
+| `GET /api/backups/archives/{id}/download` | the encrypted `.pbk` |
+| `DELETE /api/backups/archives/{id}` | removes the file and its row |
+
 ## Notifications
 
 The bell, the channels and the delivery log (`docs/design/notifications-plan.md` §4.5). Every route

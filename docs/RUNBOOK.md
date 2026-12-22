@@ -91,10 +91,47 @@ ln -sfn versions/<older-id> /www/panel/php/8.3/current && systemctl restart pane
 Rolling back the whole panel binary (from a native-runtime upgrade): restore the previous binary and
 restart the daemon.
 
-### Restore panel state
+### Back up and restore panel state
 
-`panel.db` is SQLite. Back it up with the SQLite backup API (or stop the daemon and copy it, with
-`secret.key`) to `/www/panel/data/backups/`.
+A backup holds `panel.db`, `secret.key`, `nginx.conf` and `panel-*.conf`, `nginx/sites/`,
+`nginx/includes/` and `ssl/`. It does not hold site files or databases. Every archive is encrypted.
+
+**Set it up.** Open **Backups** in the panel and set a passphrase. It is not stored: without it a new
+server cannot open the archives. Archives go to `/www/panel/data/backups/` (setting `backup.local_dir`),
+with one keyring file per passphrase in `keyring/`. **Copy that whole directory off the server.** The
+panel does not do this and cannot tell whether it was done.
+
+A run can also be taken by hand, for example before an upgrade:
+
+```sh
+/www/panel/bin/pbp backup panel
+```
+
+**Restore on the same server.** The daemon must be stopped; the command refuses otherwise.
+
+```sh
+systemctl stop panel
+/www/panel/bin/pbp restore panel /www/panel/data/backups/panel-<time>-<key>-<id>.pbk
+```
+
+**Restore on a new server.** Run `install.sh`, copy the `.pbk` and `keyring/<key>.age` (same folder, or
+pass `--keyring <file>`) to the host, then stop the panel and restore as above. Afterwards sign in with
+the password the panel had when the backup was taken, install nginx and PHP from the Store, and restore
+site files and databases from their own backup.
+
+What a restore does:
+
+- Checks the whole archive first. A wrong passphrase, a damaged file or an archive from a newer panel
+  changes nothing.
+- Moves what it replaces to `/www/panel/data/pre-restore-<time>/`. Delete it once the restored panel
+  is confirmed good: it holds the old `secret.key` and private keys.
+- Signs everyone out.
+- Resets `panel.bind` and `panel.domain`, and turns the firewall off, because rules written for another
+  host's SSH port could lock you out. Apply the firewall again from its page. `--keep-network` keeps all
+  three.
+- Runs `nginx -t` when nginx is installed. If nginx refuses the restored files, the previous nginx files
+  go back and everything else stays restored.
+- Starts the panel.
 
 ### Per-site isolation
 

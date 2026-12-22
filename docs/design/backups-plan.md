@@ -1,6 +1,7 @@
 # Panel configuration backups: plan
 
-Status: **plan rewritten 2026-11-25 for panel scope only. Site data is backed up by zerobyte, a separate
+Status: **built 2026-12-22 (branch `panel-backups`); the host gate (§6) has not been run.** §10 lists
+where the code differs from this plan. **Plan rewritten 2026-11-25 for panel scope only. Site data is backed up by zerobyte, a separate
 service, and is out of scope here.** Ratified 2026-11-25: X1 (age), the `VACUUM INTO` copy and scrypt
 logN 17. Deferred 2026-11-25: S3 targets. Other decisions unratified. Migration number reserved:
 `0023`. Ubuntu first; EL (Rocky/RHEL) stays in **M9**.
@@ -390,3 +391,26 @@ Revision log:
 - 2026-11-25: closed the `(assumed)` claims: no sealing call in `internal/settings`; reconcile records a
   missing nginx build and keeps serving (`sites/reconcile.go:79-101`).
 - 2026-11-25: R8 corrected: the firewall boot replay has no confirm timer.
+
+## 10. As built (2026-12-22)
+
+The three open choices of §9 were taken as recommended, not ratified by the operator: the D14 scope,
+`/www/panel/data/backups` as the directory (D15), and the restore clearing the confirmed firewall
+ruleset unless `--keep-network` (R8).
+
+Differences from the plan above:
+
+- **Scope** also holds `nginx/nginx.conf`, `panel-main.conf` and `panel-http.conf`.
+- **Manifest last, not first**, so no plaintext copy of `secret.key` is staged to hash it beforehand.
+- **`backup_keys.keyring`** column added, so a lost keyring file is written again.
+- **Staging** is `data/.backup-staging`, not inside the backup directory, which leaves the host.
+- **`backup.verify_sample` dropped:** a verify always checks every entry.
+- **No `POST /api/backups/rescan`:** listing the archives rescans the directory.
+- **Restore** runs `nginx -t` itself and reverts the nginx files on failure, instead of relying on the
+  first start through confedit. It keeps what it replaced in `data/pre-restore-<time>/` and ends every
+  session.
+- **Code layout:** no `Part` interface and no `format/` package; `internal/backup` holds flat files.
+- **Smoke script** covers §6 items 1-4 and 6, using a marker file under `nginx/includes/` rather than a
+  real site change. Item 8 (retention) has Go tests. Item 7 (preflight refusal) has no test. Item 5: the
+  revert of the nginx files has a Go test, the `nginx -t` failure that triggers it in the CLI does not.
+  Items 9 and 10 are by hand.
