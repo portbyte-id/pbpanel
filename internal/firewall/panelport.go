@@ -48,6 +48,11 @@ func openPorts(ctx context.Context, cmd Cmd, comment string, specs []portSpec, i
 		}
 		for line := range strings.SplitSeq(string(rules), "\n") {
 			fields := strings.Fields(line)
+			// iptables prints "panel:web" in quotes; left on, the comment neither matches
+			// here nor names the rule in -D. The panel's comments hold no spaces.
+			for i := range fields {
+				fields[i] = strings.Trim(fields[i], `"`)
+			}
 			if len(fields) < 3 || fields[0] != "-A" || fields[1] != "INPUT" || !hasComment(fields, comment) {
 				continue
 			}

@@ -90,6 +90,23 @@ func TestOpenPanelPortReportsCommandFailure(t *testing.T) {
 	}
 }
 
+// iptables prints a comment holding a colon in quotes, and every earlier copy stacked
+// by a build that missed them has to go.
+func TestOpenWebPortsDeletesRulesWithQuotedComments(t *testing.T) {
+	rule := `-A INPUT -p tcp -m tcp --dport 80 -m comment --comment "panel:web" -j ACCEPT` + "\n"
+	c := &portCmd{listing: map[string]string{"iptables": rule + rule}}
+	if err := OpenWebPorts(context.Background(), c, false); err != nil {
+		t.Fatal(err)
+	}
+	del := "iptables -D INPUT -p tcp -m tcp --dport 80 -m comment --comment panel:web -j ACCEPT"
+	assertCalls(t, c.calls, []string{
+		"iptables -S INPUT", del, del,
+		"iptables -I INPUT 1 -p tcp -m tcp --dport 80 -m comment --comment panel:web -j ACCEPT",
+		"iptables -I INPUT 1 -p tcp -m tcp --dport 443 -m comment --comment panel:web -j ACCEPT",
+		"iptables -I INPUT 1 -p udp -m udp --dport 443 -m comment --comment panel:web -j ACCEPT",
+	})
+}
+
 func assertCalls(t *testing.T, got, want []string) {
 	t.Helper()
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
