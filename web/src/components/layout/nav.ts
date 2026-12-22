@@ -75,6 +75,7 @@ export const navGroups: NavGroup[] = [
   {
     label: "Server",
     items: [
+      { label: "Security", icon: "check", path: "/security", description: "What to fix first: updates, SSH, exposure, file changes and the panel itself", keywords: "hardening score audit scan malware integrity patches" },
       { label: "Firewall", icon: "shield", path: "/firewall", description: "Open ports and rules", keywords: "iptables ports" },
       { label: "SSH", icon: "key", path: "/ssh", description: "SSH login attempts, failed and succeeded", keywords: "sshd auth login security brute force attempts journal" },
       { label: "Cron", icon: "clock", path: "/cron", description: "Scheduled jobs and their run history", keywords: "schedule" },

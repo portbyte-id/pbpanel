@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import { appRoute } from "@/routes/_app"
 import { auditRoute } from "@/routes/_app/audit"
 import { backupsRoute } from "@/routes/_app/backups"
+import { securityRoute } from "@/routes/_app/security"
 import { appsRoute } from "@/routes/_app/apps"
 import { cronRoute } from "@/routes/_app/cron"
 import { notificationsRoute } from "@/routes/_app/notifications"
@@ -50,6 +51,7 @@ const routeTree = rootRoute.addChildren([
     filesRoute,
     firewallRoute,
     wafRoute,
+    securityRoute,
     trafficRoute,
     logsRoute,
     cronRoute,
