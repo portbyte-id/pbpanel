@@ -635,7 +635,7 @@ func coreKeys() []key {
 				Name:        KeyNotifyDedupeWindow,
 				Type:        TypeDuration,
 				Default:     "6h",
-				Description: "A condition that is already reported on a channel is not sent again within this window. A higher severity is sent at once.",
+				Description: "An open failure is reported once. If it clears and fails again within this window, it is not sent to a channel again. A higher severity is sent at once.",
 				Group:       groupNotify,
 			},
 			check: positiveDuration,

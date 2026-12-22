@@ -96,18 +96,71 @@ func warn(key string) Event {
 	return Event{Kind: KindCronFailed, Key: key, Subject: "job failed", Source: "cron"}
 }
 
-func TestDedupeWithinAndOutsideWindow(t *testing.T) {
+func eventCount(t *testing.T, r *Repo) int {
+	t.Helper()
+	events, err := r.ListEvents(context.Background(), EventFilter{Limit: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(events)
+}
+
+func TestOpenConditionAlertsOnce(t *testing.T) {
 	svc, r, clk := engine(t, nil)
 	ctx := context.Background()
-	c := channelFor(t, r, "dedupe", nil)
+	c := channelFor(t, r, "once", nil)
+
+	for range 10 {
+		svc.Emit(ctx, warn("cron.failed:a"))
+		clk.t = clk.t.Add(7 * time.Hour) // past the dedupe window every time
+	}
+
+	expectRows(t, rows(t, r, c.ID), "queued")
+	if n := eventCount(t, r); n != 1 {
+		t.Fatalf("bell has %d events, want 1", n)
+	}
+}
+
+func TestInfoNoticesAreNotCollapsed(t *testing.T) {
+	svc, r, _ := engine(t, nil)
+	e := Event{Kind: KindSiteMaintStarted, Key: "site.maint_started:a", Subject: "s", Source: "sites"}
+
+	svc.Emit(context.Background(), e)
+	svc.Emit(context.Background(), e)
+
+	if n := eventCount(t, r); n != 2 {
+		t.Fatalf("bell has %d events, want 2", n)
+	}
+}
+
+func TestDedupeAfterRecoveryWithinAndOutsideWindow(t *testing.T) {
+	svc, r, clk := engine(t, nil)
+	ctx := context.Background()
+	c := channelFor(t, r, "dedupe", func(w *ChannelWrite) { w.SendResolved = false })
+	cleared := Event{Kind: KindCronFailed, Key: "cron.failed:a", Subject: "ok", Source: "cron", Resolved: true}
 
 	svc.Emit(ctx, warn("cron.failed:a"))
 	clk.t = clk.t.Add(time.Hour)
-	svc.Emit(ctx, warn("cron.failed:a"))
-	clk.t = clk.t.Add(6 * time.Hour) // 7h after the first, outside the 6h window
+	svc.Emit(ctx, cleared)
+	svc.Emit(ctx, warn("cron.failed:a")) // failed again inside the 6h window
+	clk.t = clk.t.Add(6 * time.Hour)     // 7h after the first send
+	svc.Emit(ctx, warn("cron.failed:a")) // still failing: this episode was never sent
 	svc.Emit(ctx, warn("cron.failed:a"))
 
 	expectRows(t, rows(t, r, c.ID), "queued", "suppressed:dedupe", "queued")
+}
+
+func TestQuietHoursDelayAnOpenConditionUntilTheyEnd(t *testing.T) {
+	svc, r, clk := engine(t, nil)
+	ctx := context.Background()
+	c := channelFor(t, r, "later", func(w *ChannelWrite) { w.QuietStart, w.QuietEnd = "22:00", "07:00" })
+
+	for _, h := range []int{23, 24 + 6, 24 + 8, 24 + 20} {
+		clk.t = time.Date(2026, 11, 25, h, 0, 0, 0, time.Local)
+		svc.Emit(ctx, warn("cron.failed:q"))
+	}
+
+	expectRows(t, rows(t, r, c.ID), "suppressed:quiet", "queued")
 }
 
 func TestEscalationResendsAtOnce(t *testing.T) {
@@ -121,7 +174,7 @@ func TestEscalationResendsAtOnce(t *testing.T) {
 	clk.t = clk.t.Add(time.Minute)
 	svc.Emit(ctx, Event{Kind: KindTLSExpiring, Severity: Critical, Key: "tls.expiring:x", Subject: "s", Source: "tls"})
 
-	expectRows(t, rows(t, r, c.ID), "queued", "queued", "suppressed:dedupe")
+	expectRows(t, rows(t, r, c.ID), "queued", "queued")
 }
 
 func TestResolvedSentOnceAndOnlyAfterAProblem(t *testing.T) {
@@ -247,7 +300,7 @@ func TestSyncResolvesOnlyMissingOpenKeysOfItsSourceAndKinds(t *testing.T) {
 	}
 
 	// Two problems for a and b, then b's resolved: the channel sees
-	// queued (a), queued (b), queued (a is not resent; dedupe), resolved (b).
+	// queued (a), queued (b), nothing for the second a, resolved (b).
 	got := rows(t, r, c.ID)
 	last := got[len(got)-1]
 	if last.State != stateQueued || last.Kind != KindTLSExpiring {

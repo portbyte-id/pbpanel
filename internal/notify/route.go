@@ -211,3 +211,38 @@ func (s *Service) route(ctx context.Context, q querier, eventID int64, e Event, 
 	}
 	return nil
 }
+
+// routeRepeat handles an open condition that was raised again. Only a channel
+// that has not been told since the condition opened gets a delivery, and only
+// once it can be queued: a warning held back by quiet hours or the rate limit
+// still arrives later, and repeats leave no suppressed rows behind.
+func (s *Service) routeRepeat(ctx context.Context, q querier, st stateRow, e Event, pol policy, now time.Time) error {
+	channels, err := s.repo.enabledChannels(ctx, q)
+	if err != nil {
+		return fmt.Errorf("notify: list channels: %w", err)
+	}
+	for _, ch := range channels {
+		if !matches(ch, e.Kind, st.Severity) {
+			continue
+		}
+		prev, _, found, err := s.repo.lastProblem(ctx, q, ch.ID, e.Key)
+		if err != nil {
+			return err
+		}
+		if found && !prev.CreatedAt.Before(st.OpenedAt) {
+			continue
+		}
+		state, _, err := s.verdict(ctx, q, ch, e, st.Severity, pol, now)
+		if err != nil {
+			return err
+		}
+		if state != stateQueued {
+			continue
+		}
+		d := delivery{EventID: st.LastEventID, ChannelID: ch.ID, State: state, CreatedAt: now, NextAt: &now}
+		if _, err := s.repo.insertDelivery(ctx, q, d); err != nil {
+			return err
+		}
+	}
+	return nil
+}

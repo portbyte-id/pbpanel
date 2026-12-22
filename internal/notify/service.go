@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -129,52 +130,76 @@ func (s *Service) emit(ctx context.Context, e Event, routing bool) {
 	defer cancel()
 
 	pol := s.readPolicy(dctx)
-	var stored StoredEvent
+	var (
+		stored StoredEvent
+		fresh  bool
+	)
 	err = s.repo.st.WithTx(dctx, func(tx *sql.Tx) error {
 		var err error
-		stored, err = s.record(dctx, tx, n, pol, now, routing)
+		stored, fresh, err = s.record(dctx, tx, n, pol, now, routing)
 		return err
 	})
 	if err != nil {
 		s.logger.Error("notify: event not recorded", "kind", n.Kind, "key", n.Key, "err", err)
 		return
 	}
-	s.publish(stored)
+	if fresh {
+		s.publish(stored)
+	}
 	s.wake()
 }
 
 // record stores the event, updates its condition state and routes it. It runs
-// inside the caller's transaction.
-func (s *Service) record(ctx context.Context, q querier, e Event, pol policy, now time.Time, routing bool) (StoredEvent, error) {
-	id, err := s.repo.insertEvent(ctx, q, e)
-	if err != nil {
-		return StoredEvent{}, fmt.Errorf("notify: insert event: %w", err)
-	}
-	stored, err := s.repo.getEvent(ctx, q, id)
-	if err != nil {
-		return StoredEvent{}, err
-	}
-
+// inside the caller's transaction. fresh is false when the event repeats a
+// condition that is already open, so nothing was added to the list.
+func (s *Service) record(ctx context.Context, q querier, e Event, pol policy, now time.Time, routing bool) (stored StoredEvent, fresh bool, err error) {
 	st, found, err := s.repo.getState(ctx, q, e.Key)
 	if err != nil {
-		return StoredEvent{}, err
+		return StoredEvent{}, false, err
 	}
+
+	// A failure is reported once: while its condition stays open, only a higher
+	// severity adds another event. Info events are notices, not conditions, and
+	// each one is kept.
+	escalated := e.Severity.AtLeast(st.Severity) && e.Severity != st.Severity
+	if !e.Resolved && found && st.Open && e.Severity != Info && !escalated {
+		prev, err := s.repo.getEvent(ctx, q, st.LastEventID)
+		switch {
+		case err == nil:
+			if routing {
+				err = s.routeRepeat(ctx, q, st, e, pol, now)
+			}
+			return prev, false, err
+		case !errors.Is(err, ErrNotFound): // pruned: report it again
+			return StoredEvent{}, false, err
+		}
+	}
+
+	id, err := s.repo.insertEvent(ctx, q, e)
+	if err != nil {
+		return StoredEvent{}, false, fmt.Errorf("notify: insert event: %w", err)
+	}
+	stored, err = s.repo.getEvent(ctx, q, id)
+	if err != nil {
+		return StoredEvent{}, false, err
+	}
+
 	if e.Resolved {
 		// A resolved event for a key that is not open is stored in the list
 		// only (§4.3). Otherwise the key closes and is routed once.
 		if !found || !st.Open {
-			return stored, nil
+			return stored, true, nil
 		}
 		sev := st.Severity
 		st.Open = false
 		st.LastEventID = id
 		if err := s.repo.putState(ctx, q, st); err != nil {
-			return StoredEvent{}, err
+			return StoredEvent{}, false, err
 		}
 		if !routing {
-			return stored, nil
+			return stored, true, nil
 		}
-		return stored, s.route(ctx, q, id, e, sev, pol, now)
+		return stored, true, s.route(ctx, q, id, e, sev, pol, now)
 	}
 
 	if !found || !st.Open {
@@ -183,12 +208,12 @@ func (s *Service) record(ctx context.Context, q querier, e Event, pol policy, no
 	st.Severity = e.Severity
 	st.LastEventID = id
 	if err := s.repo.putState(ctx, q, st); err != nil {
-		return StoredEvent{}, err
+		return StoredEvent{}, false, err
 	}
 	if !routing {
-		return stored, nil
+		return stored, true, nil
 	}
-	return stored, s.route(ctx, q, id, e, e.Severity, pol, now)
+	return stored, true, s.route(ctx, q, id, e, e.Severity, pol, now)
 }
 
 // Sync implements Syncer. Every event in current is emitted. For each open

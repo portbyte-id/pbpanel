@@ -63,7 +63,7 @@ func deliveryStates(t *testing.T, repo *notify.Repo, channelID int64) []string {
 }
 
 // A failing cron run produces one event and one queued delivery; a repeat
-// failure inside the dedupe window is suppressed, not queued again.
+// failure while the first is still open adds neither.
 func TestCronHookFailureQueuesOneDelivery(t *testing.T) {
 	svc, repo, ch := notifyFixture(t)
 	hook := cronNotifyHook(svc)
@@ -79,8 +79,11 @@ func TestCronHookFailureQueuesOneDelivery(t *testing.T) {
 	}
 
 	hook(job, cron.StatusFailed, "exit status 1")
-	if got := deliveryStates(t, repo, ch.ID); len(got) != 2 || got[1] != "suppressed" {
-		t.Fatalf("second failure deliveries = %v, want queued then suppressed", got)
+	if got := deliveryStates(t, repo, ch.ID); len(got) != 1 {
+		t.Fatalf("second failure deliveries = %v, want only the first", got)
+	}
+	if events, _ := repo.ListEvents(context.Background(), notify.EventFilter{}); len(events) != 1 {
+		t.Fatalf("second failure added a bell row: %+v", events)
 	}
 }
 
