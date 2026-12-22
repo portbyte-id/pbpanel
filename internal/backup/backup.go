@@ -183,7 +183,9 @@ func within(root, p string) bool {
 
 // stagingDir holds the plaintext database copy. It is beside the database, not
 // in the backup directory, because that directory is copied off the host.
-func (s *Service) stagingDir() string { return filepath.Join(filepath.Dir(s.paths.DB), ".backup-staging") }
+func (s *Service) stagingDir() string {
+	return filepath.Join(filepath.Dir(s.paths.DB), ".backup-staging")
+}
 
 // lock takes the run lock of this process and of the host.
 func (s *Service) lock() (func(), error) {

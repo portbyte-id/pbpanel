@@ -136,6 +136,10 @@ type Deps struct {
 	// cleanups. Nil leaves /api/disk answering 503.
 	Disk DiskService
 
+	// Backups is the panel configuration backups. Nil leaves /api/backups
+	// answering 503.
+	Backups BackupService
+
 	// Update is the version check and the detached upgrade. Nil leaves
 	// /api/update answering 503.
 	Update UpdateService

@@ -110,7 +110,7 @@ func TestCommandSetIsWellFormed(t *testing.T) {
 	}
 	for _, want := range []string{
 		"serve", "install", "upgrade", "info", "reset-password", "unlock-login", "set",
-		"firewall restore", "firewall disable", "version",
+		"firewall restore", "firewall disable", "version", "backup panel", "restore panel",
 	} {
 		if !seen[want] {
 			t.Errorf("command %q is missing from the set", want)

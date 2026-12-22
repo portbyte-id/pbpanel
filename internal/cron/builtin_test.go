@@ -40,7 +40,8 @@ func builtinRig(t *testing.T) (*rig, *stubBuiltin) {
 	t.Helper()
 	stub := &stubBuiltin{}
 	r := newRig(t, func(o *Options) {
-		o.Builtins = map[string]BuiltinFunc{BuiltinSSLRenew: stub.run, BuiltinNotifySweep: stub.run, BuiltinDiskScan: stub.run, BuiltinSiteMaint: stub.run}
+		o.Builtins = map[string]BuiltinFunc{BuiltinSSLRenew: stub.run, BuiltinNotifySweep: stub.run, BuiltinDiskScan: stub.run, BuiltinSiteMaint: stub.run,
+			BuiltinBackup: stub.run, BuiltinBackupVerify: stub.run}
 	})
 	if err := r.svc.EnsureDefaults(context.Background()); err != nil {
 		t.Fatalf("EnsureDefaults: %v", err)
@@ -116,8 +117,8 @@ func TestEnsureDefaultsKeepsOperatorEdits(t *testing.T) {
 		again.TimeoutSeconds != 600 || again.Overlap != OverlapQueue {
 		t.Fatalf("second start changed the job: %+v", again)
 	}
-	if jobs, _ := r.svc.List(context.Background()); len(jobs) != 4 {
-		t.Fatalf("%d jobs after two seeds, want 4 (ssl-renew, notify-sweep, disk-scan and site-maint)", len(jobs))
+	if jobs, _ := r.svc.List(context.Background()); len(jobs) != len(defaultJobs) {
+		t.Fatalf("%d jobs after two seeds, want %d", len(jobs), len(defaultJobs))
 	}
 }
 

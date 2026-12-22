@@ -25,6 +25,13 @@ const BuiltinDiskScan = "du.scan"
 // and off when their start or end time has come.
 const BuiltinSiteMaint = "site.maint"
 
+// BuiltinBackup takes a panel configuration backup when the backup plan says one
+// is due.
+const BuiltinBackup = "backup.scheduler"
+
+// BuiltinBackupVerify checks that the newest backup can still be restored.
+const BuiltinBackupVerify = "backup.verify"
+
 // BuiltinFunc is what a built-in job runs. It writes its report to out, which
 // becomes the run's output; a non-nil error fails the run.
 type BuiltinFunc func(ctx context.Context, out io.Writer) error
@@ -46,6 +53,8 @@ var defaultJobs = []defaultJob{
 	{name: "notify-sweep", builtin: BuiltinNotifySweep, schedule: "*/5 * * * *", user: "root", timeout: 2 * time.Minute},
 	{name: "disk-scan", builtin: BuiltinDiskScan, schedule: "23 4 * * *", user: "root", timeout: 6 * time.Hour},
 	{name: "site-maint", builtin: BuiltinSiteMaint, schedule: "* * * * *", user: "root", timeout: 2 * time.Minute},
+	{name: "backups", builtin: BuiltinBackup, schedule: "*/15 * * * *", user: "root", timeout: time.Hour},
+	{name: "backup-verify", builtin: BuiltinBackupVerify, schedule: "37 3 * * 0", user: "root", timeout: time.Hour},
 }
 
 // EnsureDefaults creates the default built-in jobs that do not exist yet. It is

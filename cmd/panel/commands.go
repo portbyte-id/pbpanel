@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/portbyte-id/server-panel/internal/osdep"
 	"github.com/portbyte-id/server-panel/internal/store"
 	"github.com/portbyte-id/server-panel/internal/version"
 )
@@ -86,6 +87,25 @@ func commandSet(stdout io.Writer) []*command {
 			maxArgs: 2,
 			run: func(ctx context.Context, args []string) error {
 				return setSetting(ctx, stdout, databasePath(), args[0], args[1])
+			},
+		},
+		{
+			name:    "backup panel",
+			summary: "back up the panel's configuration now",
+			usage:   "pbp backup panel",
+			run: func(ctx context.Context, _ []string) error {
+				return backupPanel(ctx, stdout, defaultLayout())
+			},
+		},
+		{
+			name:    "restore panel",
+			summary: "restore the panel's configuration from a backup",
+			usage:   "pbp restore panel <file> [--keyring <file>] [--keep-network]",
+			minArgs: 1,
+			maxArgs: 4,
+			run: func(ctx context.Context, args []string) error {
+				return restorePanel(ctx, stdout, defaultLayout(), args,
+					restoreHost{run: &osdep.ExecRunner{}, passphrase: hostPassphrase})
 			},
 		},
 		{

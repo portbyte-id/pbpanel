@@ -192,6 +192,12 @@ func serve(ctx context.Context, _ []string) error {
 		maint = nginxStack.Sites
 	}
 	builtins[cron.BuiltinSiteMaint] = siteMaintBuiltin(maint, notifySvc)
+	backups, err := newBackup(st, reg, layout, backupNotifier(notifySvc))
+	if err != nil {
+		logger.Error("backups are not available", "error", err)
+		backups = nil
+	}
+	addBackupBuiltins(builtins, backups, logger)
 	m7 := newM7(st, reg, layout, appsSvc, siteList, builtins, logger, notifySvc)
 	// A deleted site's cron jobs and apps are detached, so none keeps its account.
 	if nginxStack != nil && nginxStack.Sites != nil {
@@ -282,6 +288,7 @@ func serve(ctx context.Context, _ []string) error {
 		SSHAuth:        m7.SSHAuth,
 		Docker:         newDockerMgmt(logger),
 		Disk:           diskSvc,
+		Backups:        backupService(backups),
 		Update:         newUpdate(layout),
 		Rebind: func(p int) error {
 			url, err := listener.ChangePort(p)
