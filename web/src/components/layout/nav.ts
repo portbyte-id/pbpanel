@@ -96,6 +96,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "Settings", icon: "sliders", path: "/settings", description: "Panel configuration", keywords: "config env" },
       { label: "Audit", icon: "file", path: "/audit", description: "Who changed what, and when", keywords: "log history" },
+      { label: "Backups", icon: "copy", path: "/backups", description: "Encrypted copies of the panel's configuration, and their schedule", keywords: "backup restore archive passphrase recovery" },
     ],
   },
 ]
