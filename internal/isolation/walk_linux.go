@@ -13,16 +13,31 @@ import (
 
 // ChownTree gives a site's tree to the site's user, uid. See walk for the rules.
 func ChownTree(ctx context.Context, root string, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
-	return walk(ctx, root, uid, uid, gid, dirMode, fileMode, j, progress)
+	if !filepath.IsAbs(root) {
+		return 0, fmt.Errorf("isolation: tree root %q is not absolute", root)
+	}
+	return walk(ctx, unix.AT_FDCWD, root, root, uid, uid, gid, dirMode, fileMode, j, progress)
+}
+
+// ChownTreeAt is ChownTree for the tree called name in the open directory dirfd,
+// for a caller that has decided on that directory and must not look its path up
+// again: a folder on the way may have been swapped for a symlink since. root is
+// the tree's path, for the journal and errors only.
+func ChownTreeAt(ctx context.Context, dirfd int, name, root string, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
+	return walk(ctx, dirfd, name, root, uid, uid, gid, dirMode, fileMode, j, progress)
 }
 
 // ReturnTree takes a tree back from the site's user, siteUID, and gives it to
 // uid. See walk for the rules.
 func ReturnTree(ctx context.Context, root string, siteUID, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
-	return walk(ctx, root, siteUID, uid, gid, dirMode, fileMode, j, progress)
+	if !filepath.IsAbs(root) {
+		return 0, fmt.Errorf("isolation: tree root %q is not absolute", root)
+	}
+	return walk(ctx, unix.AT_FDCWD, root, root, siteUID, uid, gid, dirMode, fileMode, j, progress)
 }
 
-// walk changes the owner of root and everything under it to uid and gid:
+// walk changes the owner of root, which is name in dirfd, and everything under it
+// to uid and gid:
 // directories get dirMode, regular files get fileMode, symlinks keep their mode.
 //
 // The walk is descriptor-based. Every name is opened relative to its parent
@@ -36,14 +51,11 @@ func ReturnTree(ctx context.Context, root string, siteUID, uid, gid int, dirMode
 // several names may be named from outside the tree too, by another site sharing
 // the same user, so it is changed only when siteUID already owns it. One that
 // already has the target owner is left as it is, and any other is ErrHardLink.
-func walk(ctx context.Context, root string, siteUID, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
-	if !filepath.IsAbs(root) {
-		return 0, fmt.Errorf("isolation: tree root %q is not absolute", root)
-	}
+func walk(ctx context.Context, dirfd int, name, root string, siteUID, uid, gid int, dirMode, fileMode uint32, j *Journal, progress func(int)) (int, error) {
 	// The root may be a folder, a regular file or a symlink; a symlink is
 	// changed itself, never followed.
 	var lst unix.Stat_t
-	if err := unix.Lstat(root, &lst); err != nil {
+	if err := unix.Fstatat(dirfd, name, &lst, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		return 0, fmt.Errorf("isolation: stat %s: %w", root, err)
 	}
 	w := &walker{ctx: ctx, siteUID: siteUID, uid: uid, gid: gid, dirMode: dirMode, fileMode: fileMode, j: j, progress: progress, dev: lst.Dev}
@@ -51,7 +63,7 @@ func walk(ctx context.Context, root string, siteUID, uid, gid int, dirMode, file
 		if err := w.j.Record(Entry{Path: root, UID: int(lst.Uid), GID: int(lst.Gid), Mode: uint32(lst.Mode)}); err != nil {
 			return 0, err
 		}
-		if err := unix.Fchownat(unix.AT_FDCWD, root, uid, gid, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if err := unix.Fchownat(dirfd, name, uid, gid, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 			return 0, fmt.Errorf("isolation: chown link %s: %w", root, err)
 		}
 		return 1, nil
@@ -62,7 +74,7 @@ func walk(ctx context.Context, root string, siteUID, uid, gid int, dirMode, file
 	} else {
 		flags |= unix.O_NONBLOCK
 	}
-	fd, err := unix.Open(root, flags, 0)
+	fd, err := unix.Openat(dirfd, name, flags, 0)
 	if err != nil {
 		return 0, fmt.Errorf("isolation: open %s: %w", root, err)
 	}

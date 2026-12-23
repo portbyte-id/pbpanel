@@ -50,7 +50,7 @@ Pushing a `v*` tag runs the release workflow, which builds the binaries and the 
 
 | Check | How |
 |-------|-----|
-| Panel serving | `GET /api/health` → `{"status":"ok","version":"<build>"}`. No session needed; this is what `pbp upgrade` polls. |
+| Panel serving | `GET /api/health` → `{"status":"ok"}`, plus `version` when asked from the server itself. No session needed; this is what `pbp upgrade` polls. |
 | Daemon state | `systemctl status panel` |
 | Unit names | `panel.service`, `panel-supervisord.service` (apps), `panel-firewall.service` (ruleset at boot), and `panel-nginx.service` / `panel-php-<ver>.service` for the native runtimes. |
 | nginx | `/www/panel/nginx/current/sbin/nginx -t -c /www/panel/nginx/nginx.conf`; log `/www/panel/logs/nginx-error.log`; `readlink /www/panel/nginx/current`. |
@@ -203,7 +203,7 @@ re-rendered, so hand edits stay.
 |---------|----------------------|
 | Locked out of the panel port | You changed `panel.port`. The listener binds the new port before closing the old after a grace period; a bind that fails is refused and the old port keeps serving. Use `pbp info` to see the live port. |
 | Firewall locked you out | SSH/panel port rules are built in and undeletable. From a console, `pbp firewall disable`. A daemon restart before a pending apply is confirmed reverts the ruleset. |
-| Panel answers "This panel answers only at ..." (HTTP 421) | The domain binding (Settings → Panel → Panel domain) is set and the request came in on another name or an IP address. Open the panel at the bound name, or clear the binding from a console with `pbp domain-binding remove`. The change applies at once, no restart. |
+| Panel answers "This panel does not answer on this name." (HTTP 421) | The domain binding (Settings → Panel → Panel domain) is set and the request came in on another name or an IP address. Open the panel at the bound name (`pbp info` shows it), or clear the binding from a console with `pbp domain-binding remove`. The change applies at once, no restart. |
 | Sign-in says the name "is also a PHP or proxy site on this server" (HTTP 409) | The panel and a hosted site share a host name, so the site would receive your session cookie. Open the panel at the server's IP address or another name. If the panel is bound to that name, run `pbp domain-binding remove` first. |
 | Panel up but sites do not serve | Check `systemctl status panel-nginx` and `nginx -t`. The boot reconcile re-renders panel-owned files, ensures the container/service, and reloads once. |
 | A site feature is greyed out | The include line it owns was removed from the raw site file; the feature is "detached". Confirm "Regenerate site file" to reattach. |

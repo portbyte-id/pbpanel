@@ -62,8 +62,10 @@ type infoReport struct {
 	Version  string
 	Database string
 	Bind     string
-	Port     int
-	URL      string
+	// Domain is the host name the panel is bound to, "" when it is not.
+	Domain string
+	Port   int
+	URL    string
 }
 
 // readInfo reads the report from the database. It never talks to the daemon, so
@@ -88,11 +90,16 @@ func readInfo(ctx context.Context, path string) (infoReport, error) {
 	if err != nil {
 		return infoReport{}, err
 	}
+	domain, err := reg.Str(ctx, settings.KeyPanelDomain)
+	if err != nil {
+		return infoReport{}, err
+	}
 
 	return infoReport{
 		Version:  version.Version,
 		Database: path,
 		Bind:     bind,
+		Domain:   domain,
 		Port:     port,
 		URL:      panelURL(bind, port),
 	}, nil
@@ -103,6 +110,9 @@ func printInfo(w io.Writer, r infoReport) {
 	printf(w, "database  %s\n", r.Database)
 	printf(w, "bind      %s\n", r.Bind)
 	printf(w, "port      %d\n", r.Port)
+	if r.Domain != "" {
+		printf(w, "domain    %s (the panel answers on this name only)\n", r.Domain)
+	}
 	printf(w, "url       %s\n", r.URL)
 }
 

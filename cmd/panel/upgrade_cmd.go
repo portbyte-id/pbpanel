@@ -30,12 +30,14 @@ var sha256Pattern = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 // --version <tag> picks a release other than the latest. --status-file is set by
 // the panel, which starts the upgrade as its own unit: the file is where the
 // panel reads progress from, because the restart this upgrade performs ends any
-// request waiting on it.
+// request waiting on it. --token-file is set by the panel too: it holds the GitHub
+// token, and is deleted once read.
 func upgradePanel(ctx context.Context, stdout io.Writer, args []string) (retErr error) {
 	local := false
 	tag := "latest"
 	statusPath := ""
 	sum := ""
+	tokenPath := ""
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--local":
@@ -52,6 +54,12 @@ func upgradePanel(ctx context.Context, stdout io.Writer, args []string) (retErr 
 			}
 			i++
 			statusPath = args[i]
+		case "--token-file":
+			if i+1 >= len(args) {
+				return errors.New("upgrade: --token-file needs a path")
+			}
+			i++
+			tokenPath = args[i]
 		case "--sha256":
 			if i+1 >= len(args) {
 				return errors.New("upgrade: --sha256 needs a digest")
@@ -108,6 +116,13 @@ func upgradePanel(ctx context.Context, stdout io.Writer, args []string) (retErr 
 		token := os.Getenv("PB_GITHUB_TOKEN")
 		if token == "" {
 			token = os.Getenv("GITHUB_TOKEN")
+		}
+		if tokenPath != "" {
+			t, err := update.TakeToken(tokenPath)
+			if err != nil {
+				return fmt.Errorf("upgrade: %w", err)
+			}
+			token = t
 		}
 		rc := &release.ReleaseClient{Repo: os.Getenv("PB_REPO"), Token: token, Version: tag, Out: out}
 

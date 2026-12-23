@@ -10,7 +10,7 @@ import { SettingField } from "@/components/SettingsField"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ApiError, type SettingKey, type SettingWrite } from "@/lib/api"
+import { ApiError, type SettingKey, type SettingsResponse, type SettingWrite } from "@/lib/api"
 import { useSaveSettings, useSettings } from "@/lib/queries"
 
 /** The one tab that is not a registry group: the panel's own certificate. */
@@ -36,13 +36,7 @@ export function SettingsPage() {
   const [tab, setTab] = useState<string | null>(null)
   const { tab: tabParam } = useSearch({ strict: false }) as { tab?: string }
 
-  const effective = useMemo(() => {
-    const out: Record<string, string> = {}
-    for (const group of data?.groups ?? []) {
-      for (const key of group.keys) out[key.name] = key.value
-    }
-    return out
-  }, [data])
+  const effective = useMemo(() => valuesOf(data), [data])
 
   // A save replaces the server state, so the draft follows it. This also runs
   // on first load, which is what fills the form.
@@ -62,7 +56,12 @@ export function SettingsPage() {
     if (dirty.length === 0) return
     setFieldErrors({})
     save.mutate(dirty as SettingWrite[], {
-      onSuccess: () => setSavedAt(Date.now()),
+      onSuccess: (saved) => {
+        // A replaced secret comes back as the same mask, so `effective` may not
+        // change; reset the draft here or the typed secret stays in the form.
+        setDraft(valuesOf(saved))
+        setSavedAt(Date.now())
+      },
       onError: (err) => {
         const mapped = mapSettingError(err, dirty)
         setFieldErrors(mapped.fieldErrors)
@@ -189,6 +188,15 @@ export function SettingsPage() {
       </div>
     </div>
   )
+}
+
+/** The values in effect by setting name. */
+function valuesOf(settings: SettingsResponse | undefined): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const group of settings?.groups ?? []) {
+    for (const key of group.keys) out[key.name] = key.value
+  }
+  return out
 }
 
 /**

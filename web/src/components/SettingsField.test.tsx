@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { SettingField } from "@/components/SettingsField"
 import { mapSettingError } from "@/pages/SettingsPage"
-import { ApiError, type SettingKey } from "@/lib/api"
+import { ApiError, SECRET_MASK, type SettingKey } from "@/lib/api"
 
 /** One registry key of each type the Go registry can produce. */
 const keys: Record<string, SettingKey> = {
@@ -153,6 +153,28 @@ describe("settings form rendering by key type", () => {
     expect(select.value).toBe("info")
     const options = Array.from(select.options).map((o) => o.value)
     expect(options).toEqual(["debug", "info", "warn", "error"])
+  })
+})
+
+describe("a secret setting", () => {
+  const secret: SettingKey = { ...keys.text, name: "waf.turnstile.secret", secret: true, default: "" }
+
+  it("says a value is saved, and typing replaces the dots", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<SettingField setting={secret} value={SECRET_MASK} onChange={onChange} />)
+    const input = controlFor(secret) as HTMLInputElement
+
+    expect(input.type).toBe("password")
+    expect(screen.getByText(/A value is saved/)).toBeInTheDocument()
+
+    await user.type(input, "n")
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe("n")
+  })
+
+  it("says nothing about a saved value when there is none", () => {
+    render(<SettingField setting={secret} value="" onChange={() => {}} />)
+    expect(screen.queryByText(/A value is saved/)).not.toBeInTheDocument()
   })
 })
 

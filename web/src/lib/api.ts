@@ -94,9 +94,12 @@ export interface SettingKey {
   labels?: Record<string, string>
   /** A string setting that may be left empty. */
   optional?: boolean
-  /** Mask the value while typing. */
+  /** Mask the value while typing. A saved secret arrives as SECRET_MASK. */
   secret?: boolean
 }
+
+/** What the server sends in place of a saved secret. Sent back, it changes nothing. */
+export const SECRET_MASK = "••••••••"
 
 export interface SettingsGroup {
   name: string

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -320,5 +321,56 @@ func TestStatusReportsAnUpgradeThatNeverStartedAsInterrupted(t *testing.T) {
 func TestStatusPathLivesUnderThePanelTree(t *testing.T) {
 	if got, want := StatusPath("/www/panel"), filepath.Join("/www/panel", "update", "status.json"); got != want {
 		t.Fatalf("StatusPath = %s, want %s", got, want)
+	}
+}
+
+// Every account on the host can read a command line and a unit's environment.
+func TestStartKeepsTheTokenOffTheCommandLine(t *testing.T) {
+	const token = "ghp_secret"
+	runner := &fakeRunner{}
+	s := newStarter(t, runner)
+	s.Env = func(key string) (string, bool) { return token, key == "GITHUB_TOKEN" }
+
+	st, err := s.Start(context.Background(), "latest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if joined := strings.Join(runner.args, " "); strings.Contains(joined, token) {
+		t.Fatalf("the token is on the command line: %s", joined)
+	}
+	file := filepath.Join(filepath.Dir(s.StatusFile), "token-"+st.ID)
+	if runner.args[len(runner.args)-2] != "--token-file" || runner.args[len(runner.args)-1] != file {
+		t.Fatalf("args do not end in the token file: %q", runner.args)
+	}
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("token file mode = %o, want 600", info.Mode().Perm())
+	}
+	if got, err := TakeToken(file); err != nil || got != token {
+		t.Fatalf("TakeToken = %q, %v", got, err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the token file outlived its use: %v", err)
+	}
+}
+
+func TestAFailedLaunchLeavesNoTokenBehind(t *testing.T) {
+	s := newStarter(t, &fakeRunner{err: errors.New("no systemd")})
+	s.Env = func(string) (string, bool) { return "x", true }
+	stale := filepath.Join(filepath.Dir(s.StatusFile), "token-old")
+	if err := os.MkdirAll(filepath.Dir(stale), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stale, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Start(context.Background(), "latest"); err == nil {
+		t.Fatal("Start succeeded")
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(s.StatusFile), "token-*")); len(left) != 0 {
+		t.Errorf("token files left: %v", left)
 	}
 }

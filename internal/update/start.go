@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sync"
 	"time"
@@ -114,23 +115,65 @@ func (s *Starter) Start(ctx context.Context, tag string) (Status, error) {
 		"--collect",
 		"--description=Server Panel upgrade to " + tag,
 	}
-	for _, key := range []string{"PB_REPO", "PB_GITHUB_TOKEN", "GITHUB_TOKEN"} {
-		if v, ok := s.lookupEnv(key); ok && v != "" {
-			args = append(args, "--setenv="+key+"="+v)
-		}
+	if v, ok := s.lookupEnv("PB_REPO"); ok && v != "" {
+		args = append(args, "--setenv=PB_REPO="+v)
 	}
 	args = append(args, "--", bin, "upgrade", "--status-file", path, "--version", tag)
-
-	if err := s.Runner.Run(ctx, "systemd-run", args...); err != nil {
+	tokenFile, err := s.writeToken(id)
+	if err == nil {
+		if tokenFile != "" {
+			args = append(args, "--token-file", tokenFile)
+		}
+		err = s.Runner.Run(ctx, "systemd-run", args...)
+	}
+	if err != nil {
+		if tokenFile != "" {
+			_ = os.Remove(tokenFile)
+		}
 		failed := queued
 		failed.Phase = PhaseFailed
-		failed.Error = "systemd-run could not start the upgrade: " + err.Error()
+		failed.Error = "the upgrade could not be started: " + err.Error()
 		failed.Message = failed.Error
 		failed.UpdatedAt = s.now()
 		_ = writeStatus(path, failed)
 		return failed, fmt.Errorf("start upgrade unit: %w", err)
 	}
 	return queued, nil
+}
+
+// writeToken hands the GitHub token to the upgrade in a file only root can read
+// and returns its path, or "" when there is no token. A command line and a unit's
+// Environment= are both readable by every account on the host.
+func (s *Starter) writeToken(id string) (string, error) {
+	dir := filepath.Dir(s.StatusFile)
+	// One left behind by a unit that died before it read its token.
+	if old, err := filepath.Glob(filepath.Join(dir, "token-*")); err == nil {
+		for _, p := range old {
+			_ = os.Remove(p)
+		}
+	}
+	for _, key := range []string{"PB_GITHUB_TOKEN", "GITHUB_TOKEN"} {
+		if v, ok := s.lookupEnv(key); ok && v != "" {
+			p := filepath.Join(dir, "token-"+id)
+			if err := os.WriteFile(p, []byte(v), 0o600); err != nil {
+				return "", fmt.Errorf("write the token file: %w", err)
+			}
+			return p, nil
+		}
+	}
+	return "", nil
+}
+
+// TakeToken reads the token file the panel wrote for an upgrade and deletes it.
+func TakeToken(path string) (string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read the token file: %w", err)
+	}
+	if err := os.Remove(path); err != nil {
+		return "", fmt.Errorf("remove the token file: %w", err)
+	}
+	return string(b), nil
 }
 
 func (s *Starter) now() time.Time {

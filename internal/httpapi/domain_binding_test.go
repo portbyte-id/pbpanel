@@ -96,8 +96,8 @@ func TestDomainBindingRefusesAForeignHost(t *testing.T) {
 		if rec.Code != http.StatusMisdirectedRequest {
 			t.Fatalf("host %q: status %d, want 421", host, rec.Code)
 		}
-		if !strings.Contains(rec.Body.String(), "panel.example.com") {
-			t.Fatalf("host %q: body %q does not name the bound domain", host, rec.Body.String())
+		if strings.Contains(rec.Body.String(), "panel.example.com") {
+			t.Fatalf("host %q: body %q gives away the bound domain", host, rec.Body.String())
 		}
 	}
 }

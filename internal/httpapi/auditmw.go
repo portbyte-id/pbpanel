@@ -96,7 +96,7 @@ func (s *server) withAudit(next http.Handler) http.Handler {
 		if authed || result == audit.Success {
 			actor = s.currentUsername(r.Context())
 		}
-		urlPath := auditPath(r.URL.Path)
+		urlPath := auditPath(logPath(r))
 		entry := audit.Entry{
 			Actor:  actor,
 			Action: r.Method + " " + urlPath,
@@ -114,7 +114,7 @@ func (s *server) withAudit(next http.Handler) http.Handler {
 	})
 }
 
-// auditPath is a URL path cut to maxAuditPath bytes.
+// auditPath is a loggable path cut to maxAuditPath bytes.
 func auditPath(p string) string {
 	if len(p) <= maxAuditPath {
 		return p

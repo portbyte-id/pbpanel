@@ -349,3 +349,15 @@ func TestAuditCapsThePath(t *testing.T) {
 		t.Errorf("target is %d bytes and action %d", len(e.Target), len(e.Action))
 	}
 }
+
+// TestAuditHidesShareTokens proves a share link's token, which is a credential,
+// does not reach the audit trail even from a signed-in browser.
+func TestAuditHidesShareTokens(t *testing.T) {
+	h := newHarness(t)
+	s := h.login()
+	h.do(http.MethodPost, "/s/top-secret-token", s.cookie, s.csrf, nil)
+	e := h.audit.entries[len(h.audit.entries)-1]
+	if !strings.HasPrefix(e.Target, "/s/") || strings.Contains(e.Action+e.Target, "top-secret-token") {
+		t.Errorf("entry = %+v", e)
+	}
+}

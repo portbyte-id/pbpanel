@@ -17,8 +17,9 @@ const bindingProbePath = "/api/health"
 
 // withDomainBinding refuses every request whose Host header does not name the
 // bound domain, when panel.domain is set. The refusal is a bare 421 with one
-// line of text: a bound panel has no route at all for another name, and the
-// refusal is the only thing a client on that name learns.
+// line of text: a bound panel has no route at all for another name. The text does
+// not say which name is right, because a scanner that found the address would
+// learn where the panel is. The operator reads it with `pbp info` or clears it.
 //
 // The setting is read on every request, not cached. `pbp domain-binding remove`
 // runs in a second process and writes the same database, so a cache would keep
@@ -42,7 +43,7 @@ func (s *server) withDomainBinding(next http.Handler) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusMisdirectedRequest)
-		_, _ = io.WriteString(w, fmt.Sprintf("This panel answers only at %s.\n", bound))
+		_, _ = io.WriteString(w, "This panel does not answer on this name.\n")
 	})
 }
 

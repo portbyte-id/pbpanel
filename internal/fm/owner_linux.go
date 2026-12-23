@@ -29,8 +29,8 @@ func (f *FS) adopt(clean string) error {
 	if err != nil {
 		return err
 	}
+	defer p.close()
 	real := p.full()
-	p.close()
 	uid, gid, ok, err := f.owner(real)
 	if err != nil {
 		return fmt.Errorf("fm: owner of %s: %w", real, err)
@@ -38,7 +38,13 @@ func (f *FS) adopt(clean string) error {
 	if !ok {
 		return nil
 	}
-	if _, err := isolation.ChownTree(context.Background(), real, uid, gid, 0o750, 0o640, nil, nil); err != nil {
+	// Through the open folder the owner was decided for, not its path: the site
+	// can swap a folder on that path for a symlink in between.
+	name := p.base
+	if name == "" {
+		name = "."
+	}
+	if _, err := isolation.ChownTreeAt(context.Background(), p.fd, name, real, uid, gid, 0o750, 0o640, nil, nil); err != nil {
 		return fmt.Errorf("fm: give %s to the site owner: %w", real, err)
 	}
 	return nil

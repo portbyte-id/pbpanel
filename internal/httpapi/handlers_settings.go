@@ -3,7 +3,9 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/portbyte-id/server-panel/internal/settings"
 )
@@ -38,11 +40,19 @@ type settingsGroup struct {
 	Keys []settingJSON `json:"keys"`
 }
 
+// secretMask stands in for a stored secret, which never leaves the server. A write
+// that sends it back leaves the stored value alone.
+const secretMask = "••••••••"
+
 func toSettingJSON(s settings.Setting) settingJSON {
+	value := s.Value
+	if s.Secret && value != "" {
+		value = secretMask
+	}
 	return settingJSON{
 		Name:            s.Name,
 		Type:            string(s.Type),
-		Value:           s.Value,
+		Value:           value,
 		Default:         s.Default,
 		IsDefault:       s.IsDefault,
 		RestartRequired: s.RestartRequired,
@@ -56,7 +66,7 @@ func toSettingJSON(s settings.Setting) settingJSON {
 }
 
 // handleGetSettings returns every key with its value in effect, grouped for the
-// Settings page.
+// Settings page. A stored secret is returned as secretMask.
 func (s *server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := s.deps.Settings.Snapshot(r.Context())
 	if err != nil {
@@ -100,7 +110,8 @@ type putSettingsRequest struct {
 //
 // Writes are applied in order and the first rejected value stops the request
 // with its own message: the registry stores one key at a time, and the error
-// names the keys already stored so the client can re-read the true state.
+// names the keys already stored so the client can re-read the true state. The
+// audit entry lists what was stored, so a request that failed half-way shows it.
 func (s *server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	var req putSettingsRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -112,11 +123,28 @@ func (s *server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	secret := map[string]bool{}
+	for _, group := range s.deps.Settings.Groups() {
+		for _, meta := range group.Keys {
+			secret[meta.Name] = meta.Secret
+		}
+	}
+	stored := []string{}
 	for i, write := range req.Settings {
 		if write.Name == "" {
 			writeError(w, http.StatusBadRequest, errBadRequest,
 				"settings["+itoa(i)+"].name is required")
 			return
+		}
+		if secret[write.Name] {
+			if write.Value == secretMask {
+				continue
+			}
+			if strings.Contains(write.Value, "•") {
+				writeError(w, http.StatusBadRequest, errInvalidSetting,
+					"settings["+itoa(i)+"] ("+write.Name+"): type the whole value; the dots stand for the saved one")
+				return
+			}
 		}
 		undo, err := s.applyLive(r, write)
 		if err != nil {
@@ -131,6 +159,17 @@ func (s *server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 			s.writeSettingError(w, r, write, i, err)
 			return
 		}
+		// A list of strings, because the audit writer redacts by detail key and
+		// would hide the value of any setting with "key" in its name.
+		switch {
+		case !secret[write.Name]:
+			stored = append(stored, write.Name+" = "+write.Value)
+		case write.Value == "":
+			stored = append(stored, write.Name+" cleared")
+		default:
+			stored = append(stored, write.Name+" changed")
+		}
+		note(r, "settings", slices.Clone(stored))
 	}
 
 	s.handleGetSettings(w, r)

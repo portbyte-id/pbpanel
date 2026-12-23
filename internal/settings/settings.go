@@ -69,7 +69,8 @@ type Meta struct {
 	Labels map[string]string
 	// Optional lets a string key be empty. An optional key's default is "".
 	Optional bool
-	// Secret marks a key whose value the Settings page masks while typing.
+	// Secret marks a key whose value the API never returns and the audit log
+	// never records. The Settings page masks it while typing.
 	Secret bool
 }
 

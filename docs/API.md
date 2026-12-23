@@ -26,6 +26,8 @@ The daemon serves a REST/JSON API under `/api` and the embedded SPA elsewhere. T
 - **Errors.** The envelope is `{"error": "<class>", "detail": "<sentence>"}` with optional `field`
   (the rejected input) and `output` (verbatim validator text). A route whose dependency is not
   wired answers `503 {"error":"unavailable"}`.
+- **Secret settings.** `GET /api/settings` returns a stored secret as `••••••••`. Sending that back in a
+  `PUT` leaves the secret alone; an empty value clears it.
 - **Live streams.** Jobs and some logs use Server-Sent Events, resumable with `Last-Event-ID`.
 
 ## Routes (166 under `/api`)

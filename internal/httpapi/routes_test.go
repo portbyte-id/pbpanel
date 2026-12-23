@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -355,8 +356,17 @@ func TestHealthNeedsNoSession(t *testing.T) {
 	if body.Status != "ok" {
 		t.Errorf("status field = %q, want ok", body.Status)
 	}
+	if body.Version != "" {
+		t.Errorf("a remote client was told the version %q", body.Version)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	req.RemoteAddr = "127.0.0.1:40000"
+	rec = httptest.NewRecorder()
+	h.handler.ServeHTTP(rec, req)
+	h.decode(rec, &body)
 	if body.Version == "" {
-		t.Error("the health body carries no version")
+		t.Error("the host itself is not told the version")
 	}
 }
 

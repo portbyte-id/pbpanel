@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
-import type { SettingKey } from "@/lib/api"
+import { SECRET_MASK, type SettingKey } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
 /**
@@ -180,11 +180,30 @@ function SettingControl({
 
     case "string":
     default:
+      if (setting.secret) {
+        return (
+          <div className="flex flex-col gap-1.5">
+            <Input
+              {...shared}
+              type="password"
+              autoComplete="off"
+              value={value}
+              // The dots only stand for the saved value, so typing replaces them.
+              onFocus={(e) => {
+                if (value === SECRET_MASK) e.target.select()
+              }}
+              onChange={(e) => onChange(e.target.value.replaceAll(SECRET_MASK[0], ""))}
+              spellCheck={false}
+            />
+            {value === SECRET_MASK && (
+              <span className="text-fu-muted text-xs">A value is saved. Type a new one to replace it.</span>
+            )}
+          </div>
+        )
+      }
       return (
         <Input
           {...shared}
-          type={setting.secret ? "password" : undefined}
-          autoComplete={setting.secret ? "off" : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
