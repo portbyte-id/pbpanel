@@ -116,34 +116,73 @@ func TestThrottleCountsPerIPIndependently(t *testing.T) {
 	}
 }
 
-// The global counter is what stops an attacker who rotates source addresses;
-// without it, per-IP limits alone are defeated by any pool of addresses.
-func TestThrottleLocksGlobally(t *testing.T) {
+// The global counter answers an attacker who rotates source addresses. It must
+// put the browser check in front of everyone and lock nobody out: the operator is
+// one of the clients it would lock.
+func TestThrottleGlobalLimitChallengesInsteadOfLocking(t *testing.T) {
 	clock := newFakeClock()
 	th := newThrottle(t, clock)
+	const operator = "192.0.2.99"
 
 	// Distinct IPs each stay below the per-IP limit, so only the global counter
-	// can be what locks.
+	// can be what trips.
 	for i := range testMaxAttempts * globalMultiplier {
-		th.Fail(fmt.Sprintf("198.51.%d.%d", i/250, i%250+1))
+		if th.Challenged(operator) {
+			t.Fatalf("an unrelated client is challenged after %d failures", i)
+		}
+		if _, locked := th.Fail(fmt.Sprintf("198.51.%d.%d", i/250, i%250+1)); locked {
+			t.Fatalf("failure %d locked out a client with one failure", i+1)
+		}
 	}
 
-	if allowed(th, "192.0.2.99") {
-		t.Fatal("Check reported allowed while the global counter is locked")
+	if !allowed(th, operator) {
+		t.Fatal("other clients' failures locked the operator out")
 	}
-	if _, locked := th.LockedUntil("192.0.2.99"); !locked {
-		t.Fatal("LockedUntil did not report the global lockout")
+	if !th.Challenged(operator) {
+		t.Fatal("no browser check although the global limit is exhausted")
 	}
 
 	clock.advance(testLockout)
-	if !allowed(th, "192.0.2.99") {
-		t.Fatal("the global lockout did not expire")
+	if th.Challenged(operator) {
+		t.Fatal("the global check did not lapse with its window")
 	}
 }
 
-// The global limit must not be reachable by one ordinary client: with a single
-// admin account, a global lockout at the per-IP threshold would let a handful of
-// bad requests from anywhere deny the operator access to their own server.
+// One IPv6 customer holds a whole /64, so its addresses share one counter.
+func TestThrottleCountsAnIPv6NetworkAsOneClient(t *testing.T) {
+	th := newThrottle(t, newFakeClock())
+
+	for i := range testMaxAttempts {
+		th.Fail(fmt.Sprintf("2001:db8:1:2::%x", i+1))
+	}
+	if allowed(th, "2001:db8:1:2:ffff::1") {
+		t.Fatal("another address in the same /64 is not locked out")
+	}
+	if !allowed(th, "2001:db8:1:3::1") {
+		t.Fatal("a neighbouring /64 was locked out")
+	}
+	th.Reset("2001:db8:1:2::abcd")
+	if !allowed(th, "2001:db8:1:2::1") {
+		t.Fatal("a login from the /64 did not clear its counter")
+	}
+}
+
+func TestClientKey(t *testing.T) {
+	for in, want := range map[string]string{
+		"203.0.113.7":        "203.0.113.7",
+		"::ffff:203.0.113.7": "203.0.113.7",
+		"2001:db8:1:2:3::4":  "2001:db8:1:2::/64",
+		"fe80::1%eth0":       "fe80::/64",
+		"@":                  "@",
+	} {
+		if got := clientKey(in); got != want {
+			t.Errorf("clientKey(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The global limit must not be reachable by one ordinary client: a handful of bad
+// requests from anywhere should not put the browser check in front of everyone.
 func TestGlobalLimitIsLooserThanPerIP(t *testing.T) {
 	clock := newFakeClock()
 	th := newThrottle(t, clock)
@@ -151,8 +190,8 @@ func TestGlobalLimitIsLooserThanPerIP(t *testing.T) {
 	for i := range testMaxAttempts {
 		th.Fail(fmt.Sprintf("198.51.100.%d", i+1))
 	}
-	if _, locked := th.Check("192.0.2.99"); locked {
-		t.Fatalf("%d failures across distinct IPs locked the global counter; it must be looser than the per-IP limit", testMaxAttempts)
+	if th.Challenged("192.0.2.99") {
+		t.Fatalf("%d failures across distinct IPs tripped the global counter; it must be looser than the per-IP limit", testMaxAttempts)
 	}
 }
 

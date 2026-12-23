@@ -230,3 +230,21 @@ func TestOperatorUnlockLiftsTheCheck(t *testing.T) {
 		t.Fatalf("login after unlock: status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
 	}
 }
+
+// TestAttackFromManyAddressesDoesNotLockTheOperatorOut proves the global limit
+// costs an unrelated address a browser check and never a 429.
+func TestAttackFromManyAddressesDoesNotLockTheOperatorOut(t *testing.T) {
+	h := newHarness(t)
+	for i := range 60 {
+		h.deps.Auth.Throttle().Fail("2001:db8:0:" + strconv.FormatInt(int64(i), 16) + "::1")
+	}
+
+	rec := h.do(http.MethodPost, "/api/login", "", "",
+		map[string]string{"username": testUser, "password": testPassword})
+	if rec.Code != http.StatusForbidden || h.errorEnvelopeOf(rec).Error != errChallengeRequired {
+		t.Fatalf("login without a check = %d %s, want 403 %s", rec.Code, rec.Body, errChallengeRequired)
+	}
+	if rec := h.postLogin(testUser, testPassword); rec.Code != http.StatusOK {
+		t.Fatalf("login with a check = %d %s, want 200", rec.Code, rec.Body)
+	}
+}

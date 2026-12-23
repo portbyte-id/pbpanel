@@ -299,6 +299,12 @@ func (s *server) handleCreateSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, errBadRequest, decodeErrorDetail(err))
 		return
 	}
+	if req.Kind != string(sites.KindStatic) || req.PHPVersion != "" || req.ProxyTarget != "" || len(req.ProxyRoutes) > 0 {
+		if err := s.checkSiteNames(r, req.Domain, req.Aliases); err != nil {
+			s.writeNginxError(w, r, err)
+			return
+		}
+	}
 	res, err := n.Sites.Create(r.Context(), sites.CreateInput{
 		Domain: req.Domain, Aliases: req.Aliases, Kind: sites.Kind(req.Kind),
 		Root: req.Root, ProxyRoutes: routeInputs(req.ProxyRoutes), ProxyTarget: req.ProxyTarget,
@@ -342,6 +348,19 @@ func (s *server) handleUpdateSite(n *NginxDeps, w http.ResponseWriter, r *http.R
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, errBadRequest, decodeErrorDetail(err))
 		return
+	}
+	if site, err := n.Sites.Get(r.Context(), r.PathValue("domain")); err == nil {
+		if req.Aliases != nil {
+			site.Aliases = *req.Aliases
+		}
+		routed := len(site.ProxyRoutes) > 0 || (req.ProxyRoutes != nil && len(*req.ProxyRoutes) > 0) ||
+			(req.ProxyTarget != nil && *req.ProxyTarget != "")
+		if site.Kind != sites.KindStatic || site.PHPVersion != nil || routed {
+			if err := s.checkSiteNames(r, site.Domain, site.Aliases); err != nil {
+				s.writeNginxError(w, r, err)
+				return
+			}
+		}
 	}
 	in := sites.UpdateInput{Aliases: req.Aliases, ProxyTarget: req.ProxyTarget}
 	if req.ProxyRoutes != nil {

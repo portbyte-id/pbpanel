@@ -54,6 +54,16 @@ func (s *server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	shared, err := s.siteSharesHost(r)
+	if err != nil {
+		s.writeInternal(w, r, err)
+		return
+	}
+	if shared {
+		writeError(w, http.StatusConflict, errSharedHost, s.sharedHostDetail(r))
+		return
+	}
+
 	ip, ua := clientIP(r), r.UserAgent()
 	// After a failed login the next attempt must carry a fresh, solved check. It
 	// is spent before the password is verified, so a script that skips the page
@@ -155,17 +165,7 @@ func (s *server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Deleting the cookie needs the same Path as the one that set it, or the
-	// browser keeps the original alongside a second, empty cookie.
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookieName,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteStrictMode,
-	})
+	clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 

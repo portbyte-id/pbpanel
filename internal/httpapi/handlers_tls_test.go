@@ -1017,7 +1017,7 @@ func TestPanelCertIssue(t *testing.T) {
 
 	// HTTP-01 needs a managed site with that domain.
 	code, out := h.call(http.MethodPost, "/api/panel/cert/issue", map[string]any{"hostname": "panel.test", "method": "http01"})
-	if code != http.StatusConflict || !strings.Contains(out["detail"].(string), "create a site") || !strings.Contains(out["detail"].(string), "DNS-01") {
+	if code != http.StatusConflict || !strings.Contains(out["detail"].(string), "create a static site") || !strings.Contains(out["detail"].(string), "DNS-01") {
 		t.Errorf("http01 without a site: %d %v", code, out)
 	}
 	if code, out := h.call(http.MethodPost, "/api/panel/cert/issue", map[string]any{"hostname": "not a host", "method": "http01"}); code != http.StatusBadRequest || out["field"] != "hostname" {

@@ -13,7 +13,13 @@ The daemon serves a REST/JSON API under `/api` and the embedded SPA elsewhere. T
   `challenge` and `nonce`: a proof-of-work answer from `GET /api/login/challenge`. A login without
   a solved check answers `403 {"error":"challenge_required"}` before the password is checked. Each
   answer opens one attempt. The check stays on until a successful login, and a lockout (`429`)
-  still applies on top of it.
+  still applies on top of it. IPv6 addresses count per /64. Ten times `login.max_attempts` failures
+  from everywhere together put the check in front of every address for one lockout window; they lock
+  nobody else out.
+- **Shared names.** Cookies ignore the port, so the panel accepts no session on the name of a hosted PHP or proxy site.
+  A login there answers `409 {"error":"shared_host"}` and an existing session is revoked. Giving
+  such a site the name the panel is open at answers `422`. Static sites are exempt, and so are
+  requests from the server itself, which covers a site that proxies to the panel.
 - **CSRF.** Unsafe methods (`POST`, `PUT`, `DELETE`, `PATCH`) need the session's token in the
   `X-CSRF-Token` header. A missing or wrong token answers `403`.
 - **Audit.** Every state-changing request made with a session, and every login, writes an audit entry through the audit middleware. A failed login has the actor `anonymous`; the newest 10,000 or so are kept. Other requests without a session are refused and not recorded.

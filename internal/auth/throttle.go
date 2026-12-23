@@ -1,18 +1,21 @@
 package auth
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
 
 // globalMultiplier scales the global limit relative to the per-IP one. It is above
-// 1 on purpose: with one admin account, a global lockout at the per-IP threshold
-// would let a few bad requests from anywhere lock the operator out of their own
-// server. A looser global limit still catches one attacker rotating addresses.
+// 1 on purpose: a few bad requests from anywhere should not put the browser check
+// in front of the operator. It still catches one attacker rotating addresses.
 const globalMultiplier = 10
 
-// Throttle counts failed logins per client IP and globally, and locks an
-// exhausted counter out for a fixed window.
+// Throttle counts failed logins per client network and globally, for a fixed
+// window. A client that exhausts its own counter is locked out. An exhausted
+// global counter locks nobody out: it asks every client for the browser check
+// (see Challenged). There is one admin account, so a global lockout would let
+// anyone with enough addresses keep the operator out of their own server.
 //
 // The counters live in memory. They are lost on a daemon restart, which is
 // acceptable: a restart is root-only, and the alternative — a table written on
@@ -40,6 +43,21 @@ type counter struct {
 	// never be dropped, and a slow scan over many addresses would grow the map
 	// for as long as the daemon ran.
 	lastFailure time.Time
+}
+
+// clientKey is the counter ip belongs to: the address itself for IPv4, and the
+// /64 network for IPv6. A single IPv6 customer holds at least a /64, so counting
+// its addresses one by one would give one client an endless supply of counters.
+func clientKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr, 64).Masked().String()
 }
 
 // NewThrottle returns a throttle reading its limits through maxAttempts and
@@ -72,7 +90,7 @@ func (t *Throttle) Check(ip string) (retryAt time.Time, locked bool) {
 }
 
 // Fail records one failed attempt for ip and returns the lockout deadline that
-// applies afterwards, or the zero time when neither counter is locked. A client
+// applies to it afterwards, or the zero time when it is not locked out. A client
 // that is already locked out is not counted again: the lockout is fixed, not
 // extended, so a legitimate user's wait is bounded by the settings and not by
 // how often an attacker keeps knocking.
@@ -86,10 +104,11 @@ func (t *Throttle) Fail(ip string) (until time.Time, locked bool) {
 	max := t.maxAttempts()
 	window := t.lockout()
 
-	c := t.perIP[ip]
+	key := clientKey(ip)
+	c := t.perIP[key]
 	if c == nil {
 		c = &counter{}
-		t.perIP[ip] = c
+		t.perIP[key] = c
 	}
 	if !c.locked(now) {
 		c.failures++
@@ -108,11 +127,7 @@ func (t *Throttle) Fail(ip string) (until time.Time, locked bool) {
 		}
 	}
 
-	until, locked = c.lockedUntil, c.locked(now)
-	if t.global.locked(now) && (!locked || t.global.lockedUntil.After(until)) {
-		until, locked = t.global.lockedUntil, true
-	}
-	return until, locked
+	return t.lockedUntilLocked(ip, now)
 }
 
 // Reset clears ip's counter after a successful login. The global counter is left
@@ -120,7 +135,7 @@ func (t *Throttle) Fail(ip string) (until time.Time, locked bool) {
 func (t *Throttle) Reset(ip string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	delete(t.perIP, ip)
+	delete(t.perIP, clientKey(ip))
 }
 
 // Challenged reports whether ip must pass the browser check before its next
@@ -128,13 +143,16 @@ func (t *Throttle) Reset(ip string) {
 // successful login removes it. A lockout keeps the record, so the check stays
 // required after the window ends too. The record is dropped by the same GC that
 // drops idle counters: no failure and no lockout for gcEvery.
+//
+// While the global limit is exhausted, every client must pass the check.
 func (t *Throttle) Challenged(ip string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	t.gcLocked(t.clock.Now())
-	_, ok := t.perIP[ip]
-	return ok
+	now := t.clock.Now()
+	t.gcLocked(now)
+	_, ok := t.perIP[clientKey(ip)]
+	return ok || t.global.locked(now)
 }
 
 // Clear forgets every counter and lockout, per address and global. It is what an
@@ -147,8 +165,8 @@ func (t *Throttle) Clear() {
 	t.global = counter{}
 }
 
-// LockedUntil returns when ip or the global counter unlocks, and false when
-// neither is locked. The HTTP layer uses it for the Retry-After header.
+// LockedUntil returns when ip unlocks, and false when it is not locked out. The
+// HTTP layer uses it to skip the browser check for a client that gets a 429.
 func (t *Throttle) LockedUntil(ip string) (time.Time, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -156,17 +174,13 @@ func (t *Throttle) LockedUntil(ip string) (time.Time, bool) {
 	return t.lockedUntilLocked(ip, t.clock.Now())
 }
 
-// lockedUntilLocked is the read shared by Check and LockedUntil. The caller
-// holds t.mu and has already read the clock, so both callers agree on "now".
+// lockedUntilLocked is the read shared by Check, Fail and LockedUntil. The caller
+// holds t.mu and has already read the clock, so all of them agree on "now".
 func (t *Throttle) lockedUntilLocked(ip string, now time.Time) (time.Time, bool) {
-	until, locked := time.Time{}, false
-	if c := t.perIP[ip]; c != nil && c.locked(now) {
-		until, locked = c.lockedUntil, true
+	if c := t.perIP[clientKey(ip)]; c != nil && c.locked(now) {
+		return c.lockedUntil, true
 	}
-	if t.global.locked(now) && (!locked || t.global.lockedUntil.After(until)) {
-		until, locked = t.global.lockedUntil, true
-	}
-	return until, locked
+	return time.Time{}, false
 }
 
 func (c *counter) locked(now time.Time) bool {

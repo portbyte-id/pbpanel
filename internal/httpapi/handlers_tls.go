@@ -1271,7 +1271,7 @@ func (s *server) panelCertIssue(t *TLSDeps, w http.ResponseWriter, r *http.Reque
 		}
 		if !has {
 			writeError(w, http.StatusConflict, errConflict,
-				"HTTP-01 needs nginx to answer for "+host+", and no site has that domain: create a site for the panel hostname first, or use DNS-01")
+				"HTTP-01 needs nginx to answer for "+host+", and no site has that domain: create a static site for the panel hostname first, or use DNS-01")
 			return
 		}
 	}

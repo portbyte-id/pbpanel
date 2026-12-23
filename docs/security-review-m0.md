@@ -16,7 +16,7 @@ Method: read the code, not the reports. Fixes landed in `3275142`.
 | 5 | Low | `internal/auth/session.go` | Idle timeout only; a session used continuously never expires. | Open; matches the plan (idle timeout). Consider an absolute cap. |
 | 6 | Low | `internal/httpapi/server.go` jobs route | An SSE stream authenticated at start keeps streaming after logout or password change until the job ends. Read-only, job-scoped. | Open. |
 | 7 | Low | cookie | `pb_session` has no `__Host-` prefix. HttpOnly, Secure, SameSite=Strict, Path=/ are all set. | Open. |
-| 8 | Low | `throttle.go` | The global lockout lets an attacker lock out everyone, the operator included, for one window. Documented trade-off in the code; recovery is a daemon restart or the CLI. | Accepted. |
+| 8 | Low | `throttle.go` | The global lockout lets an attacker lock out everyone, the operator included, for one window. Documented trade-off in the code; recovery is a daemon restart or the CLI. | Accepted; fixed 2026-12: the global limit now asks for the browser check instead of locking. |
 | 9 | Low | `tls.go` | The self-signed leaf is also `IsCA` with `CertSign`. | Open. |
 
 ## Checked and sound

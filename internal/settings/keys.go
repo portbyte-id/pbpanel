@@ -291,7 +291,7 @@ func coreKeys() []key {
 				Name:        "login.max_attempts",
 				Type:        TypeInt,
 				Default:     "5",
-				Description: "Failed logins allowed from one address before it is locked out.",
+				Description: "Failed logins allowed from one address before it is locked out. An IPv6 /64 network counts as one address.",
 				Group:       groupLogin,
 			},
 			check: rangeInt(1, 1000),

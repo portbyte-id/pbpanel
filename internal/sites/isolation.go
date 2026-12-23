@@ -49,6 +49,25 @@ type IsolationOptions struct {
 	AccountChanged func(ctx context.Context, domain string) error
 }
 
+// RunsCodeOn reports whether host, as a domain or an alias, belongs to a site that
+// passes requests to code: PHP or a proxied backend. Such a site sees the cookies a
+// browser sends it; a static one does not. host is lower-case punycode, the form a
+// browser sends. Like AccountOf it takes the database, so the session check does
+// not depend on the site manager.
+func RunsCodeOn(ctx context.Context, db *sql.DB, host string) (bool, error) {
+	var found bool
+	err := db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM sites s
+			WHERE (s.domain = ?1 OR s.domain = (SELECT domain FROM site_aliases WHERE alias = ?1))
+			  AND (s.kind <> 'static' OR s.php_version IS NOT NULL
+			       OR EXISTS (SELECT 1 FROM site_proxy_routes r WHERE r.domain = s.domain)))`, host).Scan(&found)
+	if err != nil {
+		return false, fmt.Errorf("sites: look up %s: %w", host, err)
+	}
+	return found, nil
+}
+
 // AccountOf names the account a site's processes run as: the site user once its
 // isolation is complete, www otherwise. Cron jobs and apps attached to a site use
 // it. It takes the database, not a Manager, so the scheduler does not depend on

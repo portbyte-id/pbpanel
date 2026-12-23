@@ -39,10 +39,28 @@ func sessionFrom(ctx context.Context) (auth.Session, bool) {
 // withSession resolves the session cookie to a session and attaches it to the
 // context. It never rejects a request: deciding that a route needs a session is
 // the auth guard's job, so login can run on the same chain as everything else.
+//
+// A cookie presented on a hosted app's name is revoked rather than accepted: see
+// siteSharesHost.
 func (s *server) withSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(sessionCookieName)
 		if err != nil || cookie.Value == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		shared, err := s.siteSharesHost(r)
+		if err == nil && shared {
+			if err = s.deps.Auth.Sessions().Revoke(r.Context(), cookie.Value); err == nil {
+				clearSessionCookie(w)
+			}
+		}
+		if err != nil {
+			s.logger.ErrorContext(r.Context(), "shared host check failed",
+				"error", err, "request_id", requestIDFrom(r.Context()))
+		}
+		if err != nil || shared {
 			next.ServeHTTP(w, r)
 			return
 		}
