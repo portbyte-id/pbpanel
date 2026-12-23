@@ -399,3 +399,49 @@ func TestWriteRedactsTLSSecrets(t *testing.T) {
 		t.Errorf("the domain was redacted too: %s", rows[0].detail)
 	}
 }
+
+func TestPruneAnonymousKeepsTheNewestAndEveryOtherEntry(t *testing.T) {
+	w, s, _ := newWriter(t)
+	ctx := context.Background()
+	write := func(actor, target string, result Result) {
+		t.Helper()
+		if err := w.Write(ctx, Entry{Actor: actor, Action: "x", Target: target, Result: result}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("admin", "old", Failure)
+	for _, target := range []string{"a", "b", "c", "d"} {
+		write(Anonymous, target, Failure)
+	}
+	write("autoban", "new", Success)
+
+	left := func() string {
+		var out []string
+		for _, r := range readRows(t, s) {
+			out = append(out, r.target)
+		}
+		return strings.Join(out, " ")
+	}
+	if err := w.pruneAnonymous(ctx, 4); err != nil || left() != "old a b c d new" {
+		t.Fatalf("prune under the limit: %v, left %q", err, left())
+	}
+	if err := w.pruneAnonymous(ctx, 2); err != nil || left() != "old c d new" {
+		t.Fatalf("prune over the limit: %v, left %q", err, left())
+	}
+}
+
+func TestAnonymousFailuresAreBounded(t *testing.T) {
+	w, s, _ := newWriter(t)
+	// Rows from before this start, over the limit.
+	if _, err := s.DB().Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < ?)
+		INSERT INTO audit_log (at, actor, action, target, result, detail)
+		SELECT '', ?, 'x', '', 'failure', '{}' FROM n`, keepAnonymous+500, Anonymous); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Write(context.Background(), Entry{Actor: Anonymous, Action: "x", Result: Failure}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(readRows(t, s)); got != keepAnonymous {
+		t.Fatalf("rows = %d, want %d", got, keepAnonymous)
+	}
+}

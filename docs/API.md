@@ -16,7 +16,7 @@ The daemon serves a REST/JSON API under `/api` and the embedded SPA elsewhere. T
   still applies on top of it.
 - **CSRF.** Unsafe methods (`POST`, `PUT`, `DELETE`, `PATCH`) need the session's token in the
   `X-CSRF-Token` header. A missing or wrong token answers `403`.
-- **Audit.** Every state-changing route writes an audit entry through the audit middleware.
+- **Audit.** Every state-changing request made with a session, and every login, writes an audit entry through the audit middleware. A failed login has the actor `anonymous`; the newest 10,000 or so are kept. Other requests without a session are refused and not recorded.
 - **Errors.** The envelope is `{"error": "<class>", "detail": "<sentence>"}` with optional `field`
   (the rejected input) and `output` (verbatim validator text). A route whose dependency is not
   wired answers `503 {"error":"unavailable"}`.

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/portbyte-id/server-panel/internal/audit"
@@ -42,15 +43,34 @@ func (r *statusRecorder) code() int {
 	return r.status
 }
 
+const (
+	// loginPath is the one unsafe route that does anything without a session.
+	loginPath = "/api/login"
+
+	// maxAuditPath caps the URL path kept in an entry. No route the panel serves
+	// comes near it; without a cap a client decides how big a row is.
+	maxAuditPath = 1024
+)
+
 // withAudit records every request that could have changed state: every unsafe
-// method, successful or not. Reads are not audited, because the trail exists to
-// answer "who changed this", and logging every poll would bury that answer.
+// method made with a session, successful or not, and every login. Reads are not
+// audited, because the trail exists to answer "who changed this", and logging
+// every poll would bury that answer.
+//
+// Any other unsafe request without a session is refused before it reaches a
+// handler, so it changed nothing. It is not recorded: a stranger could otherwise
+// fill the disk with entries.
+//
+// The panel has one admin account, so a request with a session and a login that
+// worked are attributed to it, under its name as stored now. A failed login is
+// audit.Anonymous; the username it tried is attacker-supplied and never recorded.
 //
 // A failed audit write is logged and does not change the response: the action
 // already happened.
 func (s *server) withAudit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if isSafeMethod(r.Method) {
+		_, authed := sessionFrom(r.Context())
+		if isSafeMethod(r.Method) || (!authed && r.URL.Path != loginPath) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -72,10 +92,15 @@ func (s *server) withAudit(next http.Handler) http.Handler {
 		for k, v := range notes.snapshot() {
 			detail[k] = v
 		}
+		actor := audit.Anonymous
+		if authed || result == audit.Success {
+			actor = s.currentUsername(r.Context())
+		}
+		urlPath := auditPath(r.URL.Path)
 		entry := audit.Entry{
-			Actor:  s.actorFor(r),
-			Action: r.Method + " " + r.URL.Path,
-			Target: r.URL.Path,
+			Actor:  actor,
+			Action: r.Method + " " + urlPath,
+			Target: urlPath,
 			Result: result,
 			Detail: detail,
 		}
@@ -89,12 +114,12 @@ func (s *server) withAudit(next http.Handler) http.Handler {
 	})
 }
 
-// actorFor names who performed the request. The panel has one admin account, so
-// every request is attributed to it; the body's username is never recorded,
-// because a failed login's username is attacker-supplied text. The name is read
-// per request so a rename from the account dialog shows up in the trail at once.
-func (s *server) actorFor(r *http.Request) string {
-	return s.currentUsername(r.Context())
+// auditPath is a URL path cut to maxAuditPath bytes.
+func auditPath(p string) string {
+	if len(p) <= maxAuditPath {
+		return p
+	}
+	return strings.ToValidUTF8(p[:maxAuditPath], "") + "..."
 }
 
 type auditNotesKey struct{}

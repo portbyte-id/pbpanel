@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/portbyte-id/server-panel/internal/audit"
 )
 
 // TestSecurityHeadersOnNormalResponse is the header requirement: every response,
@@ -302,5 +304,48 @@ func TestSessionLookupRestoresID(t *testing.T) {
 
 	if seen != s.cookie {
 		t.Errorf("session ID = %q, want the cookie value %q", seen, s.cookie)
+	}
+}
+
+// TestAuditIgnoresStrangers proves a client with no session cannot grow the audit
+// trail with requests that changed nothing, whatever the path.
+func TestAuditIgnoresStrangers(t *testing.T) {
+	h := newHarness(t)
+	for _, path := range []string{"/api/settings", "/api/" + strings.Repeat("A", 100_000), "/s/some-token", "/"} {
+		for _, cookie := range []string{"", "not-a-session"} {
+			if rec := h.do(http.MethodPost, path, cookie, "", nil); rec.Code < 400 {
+				t.Fatalf("POST %.20s = %d, want a refusal", path, rec.Code)
+			}
+		}
+	}
+	if got := len(h.audit.entries); got != 0 {
+		t.Fatalf("strangers wrote %d audit entries, want 0", got)
+	}
+}
+
+func TestAuditNamesWhoLoggedIn(t *testing.T) {
+	h := newHarness(t)
+	h.do(http.MethodPost, "/api/login", "", "", map[string]string{"username": testUser, "password": "wrong"})
+	if len(h.audit.entries) != 1 {
+		t.Fatalf("a failed login wrote %d entries, want 1", len(h.audit.entries))
+	}
+	if e := h.audit.entries[0]; e.Actor != audit.Anonymous || e.Result != audit.Failure || e.Action != "POST /api/login" {
+		t.Errorf("failed login = %+v", e)
+	}
+
+	h = newHarness(t)
+	h.login()
+	if e := h.audit.entries[0]; e.Actor != testUser || e.Result != audit.Success {
+		t.Errorf("login = %+v", e)
+	}
+}
+
+func TestAuditCapsThePath(t *testing.T) {
+	h := newHarness(t)
+	s := h.login()
+	h.do(http.MethodPost, "/api/"+strings.Repeat("A", 100_000), s.cookie, s.csrf, nil)
+	e := h.audit.entries[len(h.audit.entries)-1]
+	if len(e.Target) > maxAuditPath+3 || len(e.Action) > maxAuditPath+10 {
+		t.Errorf("target is %d bytes and action %d", len(e.Target), len(e.Action))
 	}
 }

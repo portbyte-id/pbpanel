@@ -72,6 +72,9 @@ func newApps(st *store.Store, ed *confedit.Editor, layout install.Layout, logger
 		logger.Error("apps are not available", "error", err)
 		return nil, rt
 	}
+	if err := m.SecureConfigs(); err != nil {
+		logger.Error("some app program files may be readable by other accounts", "error", err)
+	}
 	mgr = m
 	return mgr, rt
 }

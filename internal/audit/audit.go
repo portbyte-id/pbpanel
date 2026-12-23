@@ -24,6 +24,20 @@ const (
 	Failure Result = "failure"
 )
 
+// Anonymous is the actor of an entry nobody was signed in for: a failed login.
+const Anonymous = "anonymous"
+
+const (
+	// keepAnonymous is how many anonymous failures the table keeps. A stranger can
+	// add as many as they like, so they must not grow the database without bound;
+	// entries by the admin or the panel itself are never pruned.
+	keepAnonymous = 10_000
+
+	// pruneEvery is how many anonymous failures are written between two prunes, so
+	// the table holds at most keepAnonymous+pruneEvery of them.
+	pruneEvery = 1_000
+)
+
 // ErrInvalidEntry is returned for an entry the writer refuses to store.
 var ErrInvalidEntry = errors.New("audit: invalid entry")
 
@@ -47,6 +61,7 @@ type Writer struct {
 
 	mu           sync.Mutex
 	mirrorBroken bool
+	anonymous    int // anonymous failures written since the daemon started
 }
 
 // Option configures a Writer.
@@ -106,7 +121,32 @@ func (w *Writer) Write(ctx context.Context, e Entry) error {
 		Result: e.Result,
 		Detail: json.RawMessage(detail),
 	})
+
+	if e.Actor == Anonymous && e.Result == Failure && w.pruneDue() {
+		if err := w.pruneAnonymous(ctx, keepAnonymous); err != nil {
+			// The entry is stored; the next prune tries again.
+			w.logger.Error("audit: prune failed logins", "error", err)
+		}
+	}
 	return nil
+}
+
+// pruneDue counts one anonymous failure and reports whether to prune now: on the
+// first after a start, then once every pruneEvery.
+func (w *Writer) pruneDue() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.anonymous++
+	return w.anonymous%pruneEvery == 1
+}
+
+// pruneAnonymous deletes all but the newest keep anonymous failures.
+func (w *Writer) pruneAnonymous(ctx context.Context, keep int) error {
+	_, err := w.db.ExecContext(ctx,
+		`DELETE FROM audit_log WHERE actor = ? AND result = ? AND id <= (
+			SELECT id FROM audit_log WHERE actor = ? AND result = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`,
+		Anonymous, string(Failure), Anonymous, string(Failure), keep)
+	return err
 }
 
 // mirrorLine is the JSON object written per line to the audit log file.

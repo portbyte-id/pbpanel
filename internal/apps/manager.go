@@ -53,6 +53,10 @@ type Options struct {
 	SiteAccount func(ctx context.Context, site string) (string, error)
 }
 
+// confMode is a program file's mode. It holds the app's environment, which is
+// where passwords and API keys go, and only supervisord, as root, reads it.
+const confMode os.FileMode = 0o600
+
 // Manager owns the apps: their rows, their program files and their processes.
 type Manager struct {
 	db    *sql.DB
@@ -87,6 +91,28 @@ func New(o Options) (*Manager, error) {
 	}
 	m.rel = &reloader{sv: o.Supervisor, autostart: m.autostart}
 	return m, nil
+}
+
+// SecureConfigs takes program files written by an earlier build, which left them
+// readable by every account on the host, down to confMode. The config editor keeps
+// the mode of a file it replaces, so without this they would stay readable. Run it
+// after the editor's Recover, which may put an old file back with its old mode.
+func (m *Manager) SecureConfigs() error {
+	dir := filepath.FromSlash(m.p.ConfDir())
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("apps: secure program files: %w", err)
+	}
+	var errs []error
+	for _, e := range entries {
+		if e.Type().IsRegular() && filepath.Ext(e.Name()) == ".conf" {
+			errs = append(errs, os.Chmod(filepath.Join(dir, e.Name()), confMode))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Paths returns the manager's path set.
@@ -249,7 +275,7 @@ func (m *Manager) render(a App) ([]byte, error) {
 }
 
 func (m *Manager) change(a App, content []byte, del bool, reason string) confedit.Change {
-	f := confedit.File{Path: m.p.ConfFile(a.Name), Content: content, Delete: del}
+	f := confedit.File{Path: m.p.ConfFile(a.Name), Mode: confMode, Content: content, Delete: del}
 	return confedit.Change{Files: []confedit.File{f}, Services: []confedit.Service{m.rel}, Reason: reason}
 }
 
@@ -351,7 +377,7 @@ func (m *Manager) DetachSite(ctx context.Context, site string) ([]string, error)
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, confedit.File{Path: m.p.ConfFile(a.Name), Content: content})
+		files = append(files, confedit.File{Path: m.p.ConfFile(a.Name), Mode: confMode, Content: content})
 		names = append(names, a.Name)
 	}
 	for _, name := range names {
@@ -392,7 +418,7 @@ func (m *Manager) ResyncSite(ctx context.Context, site string) error {
 		if err != nil {
 			return err
 		}
-		files = append(files, confedit.File{Path: m.p.ConfFile(a.Name), Content: content})
+		files = append(files, confedit.File{Path: m.p.ConfFile(a.Name), Mode: confMode, Content: content})
 	}
 	if _, err := m.ed.Apply(ctx, confedit.Change{Files: files, Services: []confedit.Service{m.rel}, Reason: "site " + site + ": account of attached apps"}); err != nil {
 		return err
