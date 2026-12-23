@@ -128,10 +128,11 @@ preflight() {
 	[ -n "$TOKEN" ] || say "note: no GITHUB_TOKEN set; this works only if $REPO is public"
 }
 
-# asset_url JSON NAME: the API URL of the release asset called NAME. GitHub
-# pretty-prints, and an asset object lists "url" before "name".
+# asset_url JSON NAME: the API URL of the release asset called NAME. An asset
+# object lists "url" before "name". GitHub may answer indented or on one line,
+# so the JSON is first split at commas and braces.
 asset_url() {
-	awk -v want="$2" '
+	tr ',{}' '\n\n\n' <"$1" | awk -v want="$2" '
 		/"url": *"[^"]*\/releases\/assets\/[0-9]+"/ {
 			match($0, /https:[^"]*/); u = substr($0, RSTART, RLENGTH)
 		}
@@ -140,7 +141,7 @@ asset_url() {
 			sub(/^[^"]*"name": *"/, "", n); sub(/".*$/, "", n)
 			if (n == want) { print u; exit }
 		}
-	' "$1"
+	'
 }
 
 # fetch_release: download and verify the release asset into $WORK/panel.
