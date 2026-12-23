@@ -27,7 +27,7 @@ func (s *server) withRecover(next http.Handler) http.Handler {
 			s.logger.ErrorContext(r.Context(), "panic serving request",
 				"panic", rec,
 				"method", r.Method,
-				"path", r.URL.Path,
+				"path", logPath(r),
 				"request_id", requestIDFrom(r.Context()),
 				"stack", string(debug.Stack()),
 			)

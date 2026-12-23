@@ -26,6 +26,12 @@ export default defineConfig({
         changeOrigin: false,
         secure: false,
       },
+      // Public share links are served by the panel too. A regex key, so "/src" is not caught.
+      "^/s/": {
+        target: process.env.PB_DEV_PANEL ?? "https://127.0.0.1:18443",
+        changeOrigin: false,
+        secure: false,
+      },
     },
   },
   test: {

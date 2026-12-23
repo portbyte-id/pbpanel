@@ -270,7 +270,8 @@ func applyModes(staging string, entries []Entry) error {
 }
 
 // prepareDatabase migrates the restored database and removes what must not come
-// back: sessions that may since have been signed out, and, unless keepNetwork,
+// back: sessions that may since have been signed out, share links that may since
+// have been revoked, and, unless keepNetwork,
 // the settings tied to the archived host's addresses and ports.
 func prepareDatabase(ctx context.Context, dbPath string, keepNetwork bool) ([]string, error) {
 	st, err := store.Open(dbPath)
@@ -280,6 +281,9 @@ func prepareDatabase(ctx context.Context, dbPath string, keepNetwork bool) ([]st
 	var reset []string
 	err = st.WithTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM fm_shares`); err != nil {
 			return err
 		}
 		// The snapshot holds the row of the run that took it, still "running".

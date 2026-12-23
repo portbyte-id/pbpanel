@@ -5,11 +5,13 @@ package main
 import (
 	"context"
 	"log/slog"
+	"os"
 
 	"github.com/portbyte-id/server-panel/internal/du"
 	"github.com/portbyte-id/server-panel/internal/fm"
 	"github.com/portbyte-id/server-panel/internal/httpapi"
 	"github.com/portbyte-id/server-panel/internal/install"
+	"github.com/portbyte-id/server-panel/internal/secretbox"
 	"github.com/portbyte-id/server-panel/internal/settings"
 	"github.com/portbyte-id/server-panel/internal/store"
 )
@@ -22,6 +24,7 @@ func newFileManager(ctx context.Context, st *store.Store, reg *settings.Registry
 		Store:    st,
 		PanelDir: layout.PanelDir(),
 		Owner:    siteOwner(stack),
+		Box:      shareBox(layout, logger),
 		Limits: func(c context.Context) fm.Limits {
 			d := fm.DefaultLimits()
 			get := func(key string, into *int64) {
@@ -51,6 +54,20 @@ func newFileManager(ctx context.Context, st *store.Store, reg *settings.Registry
 	}
 	go svc.RunPurgeLoop(ctx, func(err error) { logger.Warn("file manager housekeeping", "error", err) })
 	return svc
+}
+
+// shareBox seals share-link tokens. A host without a usable secret key still
+// has the file manager; only making a link is refused.
+func shareBox(layout install.Layout, logger *slog.Logger) *secretbox.Box {
+	key, err := os.ReadFile(layout.SecretKeyPath())
+	if err == nil {
+		var box *secretbox.Box
+		if box, err = secretbox.New(key); err == nil {
+			return box
+		}
+	}
+	logger.Warn("file manager: share links are not available", "error", err)
+	return nil
 }
 
 // siteOwner is the file manager's owner hook: a path inside an isolated site's

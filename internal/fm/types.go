@@ -23,7 +23,25 @@ var (
 	ErrUnsupported = errors.New("not supported on this host")
 	ErrArchive     = errors.New("unsafe or invalid archive")
 	ErrIntoItself  = errors.New("cannot move or copy a folder into itself")
+	// ErrShareUnavailable is a host without a usable secret key.
+	ErrShareUnavailable = errors.New("share links need the panel's secret key; see the daemon log")
 )
+
+// MaxShareTTL is the longest life a link with an expiry can be given.
+const MaxShareTTL = 366 * 24 * time.Hour
+
+// Share is one public link to a file. Times are UTC; an empty ExpiresAt never
+// expires.
+type Share struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+	// Token is the secret part of the link, /s/<token>.
+	Token          string `json:"token"`
+	CreatedAt      string `json:"created_at"`
+	ExpiresAt      string `json:"expires_at"`
+	Downloads      int64  `json:"downloads"`
+	LastDownloadAt string `json:"last_download_at"`
+}
 
 // ConflictError is a save whose base no longer matches the file on disk.
 // Current is what is on disk now, so the client can show both versions.

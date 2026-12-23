@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/portbyte-id/server-panel/internal/secretbox"
 	"github.com/portbyte-id/server-panel/internal/store"
 )
 
@@ -31,6 +32,8 @@ type Options struct {
 	// Owner gives created, moved and uploaded paths inside an isolated site's
 	// root that site's owner. Nil changes no owner.
 	Owner OwnerFunc
+	// Box seals share-link tokens. Nil refuses to make new links.
+	Box *secretbox.Box
 }
 
 // Service is the file manager: the descriptor-based FS plus the state that
@@ -44,6 +47,7 @@ type Service struct {
 	uploadDir string
 	limits    func(context.Context) Limits
 	now       func() time.Time
+	box       *secretbox.Box
 
 	locks sync.Map // upload id -> *sync.Mutex
 }
@@ -61,7 +65,7 @@ func New(o Options) (*Service, error) {
 		FS: NewFS(NewPolicy(panel)), st: o.Store, panel: panel,
 		trashDir:  path.Join(panel, "trash"),
 		uploadDir: path.Join(panel, "uploads"),
-		limits:    o.Limits, now: o.Now,
+		limits:    o.Limits, now: o.Now, box: o.Box,
 	}
 	if o.Owner != nil {
 		s.SetOwner(o.Owner)

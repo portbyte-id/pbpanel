@@ -13,6 +13,8 @@ import {
   type FMSort,
 } from "@/components/fm/FMShared"
 import { EditorDialog } from "@/components/fm/EditorDialog"
+import { ShareDialog } from "@/components/fm/ShareDialog"
+import { SharesPanel } from "@/components/fm/SharesPanel"
 import { TrashPanel } from "@/components/fm/TrashPanel"
 import { JobsDrawer } from "@/components/JobsDrawer"
 import { Button } from "@/components/ui/button"
@@ -31,7 +33,7 @@ import { cn, tablistKeyDown } from "@/lib/utils"
  * drawer, because those run as jobs and report through it.
  */
 export function FilesPage() {
-  const [tab, setTab] = useState<"files" | "trash">("files")
+  const [tab, setTab] = useState<"files" | "shares" | "trash">("files")
   const [path, setPath] = useState(readLastPath)
   const [hidden, setHidden] = useState(false)
   const [sort, setSort] = useState<FMSort>("name")
@@ -47,6 +49,7 @@ export function FilesPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [menu, setMenu] = useState<EntryMenuState | null>(null)
+  const [sharing, setSharing] = useState<string | null>(null)
   const [extracting, setExtracting] = useState<FMEntry | null>(null)
   const [extractError, setExtractError] = useState<string | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
@@ -205,6 +208,9 @@ export function FilesPage() {
       case "scan":
         void scanEntry(entry)
         break
+      case "share":
+        setSharing(entry.path)
+        break
       case "download":
         window.open(api.fmDownloadUrl(entry.path), "_blank", "noopener")
         break
@@ -244,7 +250,7 @@ export function FilesPage() {
         onKeyDown={tablistKeyDown}
         aria-label="Files views"
       >
-        {(["files", "trash"] as const).map((t) => (
+        {(["files", "shares", "trash"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -259,12 +265,12 @@ export function FilesPage() {
                 : "text-muted-foreground hover:text-foreground border-transparent",
             )}
           >
-            {t === "files" ? (
-              <Icon name="folder" className="size-3.5" aria-hidden="true" />
-            ) : (
-              <Icon name="trash" className="size-3.5" aria-hidden="true" />
-            )}
-            {t === "files" ? "Files" : "Trash"}
+            <Icon
+              name={t === "files" ? "folder" : t === "shares" ? "globe" : "trash"}
+              className="size-3.5"
+              aria-hidden="true"
+            />
+            {t === "files" ? "Files" : t === "shares" ? "Shared links" : "Trash"}
           </button>
         ))}
       </div>
@@ -272,6 +278,10 @@ export function FilesPage() {
       {tab === "trash" ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <TrashPanel onChanged={reload} />
+        </div>
+      ) : tab === "shares" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SharesPanel />
         </div>
       ) : (
         <>
@@ -541,6 +551,10 @@ export function FilesPage() {
         </ConfirmDialog>
       )}
 
+      {sharing !== null && (
+        <ShareDialog path={sharing} onOpenChange={(open) => !open && setSharing(null)} />
+      )}
+
       {extracting !== null && (
         <ExtractDialog
           archive={extracting.path}
@@ -573,6 +587,7 @@ export type EntryAction =
   | "scan"
   | "download"
   | "download-folder"
+  | "share"
   | "select"
   | "delete"
 
@@ -639,6 +654,7 @@ function menuItems(entry: FMEntry, selected: boolean, count: number): MenuItem[]
       ? { key: "download-folder", label: "Download as .tar.gz" }
       : { key: "download", label: "Download" },
   )
+  if (entry.kind === "file") items.push({ key: "share", label: "Share link…" })
   items.push({ key: "select", label: selected ? "Deselect" : "Select" })
   items.push({ key: "delete", label: count > 1 ? `Delete ${count} items…` : "Delete…", danger: true })
   return items

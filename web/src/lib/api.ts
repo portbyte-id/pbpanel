@@ -536,6 +536,17 @@ export interface FMTrashItem {
   deleted_at: string
 }
 
+/** A public link to one file. `token` is empty if it can no longer be shown. */
+export interface FMShare {
+  id: string
+  path: string
+  token: string
+  created_at: string
+  expires_at: string
+  downloads: number
+  last_download_at: string
+}
+
 export interface FMUploadInfo {
   id: string
   dir: string
@@ -1809,6 +1820,23 @@ export class ApiClient {
       `/api/fm/trash/${encodeURIComponent(id)}?confirm=${encodeURIComponent(confirm)}`,
       { method: "DELETE" },
     )
+  }
+
+  async fmShares(): Promise<FMShare[]> {
+    const res = await this.request<{ shares: FMShare[] }>("/api/fm/shares")
+    return res.shares ?? []
+  }
+
+  /** A public link to one file. `expiresIn` is in seconds; 0 never expires. */
+  async fmShareCreate(path: string, expiresIn: number): Promise<FMShare> {
+    return this.request<FMShare>("/api/fm/shares", {
+      method: "POST",
+      body: JSON.stringify({ path, expires_in: expiresIn }),
+    })
+  }
+
+  async fmShareRevoke(id: string): Promise<void> {
+    await this.request<void>(`/api/fm/shares/${encodeURIComponent(id)}`, { method: "DELETE" })
   }
 
   /** Opens a text file for editing. `language` is the server's CodeMirror mode. */

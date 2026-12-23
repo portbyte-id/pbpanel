@@ -158,6 +158,16 @@ The daemon serves a REST/JSON API under `/api` and the embedded SPA elsewhere. T
 | `GET` | `/api/fm/download` |
 | `POST` | `/api/fm/archive` |
 | `POST` | `/api/fm/extract` |
+| `GET` | `/api/fm/shares` |
+| `POST` | `/api/fm/shares` |
+| `DELETE` | `/api/fm/shares/{id}` |
+| `GET` | `/s/{token}` |
+
+`/s/{token}` is the one file-manager route that needs no session: it downloads the
+file behind a public share link. `POST /api/fm/shares` takes `path` and
+`expires_in` (seconds, `0` for never, at most 366 days). Only regular files can be
+shared, and nothing in the panel's own directory. An unknown, expired or revoked
+link, or a file that has moved, answers 404.
 
 ### Firewall and WAF
 

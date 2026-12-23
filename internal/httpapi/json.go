@@ -74,7 +74,7 @@ func (s *server) writeInternal(w http.ResponseWriter, r *http.Request, err error
 	s.logger.ErrorContext(r.Context(), "request failed",
 		"error", err,
 		"method", r.Method,
-		"path", r.URL.Path,
+		"path", logPath(r),
 		"request_id", requestIDFrom(r.Context()),
 	)
 	writeError(w, http.StatusInternalServerError, errInternal, "the request could not be completed")

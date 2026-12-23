@@ -58,6 +58,12 @@ type FileManager interface {
 	StreamFolder(ctx context.Context, w io.Writer, clean, format string) error
 	CreateArchive(ctx context.Context, dir string, names []string, dest, format string, progress fm.Progress) error
 	Extract(ctx context.Context, archive, dest string, overwrite bool, progress fm.Progress) error
+
+	CreateShare(ctx context.Context, clean string, ttl time.Duration) (fm.Share, error)
+	ListShares(ctx context.Context) ([]fm.Share, error)
+	RevokeShare(ctx context.Context, id string) (string, error)
+	OpenShare(ctx context.Context, token string) (*os.File, os.FileInfo, fm.Share, error)
+	RecordShareDownload(ctx context.Context, id string) error
 }
 
 // File-manager error classes.
@@ -118,6 +124,12 @@ func (s *server) fmRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/fm/download", h(s.fmDownload))
 	mux.Handle("POST /api/fm/archive", h(s.fmArchive))
 	mux.Handle("POST /api/fm/extract", h(s.fmExtract))
+
+	mux.Handle("GET /api/fm/shares", h(s.fmShareList))
+	mux.Handle("POST /api/fm/shares", h(s.fmShareCreate))
+	mux.Handle("DELETE /api/fm/shares/{id}", h(s.fmShareRevoke))
+	// Public by design: the token in the path is the credential.
+	mux.Handle("GET "+sharePrefix+"{token}", http.HandlerFunc(s.handleShareDownload))
 }
 
 // writeFMError maps a file-manager error to a status and a class.
@@ -160,6 +172,8 @@ func (s *server) writeFMError(w http.ResponseWriter, r *http.Request, err error)
 		body(http.StatusInsufficientStorage, errNoSpace, nil)
 	case errors.Is(err, fm.ErrArchive):
 		body(http.StatusUnprocessableEntity, errUnsafe, nil)
+	case errors.Is(err, fm.ErrShareUnavailable):
+		body(http.StatusServiceUnavailable, errUnavailable, nil)
 	default:
 		s.writeInternal(w, r, err)
 	}

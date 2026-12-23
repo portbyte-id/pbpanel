@@ -21,6 +21,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
       fmOpenFile: vi.fn(),
       fmSaveFile: vi.fn(),
       clamavScan: vi.fn(),
+      fmShares: vi.fn(),
+      fmShareCreate: vi.fn(),
+      fmShareRevoke: vi.fn(),
     },
   }
 })
@@ -288,5 +291,38 @@ describe("FilesPage", () => {
     expect(enqueue).toHaveBeenCalledOnce()
     expect(enqueue).toHaveBeenCalledWith("/var/www", [file])
     enqueue.mockRestore()
+  })
+
+  it("makes a public link from a file's menu and revokes it from the list", async () => {
+    const user = userEvent.setup()
+    const share = {
+      id: "s1",
+      path: "/var/www/a.txt",
+      token: "Zm9vYmFy",
+      created_at: "2026-01-02T03:04:05.000Z",
+      expires_at: "",
+      downloads: 0,
+      last_download_at: "",
+    }
+    vi.mocked(api.fmShareCreate).mockResolvedValue(share)
+    vi.mocked(api.fmShares).mockResolvedValue([share])
+    vi.mocked(api.fmShareRevoke).mockResolvedValue()
+    renderPage([entry()])
+
+    await user.click(await screen.findByRole("button", { name: "Actions for a.txt" }))
+    await user.click(screen.getByRole("menuitem", { name: "Share link…" }))
+    await user.selectOptions(screen.getByLabelText("Link expires"), "0")
+    await user.click(screen.getByRole("button", { name: "Create link" }))
+
+    expect(await screen.findByLabelText("Public link")).toHaveValue(
+      `${window.location.origin}/s/Zm9vYmFy`,
+    )
+    expect(api.fmShareCreate).toHaveBeenCalledWith("/var/www/a.txt", 0)
+    await user.click(screen.getByRole("button", { name: "Done" }))
+
+    await user.click(screen.getByRole("tab", { name: "Shared links" }))
+    await user.click(await screen.findByRole("button", { name: "Revoke link to /var/www/a.txt" }))
+    await user.click(screen.getByRole("button", { name: "Revoke" }))
+    await waitFor(() => expect(api.fmShareRevoke).toHaveBeenCalledWith("s1"))
   })
 })
