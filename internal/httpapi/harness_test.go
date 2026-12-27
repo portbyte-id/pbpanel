@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -87,6 +88,8 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatalf("jobs.New: %v", err)
 	}
+	// Cleanups run last-in first-out, so this is before st.Close.
+	t.Cleanup(func() { drainJobs(t, jobsMgr) })
 
 	deps := Deps{
 		Store:    st,
@@ -102,6 +105,34 @@ func newHarness(t *testing.T) *harness {
 		t.Fatalf("New: %v", err)
 	}
 	return &harness{t: t, handler: h, deps: deps, store: st, audit: rec}
+}
+
+// drainJobs stops the jobs a test left running and waits for their last write.
+// A job that outlives its test writes to the database while the temp directory
+// is being removed, which fails the test at random.
+//
+// It waits on finished jobs too: a job reads its row back after storing the
+// final state, and Wait returns only once that is over.
+func drainJobs(t *testing.T, m *jobs.Manager) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	list, err := m.List(ctx, jobs.ListOptions{Limit: jobs.MaxListLimit})
+	if err != nil {
+		t.Errorf("drain jobs: %v", err)
+		return
+	}
+	for _, j := range list {
+		if err := m.Cancel(j.ID); err != nil && !errors.Is(err, jobs.ErrNotRunning) {
+			t.Errorf("cancel job %s: %v", j.Kind, err)
+		}
+	}
+	for _, j := range list {
+		if _, err := m.Wait(ctx, j.ID); err != nil {
+			t.Errorf("job %s did not stop: %v", j.Kind, err)
+		}
+	}
 }
 
 // session is a logged-in client's credentials.
